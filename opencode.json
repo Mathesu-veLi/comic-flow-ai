@@ -1,0 +1,37 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/mimo-v2.5-free",
+  "skills": {
+    "paths": [".opencode/skills"]
+  },
+  "agent": {
+    "orchestrator": {
+      "description": "Primary agent that scans the input folder and dispatches batches of up to 5 files to the batch-processor subagent.",
+      "mode": "primary",
+      "model": "opencode/mimo-v2.5-free",
+      "permission": {
+        "read": "allow",
+        "edit": "allow",
+        "bash": "allow",
+        "webfetch": "allow",
+        "websearch": "allow",
+        "task": {
+          "*": "deny",
+          "batch-processor": "allow"
+        }
+      }
+    },
+    "batch-processor": {
+      "description": "Subagent that processes up to 5 raw comic files end-to-end: cover extraction, research, JSON creation, validation, routing, CBZ conversion, and cleanup.",
+      "mode": "subagent",
+      "model": "opencode/mimo-v2.5-free",
+      "permission": {
+        "read": "allow",
+        "edit": "allow",
+        "bash": "allow",
+        "webfetch": "allow",
+        "websearch": "allow"
+      }
+    }
+  }
+}

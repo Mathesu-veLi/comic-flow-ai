@@ -1,0 +1,10 @@
+config.py
+__pycache__/
+*.pyc
+*.pyo
+.python-version
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
