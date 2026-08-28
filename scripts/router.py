@@ -1,0 +1,270 @@
+"""
+router.py — Deterministic folder routing for dc-comics-ai.
+
+Usage:
+    python3 scripts/router.py resolve <pesquisa.json>
+    python3 scripts/router.py list-nuclei
+    python3 scripts/router.py list-characters --nucleus <name>
+"""
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import config
+
+
+# ---------------------------------------------------------------------------
+# Disk discovery
+# ---------------------------------------------------------------------------
+
+def _discover_nuclei() -> list[str]:
+    """
+    Return nucleus names found on disk.
+    A nucleus is a direct child of LIBRARY_DIR whose immediate children are
+    themselves directories (i.e., it contains character subfolders, not series
+    folders directly).
+
+    Special folders (_oneshots, _crossovers) are excluded.
+    """
+    nuclei = []
+    try:
+        for entry in os.scandir(config.LIBRARY_DIR):
+            if not entry.is_dir() or entry.name.startswith("_"):
+                continue
+            # Check if this directory contains character subfolders
+            has_char_subdirs = False
+            try:
+                for child in os.scandir(entry.path):
+                    if child.is_dir() and not child.name.startswith("_"):
+                        # A character folder contains series folders or _oneshots
+                        has_char_subdirs = True
+                        break
+            except PermissionError:
+                pass
+            if has_char_subdirs:
+                nuclei.append(entry.name)
+    except FileNotFoundError:
+        pass
+    return sorted(nuclei)
+
+
+def _discover_characters(nucleus: str) -> list[str]:
+    """Return character subfolder names found under a nucleus directory."""
+    nucleus_path = os.path.join(config.LIBRARY_DIR, nucleus)
+    characters = []
+    try:
+        for entry in os.scandir(nucleus_path):
+            if entry.is_dir() and not entry.name.startswith("_"):
+                characters.append(entry.name)
+    except FileNotFoundError:
+        pass
+    return sorted(characters)
+
+
+# ---------------------------------------------------------------------------
+# Path builders
+# ---------------------------------------------------------------------------
+
+def _series_folder_name(serie: str, year_start: str | None) -> str:
+    """Format the series folder name: 'Series Name (YYYY-)' or 'Series Name'."""
+    if year_start:
+        return f"{serie} ({year_start}-)"
+    return serie
+
+
+def _resolve_path(meta: dict) -> dict:
+    """
+    Given the 'metadados' dict from a research JSON, return the full
+    destination path for the processed CBZ.
+
+    Returns a dict with keys:
+        destino       — absolute path to the output .cbz
+        pasta_serie   — absolute path to the series/oneshot folder
+        nova_pasta    — True if the destination folder doesn't exist yet
+        nova_serie    — True if the series folder doesn't exist yet
+        aviso         — warning string or None
+    """
+    filename: str = meta.get("filename", "").strip()
+    if not filename.endswith(".cbz"):
+        filename = filename + ".cbz"
+
+    nucleo: str | None     = meta.get("nucleo")
+    personagem: str | None = meta.get("personagem")
+    serie: str | None      = meta.get("serie")
+    oneshot: bool          = bool(meta.get("oneshot", False))
+    crossover: bool        = bool(meta.get("crossover", False))
+    year_start: str | None = meta.get("volume")          # volume = year of issue #1
+
+    aviso = None
+
+    # ------------------------------------------------------------------
+    # Case: multi-character crossover series (protagonists from different nuclei)
+    # ------------------------------------------------------------------
+    if crossover:
+        folder = os.path.join(
+            config.LIBRARY_DIR,
+            "_crossovers",
+            _series_folder_name(serie, year_start) if serie else "_crossovers",
+        )
+        destino = os.path.join(folder, filename)
+        nova_pasta = not os.path.isdir(folder)
+        return {
+            "destino": destino,
+            "pasta_serie": folder,
+            "nova_pasta": nova_pasta,
+            "nova_serie": nova_pasta,
+            "aviso": aviso,
+        }
+
+    # ------------------------------------------------------------------
+    # Case: event TPB / Graphic Novel with no single owner
+    # ------------------------------------------------------------------
+    if nucleo is None and personagem is None:
+        folder = os.path.join(config.LIBRARY_DIR, "_oneshots")
+        destino = os.path.join(folder, filename)
+        nova_pasta = not os.path.isdir(folder)
+        return {
+            "destino": destino,
+            "pasta_serie": folder,
+            "nova_pasta": nova_pasta,
+            "nova_serie": False,
+            "aviso": aviso,
+        }
+
+    # ------------------------------------------------------------------
+    # Case: one-shot belonging to a character
+    # ------------------------------------------------------------------
+    if oneshot:
+        if nucleo:
+            folder = os.path.join(config.LIBRARY_DIR, nucleo, personagem, "_oneshots")
+        else:
+            # Character without a nucleus (e.g. Lobo, Vigilante)
+            folder = os.path.join(config.LIBRARY_DIR, personagem, "_oneshots")
+        destino = os.path.join(folder, filename)
+        nova_pasta = not os.path.isdir(folder)
+        return {
+            "destino": destino,
+            "pasta_serie": folder,
+            "nova_pasta": nova_pasta,
+            "nova_serie": False,
+            "aviso": aviso,
+        }
+
+    # ------------------------------------------------------------------
+    # Case: regular series issue / TPB / annual belonging to a character
+    # ------------------------------------------------------------------
+    if not serie:
+        return {
+            "erro": "missing_serie",
+            "mensagem": "Field 'serie' is required for non-oneshot, non-crossover files.",
+        }
+
+    if nucleo:
+        series_folder = os.path.join(
+            config.LIBRARY_DIR,
+            nucleo,
+            personagem,
+            _series_folder_name(serie, year_start),
+        )
+    else:
+        # Character without a nucleus
+        series_folder = os.path.join(
+            config.LIBRARY_DIR,
+            personagem,
+            _series_folder_name(serie, year_start),
+        )
+
+    destino = os.path.join(series_folder, filename)
+    nova_serie = not os.path.isdir(series_folder)
+    nova_pasta = nova_serie
+
+    return {
+        "destino": destino,
+        "pasta_serie": series_folder,
+        "nova_pasta": nova_pasta,
+        "nova_serie": nova_serie,
+        "aviso": aviso,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def resolve(pesquisa: dict) -> dict:
+    """
+    Given a full research JSON dict, return the routing result.
+
+    If the destination file already exists on disk, returns an error dict
+    with key 'erro': 'reprocessamento'.
+    """
+    meta = pesquisa.get("metadados", {})
+    result = _resolve_path(meta)
+
+    if "erro" in result:
+        return result
+
+    destino = result["destino"]
+
+    # Create missing folders automatically
+    pasta = result["pasta_serie"]
+    if not os.path.isdir(pasta):
+        os.makedirs(pasta, exist_ok=True)
+
+    # Reprocessing guard
+    if os.path.exists(destino):
+        return {
+            "erro": "reprocessamento",
+            "destino": destino,
+            "mensagem": "File already exists at destination. Not processing again.",
+        }
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+def _cmd_resolve(args):
+    path = args.json
+    with open(path) as f:
+        pesquisa = json.load(f)
+    result = resolve(pesquisa)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def _cmd_list_nuclei(args):
+    nuclei = _discover_nuclei()
+    print(json.dumps(nuclei, ensure_ascii=False, indent=2))
+
+
+def _cmd_list_characters(args):
+    chars = _discover_characters(args.nucleus)
+    print(json.dumps(chars, ensure_ascii=False, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Deterministic folder router for dc-comics-ai.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_resolve = sub.add_parser("resolve", help="Return destination path for a research JSON")
+    p_resolve.add_argument("json", help="Path to the research JSON file")
+    p_resolve.set_defaults(func=_cmd_resolve)
+
+    p_nuclei = sub.add_parser("list-nuclei", help="List nuclei found on disk")
+    p_nuclei.set_defaults(func=_cmd_list_nuclei)
+
+    p_chars = sub.add_parser("list-characters", help="List characters under a nucleus")
+    p_chars.add_argument("--nucleus", required=True)
+    p_chars.set_defaults(func=_cmd_list_characters)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
