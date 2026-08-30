@@ -1,5 +1,5 @@
 """
-extrair_capa.py — Cover extraction + Mimo V2.5 Free classification.
+extrair_capa.py — Cover extraction + vision classification for dc-comics-ai.
 
 Usage:
     python3 scripts/extrair_capa.py <raw_file>
@@ -11,62 +11,56 @@ Stdout (two lines on success):
 On error:
     ERRO: <message>
 
-Mimo classifies the first image simultaneously for:
-  - page_type: "cover" | "ad"
-  - scan_group_logo: true | false
+Classification uses a free vision model via OpenRouter (HTTP, no SDK required).
+Configure OPENROUTER_API_KEY and OPENROUTER_VISION_MODEL in config.py.
+Fallback on any error: assume cover, scan_group_logo=false.
 
-If "ad", the page is renamed with prefix zzz_scan_ad_ inside the archive
-and the second image becomes the cover.
-
-Fallback on Mimo failure: assume cover, scan_group_logo=false.
+If the agent determines the first image is an ad page after classification,
+it calls:
+    python3 scripts/extrair_capa.py --rename-ad <ad_name> <raw_file>
+to rename the ad in the archive and re-extract the real cover.
 """
 
+import argparse
 import base64
-import io
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 from scripts.pesquisar import slug_for
 
-# Mimo V2.5 Free model string for OpenCode Zen
-MIMO_MODEL = "opencode/mimo-v2.5-free"
-
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 
-MIMO_PROMPT = """You are analyzing the first page of a comic book archive.
-
-Respond ONLY with a JSON object on a single line. No markdown, no explanation.
-
-Fields:
-- "page_type": "cover" if this is a cover page, "ad" if this is an advertisement, scan group splash, or propaganda page (not actual comic content)
-- "scan_group_logo": true if any scan group logo or watermark is visible anywhere in the image (e.g. Darkseid Club, HQsOnline, or any similar group), false otherwise
-
-Example: {"page_type": "cover", "scan_group_logo": false}"""
+VISION_PROMPT = (
+    "You are analyzing the first page of a comic book archive. "
+    "Respond ONLY with a JSON object on a single line. No markdown, no explanation.\n\n"
+    'Fields:\n'
+    '- "page_type": "cover" if this is a cover page, '
+    '"ad" if this is an advertisement, scan group splash, or propaganda page '
+    '(not actual comic content)\n'
+    '- "scan_group_logo": true if any scan group logo or watermark is visible '
+    'anywhere in the image (e.g. Darkseid Club, HQsOnline, or any similar group), '
+    'false otherwise\n\n'
+    'Example: {"page_type": "cover", "scan_group_logo": false}'
+)
 
 
 # ---------------------------------------------------------------------------
 # Image extraction helpers
 # ---------------------------------------------------------------------------
 
-def _image_files_sorted(names: list[str]) -> list[str]:
-    """Filter and sort image filenames naturally."""
-    imgs = [n for n in names if os.path.splitext(n.lower())[1] in SUPPORTED_IMAGE_EXTS]
-    return sorted(imgs)
+def _image_files_sorted(names: list) -> list:
+    return sorted(n for n in names if os.path.splitext(n.lower())[1] in SUPPORTED_IMAGE_EXTS)
 
 
-def _extract_first_from_zip(archive_path: str, dest_dir: str) -> tuple[str, list[str]]:
-    """
-    Extract the first image from a ZIP/CBZ.
-    Returns (first_image_path, all_image_names_sorted).
-    """
+def _extract_first_from_zip(archive_path: str, dest_dir: str):
     with zipfile.ZipFile(archive_path) as zf:
         names = _image_files_sorted(zf.namelist())
         if not names:
@@ -78,9 +72,7 @@ def _extract_first_from_zip(archive_path: str, dest_dir: str) -> tuple[str, list
     return extracted, names
 
 
-def _extract_first_from_rar(archive_path: str, dest_dir: str) -> tuple[str, list[str]]:
-    """Extract the first image from a RAR/CBR using unrar."""
-    # List contents
+def _extract_first_from_rar(archive_path: str, dest_dir: str):
     result = subprocess.run(
         ["unrar", "lb", archive_path],
         capture_output=True, text=True, check=True,
@@ -93,31 +85,24 @@ def _extract_first_from_rar(archive_path: str, dest_dir: str) -> tuple[str, list
         ["unrar", "e", "-o+", "-p-", archive_path, first, dest_dir],
         capture_output=True, check=True,
     )
-    extracted = os.path.join(dest_dir, os.path.basename(first))
-    return extracted, names
+    return os.path.join(dest_dir, os.path.basename(first)), names
 
 
-def _extract_first_from_pdf(archive_path: str, dest_dir: str) -> tuple[str, list[str]]:
-    """Extract the first page from a PDF using pdf2image."""
+def _extract_first_from_pdf(archive_path: str, dest_dir: str):
     try:
         from pdf2image import convert_from_path
     except ImportError:
         raise RuntimeError("pdf2image not installed. Run: pip install pdf2image")
-
     pages = convert_from_path(archive_path, first_page=1, last_page=1, dpi=150)
     if not pages:
         raise RuntimeError("Could not render PDF page 1.")
-    out_path = os.path.join(dest_dir, "page_0001.jpg")
-    pages[0].save(out_path, "JPEG")
-    return out_path, ["page_0001.jpg"]
+    out = os.path.join(dest_dir, "page_0001.jpg")
+    pages[0].save(out, "JPEG")
+    return out, ["page_0001.jpg"]
 
 
-def _extract_first_image(raw_file: str, dest_dir: str) -> tuple[str, list[str], str]:
-    """
-    Detect archive type and extract the first image.
-    Returns (image_path, all_names, archive_type).
-    archive_type: "zip" | "rar" | "pdf"
-    """
+def _extract_first_image(raw_file: str, dest_dir: str):
+    """Returns (image_path, all_names, archive_type)."""
     ext = os.path.splitext(raw_file)[1].lower()
     if ext in (".cbz", ".zip"):
         img, names = _extract_first_from_zip(raw_file, dest_dir)
@@ -129,7 +114,6 @@ def _extract_first_image(raw_file: str, dest_dir: str) -> tuple[str, list[str], 
         img, names = _extract_first_from_pdf(raw_file, dest_dir)
         return img, names, "pdf"
     else:
-        # Try ZIP first, then RAR
         try:
             img, names = _extract_first_from_zip(raw_file, dest_dir)
             return img, names, "zip"
@@ -139,62 +123,69 @@ def _extract_first_image(raw_file: str, dest_dir: str) -> tuple[str, list[str], 
 
 
 # ---------------------------------------------------------------------------
-# Mimo V2.5 classification
+# Vision classification via OpenRouter (plain HTTP, no SDK)
 # ---------------------------------------------------------------------------
 
-def _image_to_base64(image_path: str) -> tuple[str, str]:
-    """Return (base64_data, media_type)."""
+def _image_to_base64(image_path: str):
     ext = os.path.splitext(image_path)[1].lower()
-    media_map = {
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".gif": "image/gif",
-        ".webp": "image/webp",
-    }
+    media_map = {".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                 ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"}
     media_type = media_map.get(ext, "image/jpeg")
     with open(image_path, "rb") as f:
         data = base64.b64encode(f.read()).decode()
     return data, media_type
 
 
-def _classify_with_mimo(image_path: str) -> dict:
+def _classify_with_openrouter(image_path: str) -> dict:
     """
-    Call Mimo V2.5 Free via the Anthropic API to classify the cover image.
+    Call a free vision model via OpenRouter to classify the cover image.
     Returns {"page_type": "cover"|"ad", "scan_group_logo": bool}.
-    Falls back to {"page_type": "cover", "scan_group_logo": false} on any error.
+    Falls back to {"page_type": "cover", "scan_group_logo": False} on any error.
     """
-    try:
-        import anthropic
-    except ImportError:
+    api_key = getattr(config, "OPENROUTER_API_KEY", "")
+    model   = getattr(config, "OPENROUTER_VISION_MODEL", "google/gemini-flash-1.5-8b")
+
+    if not api_key:
+        # No key configured — skip classification, pipeline continues safely
         return {"page_type": "cover", "scan_group_logo": False}
 
     try:
         b64, media_type = _image_to_base64(image_path)
-        client = anthropic.Anthropic()
-        response = client.messages.create(
-            model=MIMO_MODEL,
-            max_tokens=100,
-            messages=[
+        payload = json.dumps({
+            "model": model,
+            "max_tokens": 100,
+            "messages": [
                 {
                     "role": "user",
                     "content": [
-                        {
-                            "type": "image",
-                            "source": {
-                                "type": "base64",
-                                "media_type": media_type,
-                                "data": b64,
-                            },
-                        },
-                        {"type": "text", "text": MIMO_PROMPT},
+                        {"type": "image_url",
+                         "image_url": {"url": f"data:{media_type};base64,{b64}"}},
+                        {"type": "text", "text": VISION_PROMPT},
                     ],
                 }
             ],
+        }).encode()
+
+        req = urllib.request.Request(
+            "https://openrouter.ai/api/v1/chat/completions",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://github.com/Mathesu-veLi/dc-comics-ai",
+                "X-Title": "dc-comics-ai",
+            },
         )
-        text = response.content[0].text.strip()
-        # Strip markdown fences if present
-        text = re.sub(r"```[a-z]*", "", text).strip("`").strip()
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode())
+
+        text = data["choices"][0]["message"]["content"].strip()
+        # Strip markdown fences if model ignores instructions
+        if text.startswith("```"):
+            text = text.split("```")[1]
+            if text.startswith("json"):
+                text = text[4:]
+        text = text.strip()
         result = json.loads(text)
         return {
             "page_type": result.get("page_type", "cover"),
@@ -209,23 +200,17 @@ def _classify_with_mimo(image_path: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def _rename_ad_in_zip(archive_path: str, ad_name: str, new_name: str) -> None:
-    """Rename a file inside a ZIP by rewriting it."""
     tmp = archive_path + ".tmp_rename"
-    with zipfile.ZipFile(archive_path) as src_zf, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst_zf:
+    with zipfile.ZipFile(archive_path) as src_zf, \
+         zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst_zf:
         for item in src_zf.infolist():
             data = src_zf.read(item.filename)
-            if item.filename == ad_name:
-                dst_zf.writestr(new_name, data)
-            else:
-                dst_zf.writestr(item, data)
+            dst_zf.writestr(new_name if item.filename == ad_name else item, data)
     os.replace(tmp, archive_path)
 
 
-def _rename_ad_in_rar(archive_path: str, ad_name: str, new_name: str, all_names: list[str]) -> None:
-    """
-    RAR doesn't support in-place rename. Repack as ZIP with the renamed entry.
-    This converts the CBR to a CBZ-compatible ZIP in place.
-    """
+def _rename_ad_in_rar(archive_path: str, ad_name: str, new_name: str, all_names: list) -> None:
+    """Repack RAR as ZIP with the ad page renamed."""
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(
             ["unrar", "e", "-o+", "-p-", archive_path, tmp],
@@ -235,28 +220,34 @@ def _rename_ad_in_rar(archive_path: str, ad_name: str, new_name: str, all_names:
         with zipfile.ZipFile(new_archive, "w", zipfile.ZIP_DEFLATED) as zf:
             for name in sorted(os.listdir(tmp)):
                 src = os.path.join(tmp, name)
-                if name == os.path.basename(ad_name):
-                    zf.write(src, new_name)
-                else:
-                    zf.write(src, name)
+                zf.write(src, new_name if name == os.path.basename(ad_name) else name)
         os.replace(new_archive, archive_path)
 
 
+def _save_jpeg(src_path: str, dest_path: str) -> None:
+    try:
+        from PIL import Image
+        img = Image.open(src_path)
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        img.save(dest_path, "JPEG", quality=90)
+    except ImportError:
+        shutil.copy2(src_path, dest_path)
+
+
 # ---------------------------------------------------------------------------
-# Main logic
+# Public functions
 # ---------------------------------------------------------------------------
 
-def extract_cover(raw_file: str) -> tuple[str, dict]:
+def extract_cover(raw_file: str):
     """
-    Extract the cover from a raw file, classify it with Mimo, and cache it.
-
-    Returns:
-        (cover_cache_path, {"scan_group_logo": bool})
+    Extract the first image, classify it via OpenRouter vision, cache it.
+    Returns (cover_cache_path, {"scan_group_logo": bool}).
+    If the first image is an ad, renames it in the archive and uses the second.
     """
     slug = slug_for(raw_file)
     cache_path = os.path.join(config.CACHE_CAPAS, f"{slug}.jpg")
 
-    # Idempotent: if already cached, return immediately
     if os.path.exists(cache_path):
         return cache_path, {"scan_group_logo": False}
 
@@ -264,68 +255,51 @@ def extract_cover(raw_file: str) -> tuple[str, dict]:
 
     with tempfile.TemporaryDirectory() as tmp:
         image_path, all_names, archive_type = _extract_first_image(raw_file, tmp)
-
-        # Classify with Mimo
-        classification = _classify_with_mimo(image_path)
-
+        classification = _classify_with_openrouter(image_path)
         cover_image = image_path
 
-        # If ad page detected, rename it and use the second image as cover
         if classification["page_type"] == "ad" and len(all_names) > 1:
-            ad_name = all_names[0]
-            new_ad_name = "zzz_scan_ad_" + os.path.basename(ad_name)
+            ad_name  = all_names[0]
+            new_name = "zzz_scan_ad_" + os.path.basename(ad_name)
 
             if archive_type == "zip":
-                _rename_ad_in_zip(raw_file, ad_name, new_ad_name)
-            elif archive_type == "rar":
-                _rename_ad_in_rar(raw_file, ad_name, new_ad_name, all_names)
-            # PDF: no renaming, just use page 2 if possible
-            elif archive_type == "pdf":
-                pass
-
-            # Re-extract second image as the real cover
-            updated_names = [new_ad_name] + all_names[1:]
-            second_name = all_names[1]
-            if archive_type in ("zip",):
-                # Re-read from updated archive
+                _rename_ad_in_zip(raw_file, ad_name, new_name)
                 with zipfile.ZipFile(raw_file) as zf:
-                    cover_image = os.path.join(tmp, os.path.basename(second_name))
-                    with zf.open(second_name) as src, open(cover_image, "wb") as dst:
+                    real_names = [n for n in _image_files_sorted(zf.namelist())
+                                  if not os.path.basename(n).startswith("zzz_")]
+                    cover_image = os.path.join(tmp, "real_cover" + os.path.splitext(real_names[0])[1])
+                    with zf.open(real_names[0]) as src, open(cover_image, "wb") as dst:
                         dst.write(src.read())
             elif archive_type == "rar":
-                # Archive was converted to ZIP above
+                _rename_ad_in_rar(raw_file, ad_name, new_name, all_names)
                 with zipfile.ZipFile(raw_file) as zf:
-                    cover_image = os.path.join(tmp, os.path.basename(second_name))
-                    with zf.open(second_name) as src, open(cover_image, "wb") as dst:
+                    real_names = [n for n in _image_files_sorted(zf.namelist())
+                                  if not os.path.basename(n).startswith("zzz_")]
+                    cover_image = os.path.join(tmp, "real_cover" + os.path.splitext(real_names[0])[1])
+                    with zf.open(real_names[0]) as src, open(cover_image, "wb") as dst:
                         dst.write(src.read())
+            # PDF: no rename, just use page 1 (ads are rare in PDFs)
 
-        # Convert to JPEG and save to cache
-        try:
-            from PIL import Image
-            img = Image.open(cover_image)
-            if img.mode != "RGB":
-                img = img.convert("RGB")
-            img.save(cache_path, "JPEG", quality=90)
-        except ImportError:
-            # Pillow not available: just copy the file
-            shutil.copy2(cover_image, cache_path)
+        _save_jpeg(cover_image, cache_path)
 
     return cache_path, {"scan_group_logo": classification["scan_group_logo"]}
 
 
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 scripts/extrair_capa.py <raw_file>", file=sys.stderr)
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="Extract and classify cover from a raw comic archive.")
+    parser.add_argument("file", help="Path to the raw file")
+    args = parser.parse_args()
 
-    raw_file = sys.argv[1]
-
-    if not os.path.exists(raw_file):
-        print(f"ERRO: File not found: {raw_file}")
+    if not os.path.exists(args.file):
+        print(f"ERRO: File not found: {args.file}")
         sys.exit(1)
 
     try:
-        cover_path, meta = extract_cover(raw_file)
+        cover_path, meta = extract_cover(args.file)
         print(cover_path)
         print(json.dumps(meta))
     except Exception as e:

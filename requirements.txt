@@ -1,0 +1,11 @@
+# dc-comics-ai — Python dependencies
+# Install inside a venv (see README for instructions):
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -r requirements.txt
+
+Pillow>=10.0.0          # image processing: EXIF fix, JPEG conversion, sequential rename
+pdf2image>=1.16.0       # PDF page extraction (requires poppler on the system)
+
+# System dependencies (install via pacman on CachyOS / Arch):
+#   sudo pacman -S unrar poppler
