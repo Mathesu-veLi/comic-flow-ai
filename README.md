@@ -1,0 +1,161 @@
+# dc-comics-ai
+
+Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos DC Comics, convertendo arquivos brutos (CBR, CBZ, PDF) em CBZs padronizados com metadados `ComicInfo.xml`, prontos para o [Komga](https://komga.org/).
+
+---
+
+## Como funciona
+
+1. **Você** joga arquivos brutos em `input/`
+2. **O orquestrador** escaneia a fila e despacha lotes de até 5 arquivos para o `@batch-processor`
+3. **O batch-processor** executa o pipeline completo para cada arquivo:
+   - Extrai a capa e classifica com **Mimo V2.5 Free** (detecção de anúncio e logo de grupo de scan)
+   - Faz busca reversa da capa (SerpApi Google Lens → Stealth → OCR)
+   - Pesquisa individualmente em `dc.fandom.com`, `guiadosquadrinhos.com`, etc.
+   - Gera e valida o JSON de pesquisa
+   - Converte para CBZ com `ComicInfo.xml`
+   - Move para a pasta correta da biblioteca
+4. **O Komga** é notificado para rescanear a biblioteca
+
+---
+
+## Estrutura do projeto
+
+```
+~/dc-comics-ai/
+├── config.py                    ← configuração local (nunca commitar)
+├── config.example.py            ← template de configuração
+├── opencode.json                ← configuração do OpenCode
+├── scripts/
+│   ├── router.py                ← roteamento determinístico de destino
+│   ├── pesquisar.py             ← gerenciamento de JSONs de pesquisa
+│   ├── extrair_capa.py          ← extração de capa + classificação Mimo
+│   ├── cover_lookup.py          ← busca reversa por imagem
+│   ├── process_cbz.py           ← pipeline de conversão
+│   └── trigger_komga_scan.py    ← dispara rescan no Komga
+├── docs/
+│   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
+│   ├── estrutura-pastas.md      ← regras de estrutura de pastas
+│   └── research-workflow.md     ← protocolo de pesquisa do agente
+└── .opencode/
+    ├── agents/
+    │   ├── orchestrator.md
+    │   └── batch-processor.md
+    └── skills/
+        └── batch-processor/
+            └── SKILL.md
+```
+
+```
+/mnt/HDD/Document/comics/
+├── DC Comics/                   ← biblioteca organizada
+│   ├── Batman/
+│   │   ├── Bruce Wayne/
+│   │   └── Dick Grayson/
+│   ├── _crossovers/             ← séries com co-protagonistas de núcleos diferentes
+│   └── _oneshots/               ← eventos multi-personagem sem dono único
+└── .data/
+    ├── input/                   ← arquivos brutos chegam aqui
+    ├── cache/
+    │   ├── pesquisas/           ← JSONs de pesquisa (<slug>.json)
+    │   └── capas/               ← capas extraídas (<slug>.jpg)
+    └── logs/
+```
+
+---
+
+## Instalação
+
+### 1. Clonar e configurar
+
+```bash
+git clone <repo> ~/dc-comics-ai
+cd ~/dc-comics-ai
+cp config.example.py config.py
+# Editar config.py com seus caminhos e chaves de API
+```
+
+### 2. Dependências Python
+
+```bash
+pip install pillow pdf2image anthropic
+# Para extração de CBR:
+sudo pacman -S unrar   # CachyOS / Arch
+```
+
+### 3. SerpApi (opcional, mas recomendado)
+
+Cadastre-se em [serpapi.com](https://serpapi.com) e coloque sua chave em `config.py` em `SERPAPI_KEY`.
+
+### 4. Criar pastas de dados
+
+```bash
+mkdir -p /mnt/HDD/Document/comics/.data/{input,workspace,cache/{pesquisas,capas},logs}
+```
+
+---
+
+## Uso
+
+### Via OpenCode (recomendado)
+
+```bash
+cd ~/dc-comics-ai
+opencode
+```
+
+O agente `orchestrator` é o padrão. Basta iniciar uma sessão e ele vai escanear `input/` e processar a fila.
+
+### Scripts individuais (linha de comando)
+
+```bash
+# Ver modelo do JSON de pesquisa
+python3 scripts/pesquisar.py modelo
+
+# Verificar se um arquivo já foi processado
+python3 scripts/pesquisar.py verificar /mnt/HDD/.../input/Batman\ #007.cbr
+
+# Resolver destino de um JSON preenchido
+python3 scripts/router.py resolve /mnt/HDD/.../cache/pesquisas/batman_007.json
+
+# Processar manualmente um arquivo
+python3 scripts/process_cbz.py <arquivo_bruto> <pesquisa.json>
+
+# Disparar rescan no Komga
+python3 scripts/trigger_komga_scan.py
+```
+
+---
+
+## Estrutura de pastas da biblioteca
+
+```
+DC Comics/
+  <Núcleo>/
+    <Personagem>/
+      <Série> (AAAA-)/
+      _oneshots/
+  <Personagem sem núcleo>/
+    <Série> (AAAA-)/
+    _oneshots/
+  _crossovers/
+    <Série co-protagonistas de núcleos diferentes>/
+  _oneshots/
+    (eventos multi-personagem e TPBs sem dono único)
+```
+
+Veja `docs/estrutura-pastas.md` para as regras completas.
+
+---
+
+## Metadados
+
+Veja `docs/comicinfo.md` para a referência completa de todos os campos do `ComicInfo.xml`.
+
+Publicadores aceitos: `DC Comics` | `Panini Comics` | `Eaglemoss Collections`
+
+---
+
+## Commits
+
+Commits são feitos em nome de `Mathesu-veLi` seguindo [Conventional Commits](https://www.conventionalcommits.org/).
