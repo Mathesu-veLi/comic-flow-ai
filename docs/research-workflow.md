@@ -44,7 +44,7 @@ Sources to check:
 Key decisions at this step:
 
 - **Is it a series or a one-shot?** If the publisher released (or plans) multiple numbered volumes, it is a series. Otherwise, one-shot.
-- **Who is the nucleus and character?** See `estrutura-pastas.md`. For Lanternas multi-character works, pick the character with the most narrative focus.
+- **Who is the nucleus and character?** See `estrutura-pastas.md`. For `Lanternas`, `personagem` is still required (it goes into `characters`, `tags`, `mainchar`, and `series.json`), but it does **not** create a character subfolder — series go directly under `Lanternas/`. For other Lanternas multi-character works, pick the character with the most narrative focus.
 - **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an independent series? → `crossover: true`.
 
 ### `number` for TPBs without explicit volume numbers in the title

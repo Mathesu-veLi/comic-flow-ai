@@ -75,6 +75,12 @@ def _series_folder_name(serie: str, year_start: str | None) -> str:
     return serie
 
 
+# Nuclei where series go directly under the nucleus folder (no character subfolder).
+# These are nuclei where the main character rotates across the editorial run
+# and forcing a single character subfolder would be misleading.
+NUCLEI_SEM_PERSONAGEM = {"Lanternas"}
+
+
 def _resolve_path(meta: dict) -> dict:
     """
     Given the 'metadados' dict from a research JSON, return the full
@@ -138,7 +144,9 @@ def _resolve_path(meta: dict) -> dict:
     # Case: one-shot belonging to a character
     # ------------------------------------------------------------------
     if oneshot:
-        if nucleo:
+        if nucleo and nucleo in NUCLEI_SEM_PERSONAGEM:
+            folder = os.path.join(config.LIBRARY_DIR, nucleo, "_oneshots")
+        elif nucleo:
             folder = os.path.join(config.LIBRARY_DIR, nucleo, personagem, "_oneshots")
         else:
             # Character without a nucleus (e.g. Lobo, Vigilante)
@@ -162,7 +170,14 @@ def _resolve_path(meta: dict) -> dict:
             "mensagem": "Field 'serie' is required for non-oneshot, non-crossover files.",
         }
 
-    if nucleo:
+    if nucleo and nucleo in NUCLEI_SEM_PERSONAGEM:
+        # Series goes directly under the nucleus folder — no character subfolder
+        series_folder = os.path.join(
+            config.LIBRARY_DIR,
+            nucleo,
+            _series_folder_name(serie, year_start),
+        )
+    elif nucleo:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleo,

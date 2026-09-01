@@ -52,14 +52,33 @@ One character clearly owns the story; others appear as supporting cast. Goes to 
 
 ---
 
+## Nuclei sem subpasta de personagem
+
+O núcleo **`Lanternas`** é uma exceção: séries vão direto em `Lanternas/` sem subpasta de personagem. Isso ocorre porque o anel passa de mão em mão entre runs editoriais — `Lanterna Verde (1960)` começa com Hal Jordan e depois passa para Kyle Rayner, e forçar uma subpasta de personagem ficaria errado para parte do conteúdo.
+
+```
+DC Comics/
+  Lanternas/
+    Lanterna Verde (1960)/        ← direto no núcleo, sem Hal Jordan/ ou Kyle Rayner/
+    Lanterna Verde Absoluto (2025-)/
+    Lanterna Verde - DC Deluxe (2019-)/
+    _oneshots/
+```
+
+`personagem` no JSON de pesquisa ainda deve ser preenchido com o personagem mais proeminente da obra específica — ele vai para `characters`, `tags`, `mainchar` e `series.json`. Só não cria subpasta no filesystem.
+
+Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGEM` em `scripts/router.py`.
+
 ## Routing table
 
 | Condition | Destination |
 |-----------|------------|
 | `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>-)/` |
 | `nucleo: null`, `personagem: null` | `DC Comics/_oneshots/` |
+| `oneshot: true`, núcleo sem personagem (Lanternas) | `DC Comics/<Nucleo>/_oneshots/` |
 | `oneshot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
 | `oneshot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
+| Regular series, núcleo sem personagem (Lanternas) | `DC Comics/<Nucleo>/<Series> (<Year>-)/` |
 | Regular series, character has nucleus | `DC Comics/<Nucleus>/<Character>/<Series> (<Year>-)/` |
 | Regular series, character has no nucleus | `DC Comics/<Character>/<Series> (<Year>-)/` |
 
