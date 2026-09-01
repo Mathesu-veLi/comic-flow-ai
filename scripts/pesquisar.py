@@ -197,12 +197,65 @@ def _validate(data: dict) -> list[str]:
     errors = []
     meta = data.get("metadados", {})
     fontes = data.get("fontes", {})
+    arquivo = data.get("arquivo", "")
 
     # Required non-empty fields
-    for field in ("title", "year", "publisher", "format", "summary"):
+    for field in ("title", "year", "publisher", "format", "summary", "filename"):
         val = meta.get(field, "").strip()
         if not val:
             errors.append(f"Campo obrigatório vazio: metadados.{field}")
+
+    # filename must not be a copy of the original raw filename
+    filename = meta.get("filename", "").strip()
+    arquivo_stem = os.path.splitext(arquivo)[0] if arquivo else ""
+    if filename and arquivo_stem and filename == arquivo_stem:
+        errors.append(
+            f"metadados.filename é igual ao nome do arquivo original: '{filename}'. "
+            "Deve ser o nome padronizado da edição (ex: 'Lanterna Verde - Amanhecer Esmeralda #004'), "
+            "nunca uma cópia do nome bruto."
+        )
+
+    # filename must not contain scan group markers or parenthetical year+group patterns
+    _SCAN_GROUP_PATTERNS = re.compile(
+        r"\(.*?(ZonaFantasma|HQsOnline|DarkseidClub|Darkseid|Circulo|SQ|"
+        r"zona.?fantasma|hqsonline|darkseid|circulo)\b.*?\)",
+        re.IGNORECASE,
+    )
+    if filename and _SCAN_GROUP_PATTERNS.search(filename):
+        errors.append(
+            f"metadados.filename contém nome de grupo de scan: '{filename}'. "
+            "Remova qualquer referência ao grupo de scan do filename."
+        )
+
+    # filename issue number must be zero-padded to 3 digits
+    _UNPADDED_NUMBER = re.compile(r"#(\d{1,2})$")
+    m = _UNPADDED_NUMBER.search(filename)
+    if m:
+        n = int(m.group(1))
+        errors.append(
+            f"metadados.filename com número sem zero-padding: '#{n}'. "
+            f"Use '#{n:03d}' (3 dígitos)."
+        )
+
+    # serie must not be in English when a PT-BR title exists
+    # Heuristic: flag well-known English series names that have PT-BR equivalents
+    _ENGLISH_SERIE_PATTERNS = [
+        (re.compile(r"\bGreen Lantern\b", re.IGNORECASE), "Lanterna Verde"),
+        (re.compile(r"\bNightwing\b", re.IGNORECASE), "Asa Noturna"),
+        (re.compile(r"\bBatman\b.*\bRobin\b.*\bYear One\b", re.IGNORECASE), "Batman e Robin - Ano Um"),
+        (re.compile(r"\bEmerald Dawn\b", re.IGNORECASE), "Amanhecer Esmeralda"),
+        (re.compile(r"\bSuperman\b.*\bYear One\b", re.IGNORECASE), "Superman - Ano Um"),
+        (re.compile(r"\bWonder Woman\b", re.IGNORECASE), "Mulher Maravilha"),
+    ]
+    serie = meta.get("serie", "").strip()
+    for pattern, suggestion in _ENGLISH_SERIE_PATTERNS:
+        if pattern.search(serie):
+            errors.append(
+                f"metadados.serie parece estar em inglês: '{serie}'. "
+                f"Use o título em português (ex: contém '{suggestion}'). "
+                "Verifique em guiadosquadrinhos.com o título brasileiro oficial."
+            )
+            break
 
     # title must not be "Series #N" pattern
     title = meta.get("title", "").strip()
@@ -243,6 +296,20 @@ def _validate(data: dict) -> list[str]:
             f"metadados.summary muito curta ({len(summary)} chars). Mínimo: 30."
         )
 
+    # tags must include all characters from characters field
+    characters = meta.get("characters", "").strip()
+    tags = meta.get("tags", "").strip()
+    if characters and tags:
+        char_list = [c.strip().lower() for c in characters.split(",") if c.strip()]
+        tags_lower = tags.lower()
+        missing = [c for c in char_list if c not in tags_lower]
+        if missing:
+            errors.append(
+                f"metadados.tags não inclui todos os personagens de characters. "
+                f"Faltando (aproximado): {missing}. "
+                "Tags deve conter todos os personagens de Characters mais locais e conceitos."
+            )
+
     # At least one source URL
     all_urls = (
         fontes.get("creditos", [])
@@ -258,7 +325,6 @@ def _validate(data: dict) -> list[str]:
         from scripts.router import _discover_nuclei
         known = _discover_nuclei()
         if known and nucleo not in known:
-            # Not an error — router will create the folder. Just a warning.
             pass  # new nucleus — router handles creation automatically
 
     return errors

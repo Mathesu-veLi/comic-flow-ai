@@ -162,6 +162,8 @@ If `RuntimeError` → mark as ERROR with reason. Continue with next file.
 Open the CBZ and verify `ComicInfo.xml`:
 - [ ] `<Summary>` not empty, in Portuguese, ≥ 30 characters
 - [ ] `<Title>` is the real issue title, not `"Series #N"`
+- [ ] `<Series>` is in Portuguese (not the English original title)
+- [ ] `filename` in the JSON follows the pattern `Serie #NNN` (zero-padded, no scan group names, no raw filename fragments)
 - [ ] `<Writer>` contains only writers (no pencillers)
 - [ ] `<Volume>` = year of series issue #1
 - [ ] `<Year>` = year of this specific issue

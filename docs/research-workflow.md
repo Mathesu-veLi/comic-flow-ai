@@ -47,6 +47,40 @@ Key decisions at this step:
 - **Who is the nucleus and character?** See `estrutura-pastas.md`. For `Lanternas`, `personagem` is still required (it goes into `characters`, `tags`, `mainchar`, and `series.json`), but it does **not** create a character subfolder — series go directly under `Lanternas/`. For other Lanternas multi-character works, pick the character with the most narrative focus.
 - **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an independent series? → `crossover: true`.
 
+### `serie` — always in Portuguese
+
+`serie` must be the **Portuguese title** of the series, not the English original. Research the Brazilian title via `guiadosquadrinhos.com` or the Panini/DC Brasil publication.
+
+| Wrong | Correct |
+|-------|---------|
+| `"Green Lantern: Emerald Dawn"` | `"Lanterna Verde - Amanhecer Esmeralda"` |
+| `"Green Lantern: Emerald Dawn II"` | `"Lanterna Verde - Amanhecer Esmeralda II"` |
+| `"Nightwing"` | `"Asa Noturna"` |
+
+If the work has no official Brazilian release and was only distributed as a fan scan, use the original English title.
+
+### `filename` — standardized output name
+
+`filename` is **not** derived from the raw input filename. It is constructed from the researched metadata and defines how the CBZ will be named in the library.
+
+**Format rules:**
+
+| Format | Pattern | Example |
+|--------|---------|---------|
+| Single Issue | `<Serie> #<NNN>` | `Lanterna Verde - Amanhecer Esmeralda #004` |
+| Annual | `<Serie> Annual #<NN>` | `Batman Annual #02` |
+| TPB / Absolute / Omnibus / Graphic Novel | `<Serie> #<NNN>` or `<Full Title> (<Year>)` | `Lanterna Verde - DC Deluxe #001` |
+| One-shot | `<Full Title> (<Year>)` | `Batman - Ano Um (2005)` |
+
+Rules:
+- Issue number: **3 digits, zero-padded** (`#004`, not `#4`)
+- Never include scan group names, parenthetical years, or any part of the original filename
+- `serie` in `filename` must match `metadados.serie` exactly
+- The `.cbz` extension is added automatically by the pipeline — do not include it
+
+**Wrong:** `"LntnVrd - AmnhcrEsmrld #04 (1990)(ZonaFantasma)"`
+**Correct:** `"Lanterna Verde - Amanhecer Esmeralda #004"`
+
 ### `number` for TPBs without explicit volume numbers in the title
 
 Some series (e.g. *Lanterna Verde - DC Deluxe*) publish TPBs without a volume number in the title. In these cases `number` must reflect **the position of the volume ordered by the first American issue it adapts**, not the release date of the Brazilian volume.
@@ -145,6 +179,8 @@ Fill `storyarc` only if this issue is part of a crossover spanning **multiple di
 
 Before calling `pesquisar.py validar`, verify:
 
+- [ ] `filename` follows the standardized pattern (`Serie #NNN`, zero-padded, no scan group names, no original filename fragments)
+- [ ] `serie` is in Portuguese (not the English original title)
 - [ ] `title` is the real story title, not `"Series #N"`
 - [ ] `summary` is in Portuguese, ≥ 30 characters, from a real source
 - [ ] `writer` contains only writers
