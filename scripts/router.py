@@ -78,7 +78,18 @@ def _series_folder_name(serie: str, year_start: str | None) -> str:
 # Nuclei where series go directly under the nucleus folder (no character subfolder).
 # These are nuclei where the main character rotates across the editorial run
 # and forcing a single character subfolder would be misleading.
-NUCLEI_SEM_PERSONAGEM = {"Lanternas"}
+NUCLEI_SEM_PERSONAGEM = {
+    "Lanternas",
+    "Liga da Justiça",
+    "Titãs",
+    "Lobo",
+    "Caçador de Marte",
+    "Katar Hol",
+    "Vigilante",
+    "Slade Wilson",
+    "Vril Dox",
+    "Zatanna",
+}
 
 
 def _resolve_path(meta: dict) -> dict:
