@@ -90,16 +90,16 @@ sudo pacman -S unrar poppler   # CBR e PDF
 
 O agente cria e ativa o venv automaticamente na primeira execução.
 
-### 3. Plugin de visão (opencode-see-image)
+### 3. Plugin de visão (opencode-vision)
 
-A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa o plugin `opencode-see-image`, que roteia imagens para o `mimo-v2.5-free` via OpenCode Zen — sem custo adicional.
+A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa o plugin `@gitawego/opencode-vision`, que expõe a ferramenta `describe_image` para o agente analisar imagens por path absoluto via mimo-v2.5-free.
 
 **Instalar uma vez:**
 ```bash
-opencode plugin opencode-see-image --global
+opencode plugin github:gitawego/opencode-vision --global
 ```
 
-Depois reinicie o OpenCode. O plugin é detectado automaticamente pelo `opencode.json` do projeto (`"plugin": ["opencode-see-image"]`).
+Depois reinicie o OpenCode. O plugin é detectado automaticamente pelo `opencode.json` do projeto.
 
 **Pré-requisito:** estar conectado ao OpenCode Zen (`/connect` → opencode → colar chave de [opencode.ai/auth](https://opencode.ai/auth)).
 

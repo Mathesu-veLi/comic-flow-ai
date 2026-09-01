@@ -106,7 +106,7 @@ Sources:
 
 Rules:
 - `characters`: major characters with speaking roles or plot relevance. Format: `"Batman (Bruce Wayne), Coringa"`.
-- `tags`: supporting characters, locations, key concepts. Comma-separated.
+- `tags`: **all characters from `characters`** + supporting characters, locations, organizations, key concepts. Comma-separated. Komga does not index `Characters`, so every character that should be searchable must also appear here.
 - `mainchar`: the single most prominent character or team.
 
 ---

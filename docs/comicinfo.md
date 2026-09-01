@@ -112,8 +112,12 @@ Major characters appearing in the issue. Format: `"Codename (Real Name), Codenam
 Example: `"Batman (Bruce Wayne), Coringa, Batgirl (Barbara Gordon)"`
 
 ### `Tags`
-Supporting characters, locations, and concepts. Comma-separated.
-Example: `"Robin (Dick Grayson), Gotham City, Asilo Arkham"`
+All characters from `Characters` + supporting characters, locations, organizations, and concepts. Comma-separated.
+
+Komga does not index the `Characters` field, so every character that should be searchable/filterable must also appear here.
+
+Example: `"Batman (Bruce Wayne), Coringa, Robin (Dick Grayson), Gotham City, Asilo Arkham"`
+(where Batman and Coringa are also in `Characters`)
 
 ### `MainCharacterOrTeam`
 The single most prominent character or team of this issue.
