@@ -103,7 +103,30 @@ Depois reinicie o OpenCode. O plugin é detectado automaticamente pelo `opencode
 
 **Pré-requisito:** estar conectado ao OpenCode Zen (`/connect` → opencode → colar chave de [opencode.ai/auth](https://opencode.ai/auth)).
 
-### 4. SerpApi (opcional, mas recomendado)
+### 4. Watcher autônomo (opcional)
+
+Processa automaticamente arquivos novos em `input/` sem precisar abrir o terminal. Um novo arquivo dispara uma contagem de 10 minutos; ao fim, o orchestrator roda e processa tudo que estiver na pasta.
+
+**Linux (systemd):**
+```bash
+# Ativar
+bash scripts/install_watcher.sh
+
+# Desativar
+bash scripts/uninstall_watcher.sh
+
+# Verificar status
+systemctl --user status dc-comics-watcher.path
+
+# Acompanhar log em tempo real
+tail -f /mnt/HDD/Document/comics/.data/logs/watcher.log
+```
+
+O watcher roda como serviço de usuário (`systemd --user`) — não precisa de root e para automaticamente quando você faz logout.
+
+**Windows:** ainda não implementado. Alternativas futuras: Task Scheduler com File System Watcher via PowerShell, ou um script Python com `watchdog`.
+
+### 5. SerpApi (opcional, mas recomendado)
 
 Cadastre-se em [serpapi.com](https://serpapi.com) e coloque sua chave em `config.py` em `SERPAPI_KEY`.
 

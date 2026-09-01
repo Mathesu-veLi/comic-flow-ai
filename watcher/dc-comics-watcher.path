@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch DC Comics input folder for new files
+After=local-fs.target
+
+[Path]
+# Triggers when any file is created or moved into the input folder.
+# The delay (10 min) is handled by dc-comics-delay.timer, not here.
+PathChanged=__INPUT_DIR__
+MakeDirectory=yes
+
+[Install]
+WantedBy=default.target
