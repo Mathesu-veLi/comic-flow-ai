@@ -19,6 +19,7 @@ import config
 import scripts.router as router
 import scripts.pesquisar as pesquisar
 from scripts.logger import get_logger
+from scripts.constants import Status
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 
@@ -224,12 +225,32 @@ def ensure_series_json(series_folder, meta, log):
     path = os.path.join(series_folder, "series.json")
     if os.path.exists(path):
         return
+    year = int(meta["volume"]) if meta.get("volume", "").isdigit() else None
+    status = meta.get("status", Status.CONTINUING.value)
+    # Validar status
+    if status not in (Status.CONTINUING.value, Status.ENDED.value):
+        status = Status.CONTINUING.value
     data = {
-        "series":     meta.get("serie", ""),
-        "year_start": int(meta["volume"]) if meta.get("volume", "").isdigit() else None,
-        "year_end":   None,
-        "character":  meta.get("personagem"),
-        "nucleus":    meta.get("nucleo"),
+        "metadata": {
+            "type": "comicSeries",
+            "publisher": meta.get("publisher", "DC Comics"),
+            "imprint": None,
+            "name": meta.get("serie", ""),
+            "comicid": None,
+            "year": year,
+            "volume": year,
+            "booktype": meta.get("format", "Print"),
+            "status": status,
+            "description_text": meta.get("summary", ""),
+            "description_formatted": meta.get("summary", ""),
+            "total_issues": None,
+            "publication_run": str(year) if year else None,
+            "ComicImage": "",
+            "collects": None,
+        },
+        # campos internos do projeto (não usados pelo Komga)
+        "character": meta.get("personagem"),
+        "nucleus": meta.get("nucleo"),
     }
     with open(path, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
