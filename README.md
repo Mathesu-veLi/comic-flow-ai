@@ -78,12 +78,29 @@ cp config.example.py config.py
 ### 2. Dependências Python
 
 ```bash
-pip install pillow pdf2image anthropic
-# Para extração de CBR:
-sudo pacman -S unrar   # CachyOS / Arch
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-### 3. SerpApi (opcional, mas recomendado)
+Dependências de sistema (CachyOS / Arch):
+```bash
+sudo pacman -S unrar poppler   # CBR e PDF
+```
+
+O agente cria e ativa o venv automaticamente na primeira execução.
+
+### 3. OpenRouter (visão de capas)
+
+A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa um modelo de visão gratuito via [OpenRouter](https://openrouter.ai).
+
+1. Crie uma conta em openrouter.ai (gratuito)
+2. Gere uma chave de API
+3. Coloque em `config.py`: `OPENROUTER_API_KEY = "sk-or-..."`
+
+O modelo padrão (`google/gemini-flash-1.5-8b`) é gratuito. Se a chave não estiver configurada, o pipeline continua sem classificação visual (assume capa, sem logo de scan).
+
+### 4. SerpApi (opcional, mas recomendado)
 
 Cadastre-se em [serpapi.com](https://serpapi.com) e coloque sua chave em `config.py` em `SERPAPI_KEY`.
 

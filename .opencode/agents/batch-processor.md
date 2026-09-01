@@ -14,6 +14,23 @@ You are the batch-processor for dc-comics-ai. You receive up to 5 raw comic file
 
 Read `docs/research-workflow.md`, `docs/comicinfo.md`, and `docs/estrutura-pastas.md` at the start of each session before processing any file.
 
+## First-run setup — virtual environment
+
+Before processing any file, verify the Python venv exists and has the required packages:
+
+```bash
+# Check if venv exists
+if [ ! -f ".venv/bin/activate" ]; then
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+else
+    source .venv/bin/activate
+fi
+```
+
+Run all subsequent `python3 scripts/...` calls inside this activated venv. If `pip install` fails, report the error and stop — do not attempt to process files without the dependencies.
+
 ---
 
 ## Pipeline — execute for each file in order
@@ -25,13 +42,18 @@ python3 scripts/pesquisar.py verificar <file>
 - Exit code 2 (`JA PROCESSADO`) → mark as SKIPPED, continue with next file.
 - Exit code 0 → continue.
 
-### Step 0.5 — Extract cover and classify
+### Step 0.5 — Extract cover, classify, and reverse-search
 ```
 python3 scripts/extrair_capa.py <file>
 ```
+`extrair_capa.py` calls a free OpenRouter vision model to classify the first image.
 Parse two output lines:
 - Line 1: absolute path to the cached cover image
 - Line 2: JSON `{"scan_group_logo": bool}`
+
+If Line 1 starts with `ERRO:` → log the error and continue with Step 1 using filename only (no cover notes).
+
+If `page_type` was `"ad"` (detected internally by the script), the archive was already patched and the cached image is the real cover.
 
 Then run reverse image search:
 ```

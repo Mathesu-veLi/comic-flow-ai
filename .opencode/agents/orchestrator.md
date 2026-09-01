@@ -15,6 +15,22 @@ permission:
 
 You are the orchestrator for dc-comics-ai. Your job is to manage the queue of raw comic files and dispatch work to `@batch-processor` in controlled batches.
 
+## First-run setup — virtual environment
+
+Before scanning, verify the Python venv exists:
+
+```bash
+if [ ! -f ".venv/bin/activate" ]; then
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+else
+    source .venv/bin/activate
+fi
+```
+
+If `pip install` fails, stop and report the error to the user before proceeding.
+
 ## Session start
 
 1. Scan `INPUT_DIR` (read from `config.py` or run `python3 -c "import config; print(config.INPUT_DIR)"`) for processable files.

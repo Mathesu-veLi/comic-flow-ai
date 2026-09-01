@@ -47,6 +47,22 @@ Key decisions at this step:
 - **Who is the nucleus and character?** See `estrutura-pastas.md`. For Lanternas multi-character works, pick the character with the most narrative focus.
 - **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an independent series? → `crossover: true`.
 
+### `number` for TPBs without explicit volume numbers in the title
+
+Some series (e.g. *Lanterna Verde - DC Deluxe*) publish TPBs without a volume number in the title. In these cases `number` must reflect **the position of the volume ordered by the first American issue it adapts**, not the release date of the Brazilian volume.
+
+**Rule:** look up which American issues each volume collects. Sort all volumes in the series by their lowest collected issue number. Assign `number` = ordinal position in that sorted order.
+
+Example for *Lanterna Verde - DC Deluxe*:
+- *Sem Medo* adapts Green Lantern (2005) #1–6 → first issue #1 → `number: "1"`
+- *Origem Secreta* adapts #29–35 → first issue #29 → `number: "2"`
+- *Agente Laranja* adapts #36–42 → first issue #36 → `number: "3"`
+- … and so on
+
+**How to determine the order:** check the existing research JSONs in `CACHE_PESQUISAS` for other volumes of the same series. Each JSON has `summary` ending with `Coleta: Serie #N1-#N2`. Sort by N1 across all volumes, then assign sequential numbers. If this is the first volume being processed, assign `number: "1"` and note in `notas` that the full series ordering must be verified when other volumes are processed.
+
+**Never use release order.** The *DC Deluxe* line did not publish volumes in story order; release date is irrelevant to `number`.
+
 ---
 
 ## Step 2 — Individual issue title and credits
