@@ -90,15 +90,18 @@ sudo pacman -S unrar poppler   # CBR e PDF
 
 O agente cria e ativa o venv automaticamente na primeira execução.
 
-### 3. OpenRouter (visão de capas)
+### 3. Plugin de visão (opencode-see-image)
 
-A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa um modelo de visão gratuito via [OpenRouter](https://openrouter.ai).
+A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa o plugin `opencode-see-image`, que roteia imagens para o `mimo-v2.5-free` via OpenCode Zen — sem custo adicional.
 
-1. Crie uma conta em openrouter.ai (gratuito)
-2. Gere uma chave de API
-3. Coloque em `config.py`: `OPENROUTER_API_KEY = "sk-or-..."`
+**Instalar uma vez:**
+```bash
+opencode plugin opencode-see-image --global
+```
 
-O modelo padrão (`google/gemini-flash-1.5-8b`) é gratuito. Se a chave não estiver configurada, o pipeline continua sem classificação visual (assume capa, sem logo de scan).
+Depois reinicie o OpenCode. O plugin é detectado automaticamente pelo `opencode.json` do projeto (`"plugin": ["opencode-see-image"]`).
+
+**Pré-requisito:** estar conectado ao OpenCode Zen (`/connect` → opencode → colar chave de [opencode.ai/auth](https://opencode.ai/auth)).
 
 ### 4. SerpApi (opcional, mas recomendado)
 

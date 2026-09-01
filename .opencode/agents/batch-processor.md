@@ -42,24 +42,28 @@ python3 scripts/pesquisar.py verificar <file>
 - Exit code 2 (`JA PROCESSADO`) → mark as SKIPPED, continue with next file.
 - Exit code 0 → continue.
 
-### Step 0.5 — Extract cover, classify, and reverse-search
+### Step 0.5 — Extract cover, classify with see_image, reverse-search
+
+**Extract:**
 ```
 python3 scripts/extrair_capa.py <file>
 ```
-`extrair_capa.py` calls a free OpenRouter vision model to classify the first image.
-Parse two output lines:
-- Line 1: absolute path to the cached cover image
-- Line 2: JSON `{"scan_group_logo": bool}`
+Output: one line with the absolute path to the cached cover JPEG, or `ERRO: ...`.
 
-If Line 1 starts with `ERRO:` → log the error and continue with Step 1 using filename only (no cover notes).
+**Classify** using the `see_image` tool (provided by the `opencode-see-image` plugin):
+```
+see_image(filePath="<cover_path>", question="Is this a comic book cover page or an advertisement/propaganda/scan-group splash? Also, is any scan group logo or watermark visible (e.g. Darkseid Club, HQsOnline)? Reply with JSON: {\"page_type\": \"cover\"|\"ad\", \"scan_group_logo\": true|false}")
+```
 
-If `page_type` was `"ad"` (detected internally by the script), the archive was already patched and the cached image is the real cover.
+Parse the JSON from the tool result:
+- `page_type: "ad"` → call `python3 scripts/extrair_capa.py --rename-ad <internal_ad_filename> <file>` to rename and re-extract. The internal ad filename is the first image name inside the archive (list it with `unzip -l <file>` or `unrar lb <file>`).
+- `scan_group_logo: true` → pass `--scan-group` to cover_lookup.
 
-Then run reverse image search:
+**Reverse-search:**
 ```
 python3 scripts/cover_lookup.py <cover_path> [--scan-group]
 ```
-Add `--scan-group` flag if `scan_group_logo` is `true`. Store the JSON result as `cover_notes`.
+Store the JSON result as `cover_notes`. If `extrair_capa.py` returned `ERRO:`, skip both `see_image` and `cover_lookup` and proceed to Step 1 using filename only.
 
 ### Step 1 — Research this file individually
 Use `cover_notes` as a starting point per `docs/research-workflow.md`:
