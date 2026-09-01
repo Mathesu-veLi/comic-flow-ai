@@ -18,24 +18,14 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
+from scripts.constants import (
+    VALID_PUBLISHERS, VALID_FORMATS, VALID_SERIES_GROUPS, VALID_STATUS,
+    Status,
+)
 
 # ---------------------------------------------------------------------------
 # Closed lists
 # ---------------------------------------------------------------------------
-
-VALID_PUBLISHERS = {"DC Comics", "Panini Comics", "Eaglemoss Collections"}
-
-VALID_FORMATS = {
-    "Single Issue", "TPB", "Annual", "Omnibus",
-    "Absolute", "One-Shot", "Graphic Novel",
-}
-
-VALID_SERIES_GROUPS = {
-    "Pré-Crise", "Pós-Crise", "Os Novos 52", "Renascimento",
-    "Fronteira Infinita", "Dawn of DC", "DC All In",
-    "DC All In, Absolute Universe", "Elseworlds / Black Label",
-    "",  # empty is allowed
-}
 
 # Pattern that indicates the agent forgot to research the title
 _SERIES_NUMBER_PATTERN = re.compile(r"^.+\s#\d+$")
@@ -91,6 +81,7 @@ TEMPLATE = {
         "month":            "",
         "publisher":        "DC Comics",
         "format":           "Single Issue",
+        "status":           Status.CONTINUING.value,
         "seriesgroup":      "",
         "alternateseries":  "",
         "alternatenumber":  "",
@@ -279,6 +270,14 @@ def _validate(data: dict) -> list[str]:
         errors.append(
             f"metadados.format inválido: '{fmt}'. "
             f"Valores aceitos: {sorted(VALID_FORMATS)}"
+        )
+
+    # Closed list: status
+    status = meta.get("status", "")
+    if status and status not in VALID_STATUS:
+        errors.append(
+            f"metadados.status inválido: '{status}'. "
+            f"Valores aceitos: {sorted(VALID_STATUS)}"
         )
 
     # Closed list: seriesgroup (empty string is valid)
