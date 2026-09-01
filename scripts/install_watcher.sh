@@ -29,7 +29,7 @@ mkdir -p "$SYSTEMD_USER_DIR"
 mkdir -p "$LOGS_DIR"
 
 # Install and substitute placeholders in each unit file
-for unit in dc-comics-watcher.path dc-comics-delay.timer dc-comics-process.service; do
+for unit in dc-comics-watcher.path dc-comics-reset.service dc-comics-delay.timer dc-comics-process.service; do
     sed \
         -e "s|__PROJECT_DIR__|$PROJECT_DIR|g" \
         -e "s|__INPUT_DIR__|$INPUT_DIR|g" \
@@ -44,6 +44,7 @@ systemctl --user daemon-reload
 # The .path unit starts the .timer (not the .service directly)
 # The .timer then starts the .service after the delay
 systemctl --user enable --now dc-comics-watcher.path
+systemctl --user enable dc-comics-reset.service
 systemctl --user enable dc-comics-delay.timer
 systemctl --user enable dc-comics-process.service
 

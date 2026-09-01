@@ -7,7 +7,7 @@
 set -euo pipefail
 
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
-UNITS=(dc-comics-watcher.path dc-comics-delay.timer dc-comics-process.service)
+UNITS=(dc-comics-watcher.path dc-comics-reset.service dc-comics-delay.timer dc-comics-process.service)
 
 echo "==> Removing dc-comics background watcher"
 

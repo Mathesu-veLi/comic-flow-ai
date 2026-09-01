@@ -1,15 +1,12 @@
 [Unit]
 Description=Delay before processing DC Comics input folder
-# Triggered by dc-comics-watcher.path
+# Started (and restarted from zero) by dc-comics-reset.service
+# on every file arrival. Starts dc-comics-process.service when it fires.
 
 [Timer]
-# Wait 10 minutes after the path unit fires before starting the service.
-# This ensures downloads and file moves are fully complete.
 OnActiveSec=10min
-
-# If new files arrive while the timer is still counting down,
-# reset the countdown (avoids processing a partial batch).
 AccuracySec=30s
+Unit=dc-comics-process.service
 
 [Install]
 WantedBy=timers.target
