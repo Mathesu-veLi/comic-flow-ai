@@ -33,6 +33,24 @@ Run all subsequent `python3 scripts/...` calls inside this activated venv. If `p
 
 ---
 
+## Shell timeout and logging
+
+OpenCode has a 2-minute default bash timeout. This project disables it via
+`OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS=0` in `opencode.json`.
+
+For long-running steps, print progress to keep the shell alive:
+```bash
+echo "[-->] Starting step X for <file>..."
+python3 scripts/some_script.py <args>
+echo "[ OK] Step X done"
+```
+
+All Python scripts use `scripts/logger.py` which flushes output immediately
+to both stdout and the log file — this is the primary mechanism keeping the
+shell active during long operations.
+
+---
+
 ## Pipeline — execute for each file in order
 
 ### Step 0 — Check for prior processing
