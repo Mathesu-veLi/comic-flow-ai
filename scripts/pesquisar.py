@@ -309,6 +309,40 @@ def _validate(data: dict) -> list[str]:
                 "Tags deve conter todos os personagens de Characters mais locais e conceitos."
             )
 
+    # Characters must not contain obvious codenames
+    _KNOWN_CODENAMES = {
+        "batman", "superman", "super-boy", "superboy", "supergirl",
+        "flash", "kid flash", "reverse-flash", "reverse flash",
+        "green lantern", "lanterna verde", "lanterna verde alfa",
+        "wonder woman", "mulher-maravilha", "mulher maravilha",
+        "green arrow", "arqueiro verde", "black canary", "canario negro",
+        "aquaman", "aquaman", "martian manhunter", "caçador de marte",
+        "cyborg", "martian manhunter", "hawkman", "gavião negro",
+        "hawkgirl", "hawkwoman", "zatanna", "firestorm",
+        "nightwing", "asa noturna", "red hood", "capuz vermelho",
+        "robin", "batgirl", "batwoman", "green arrow", "arqueiro verde",
+        "black lightning", "black fire", "fire", "ice",
+        "captain atom", "capitão átomo", "deadman", "homem morto",
+        "dr. fate", "doutor destino", "spectre", "espectro",
+        "question", "a pergunta", "hawk", "dove",
+        "catwoman", "mulher-gato", "penguin", "pinguim",
+        "riddler", "charada", "scarecrow", "espantalho",
+        "poison ivy", "hera venenosa", "mr. freeze", "senhor frio",
+        "killer croc", "crocodilo", "bane", "deathstroke", "exterminador",
+        "ra's al ghul", "ras al ghul", "harley quinn", "arlequina",
+        "joker", "coringa", "two-face", "duas-caras",
+        "sinestro", "larfleeze", "atrocitus", "dex-starr",
+    }
+    if characters:
+        char_list = [c.strip().lower() for c in characters.split(",") if c.strip()]
+        found_codenames = [c for c in char_list if c in _KNOWN_CODENAMES]
+        if found_codenames:
+            errors.append(
+                f"metadados.characters contém codinomes: {found_codenames}. "
+                "Use nomes reais (ex: 'Bruce Wayne', não 'Batman'). "
+                "Codinomes vão em MainCharacterOrTeam."
+            )
+
     # At least one source URL
     all_urls = (
         fontes.get("creditos", [])

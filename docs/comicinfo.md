@@ -108,20 +108,49 @@ Writers only. No pencillers, no artists. Comma-separated if multiple.
 Art credits. Comma-separated if multiple. Leave empty if unknown.
 
 ### `Characters`
-Major characters appearing in the issue. Format: `"Codename (Real Name), Codename"`.
-Example: `"Batman (Bruce Wayne), Coringa, Batgirl (Barbara Gordon)"`
+Major characters appearing in the issue. **Always use real names**, not codenames.
+Format: comma-separated real names. `"Bruce Wayne, Selina Kyle, Barbara Gordon"`
+
+**Rules:**
+- Use the character's real name / civilian identity as the canonical identifier
+- No codenames in Characters (those go in `MainCharacterOrTeam` or `Tags`)
+- No parenthetical format — just the name
+- **No mixing codename + real name for the same character.** If `Bruce Wayne` is listed, do NOT also list `Batman`. They are the same person — the codename goes in `MainCharacterOrTeam`.
+- Comma-separated, no Oxford comma
+
+| Wrong | Correct |
+|-------|---------|
+| `"Batman (Bruce Wayne), Coringa"` | `"Bruce Wayne, Selina Kyle"` |
+| `"Batman, Bruce Wayne"` | `"Bruce Wayne"` |
+| `"Batman (Bruce Wayne), Robin (Dick Grayson)"` | `"Bruce Wayne, Dick Grayson"` |
+| `"Batman, Superman, Flash"` | `"Bruce Wayne, Clark Kent, Jay Garrick"` |
 
 ### `Tags`
-All characters from `Characters` + supporting characters, locations, organizations, and concepts. Comma-separated.
+All characters from `Characters` (real names) + supporting characters, locations, organizations, and key concepts. Comma-separated.
 
-Komga does not index the `Characters` field, so every character that should be searchable/filterable must also appear here.
+**Tags CAN and SHOULD repeat characters from Characters.** Komga does not index the `Characters` field, so every character that should be searchable/filterable must also appear in Tags.
 
-Example: `"Batman (Bruce Wayne), Coringa, Robin (Dick Grayson), Gotham City, Asilo Arkham"`
-(where Batman and Coringa are also in `Characters`)
+Format: `"Bruce Wayne, Selina Kyle, Barbara Gordon, Gotham City, Asilo Arkham"`
+
+**Consistency rules:**
+- **Use correct Portuguese accents.** One canonical spelling per Tag. Examples:
+
+| Wrong (without accent) | Correct (accented) |
+|------------------------|---------------------|
+| `Cacador de Marte` | `Caçador de Marte` |
+| `Canario Negro` | `Canário Negro` |
+| `Novos Titas` | `Novos Titãs` |
+| `Fortaleza da Solidao` | `Fortaleza da Solidão` |
+| `Reino do Amanha` | `Reino do Amanhã` |
+
+- **Apostrophes must be consistent.** `Ra's al Ghul`, not `Ras al Ghul` or `Ras Al Ghul`.
+- **No variant spellings.** One name per concept — do not mix `Lazarus Corp` and `Lazarus Corporation`, or `Intergang` and `Intergangue`.
+- **Characters and Tags must be consistent.** If `Characters` lists `Bruce Wayne`, Tags should also use `Bruce Wayne` (not `Batman (Bruce Wayne)`). The codename `Batman` goes in `MainCharacterOrTeam` only.
+- **No redundant entries.** If `Dick Grayson` is in Tags, do not also add `Robin (Dick Grayson)` — they are the same person.
 
 ### `MainCharacterOrTeam`
-The single most prominent character or team of this issue.
-Example: `"Batman"`, `"Lanterna Verde (Hal Jordan)"`, `"Liga da Justiça"`
+The single most prominent character or team of this issue. **Use the codename** (not real name), since this is what displays in Komga.
+Example: `"Batman"`, `"Lanterna Verde"`, `"Liga da Justiça"`
 
 ### `GTIN`
 ISBN-13 or EAN of this specific edition. Only fill if found with exact match (series + number + edition year). Leave empty if uncertain — wrong GTINs are worse than no GTIN.

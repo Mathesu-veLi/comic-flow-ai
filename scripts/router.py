@@ -68,11 +68,19 @@ def _discover_characters(nucleus: str) -> list[str]:
 # Path builders
 # ---------------------------------------------------------------------------
 
-def _series_folder_name(serie: str, year_start: str | None) -> str:
-    """Format the series folder name: 'Series Name (YYYY-)' or 'Series Name'."""
-    if year_start:
-        return f"{serie} ({year_start}-)"
-    return serie
+def _series_folder_name(serie: str, year_start: str | None, status: str | None = None) -> str:
+    """Format the series folder name.
+    
+    Ongoing:  'Series Name (YYYY-)'
+    Ended:    'Series Name (YYYY)'
+    No year:  'Series Name'
+    """
+    if not year_start:
+        return serie
+    from scripts.constants import Status
+    if status == Status.ENDED.value:
+        return f"{serie} ({year_start})"
+    return f"{serie} ({year_start}-)"
 
 
 # Nuclei where series go directly under the nucleus folder (no character subfolder).
@@ -114,6 +122,7 @@ def _resolve_path(meta: dict) -> dict:
     oneshot: bool          = bool(meta.get("oneshot", False))
     crossover: bool        = bool(meta.get("crossover", False))
     year_start: str | None = meta.get("volume")          # volume = year of issue #1
+    status: str | None     = meta.get("status")          # status of the series
 
     aviso = None
 
@@ -124,7 +133,7 @@ def _resolve_path(meta: dict) -> dict:
         folder = os.path.join(
             config.LIBRARY_DIR,
             "_crossovers",
-            _series_folder_name(serie, year_start) if serie else "_crossovers",
+            _series_folder_name(serie, year_start, status) if serie else "_crossovers",
         )
         destino = os.path.join(folder, filename)
         nova_pasta = not os.path.isdir(folder)
@@ -186,21 +195,21 @@ def _resolve_path(meta: dict) -> dict:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleo,
-            _series_folder_name(serie, year_start),
+            _series_folder_name(serie, year_start, status),
         )
     elif nucleo:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleo,
             personagem,
-            _series_folder_name(serie, year_start),
+            _series_folder_name(serie, year_start, status),
         )
     else:
         # Character without a nucleus
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             personagem,
-            _series_folder_name(serie, year_start),
+            _series_folder_name(serie, year_start, status),
         )
 
     destino = os.path.join(series_folder, filename)

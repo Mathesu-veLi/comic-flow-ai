@@ -153,9 +153,19 @@ Sources:
 2. Cover lookup URLs already fetched.
 
 Rules:
-- `characters`: major characters with speaking roles or plot relevance. Format: `"Batman (Bruce Wayne), Coringa"`.
-- `tags`: **all characters from `characters`** + supporting characters, locations, organizations, key concepts. Comma-separated. Komga does not index `Characters`, so every character that should be searchable must also appear here.
-- `mainchar`: the single most prominent character or team.
+- `characters`: major characters with speaking roles or plot relevance. **Always use real names** (e.g., `"Bruce Wayne, Selina Kyle"`). No codenames, no parenthetical format. **Never mix codename + real name** for the same character — if `Bruce Wayne` is listed, do NOT also list `Batman`.
+- `tags`: **all characters from `characters` (real names)** + supporting characters, locations, organizations, key concepts. Tags CAN repeat characters from Characters — Komga does not index the `Characters` field, so every searchable character must appear in Tags too. Use consistent Portuguese accentuation (e.g., `Caçador de Marte`, not `Cacador de Marte`).
+- `mainchar`: the single most prominent character or team. **Use codename** (e.g., `"Batman"`, not `"Bruce Wayne"`).
+
+**Examples:**
+
+| Wrong | Correct |
+|-------|---------|
+| `characters: "Batman, Bruce Wayne, Coringa"` | `characters: "Bruce Wayne, Selina Kyle"` |
+| `characters: "Robin (Dick Grayson), Gavião Negro (Katar Hol)"` | `characters: "Dick Grayson, Katar Hol"` |
+| `characters: "Batman, Superman, Flash"` | `characters: "Bruce Wayne, Clark Kent, Jay Garrick"` |
+| `tags: "Cacador de Marte, Fortaleza da Solidao"` | `tags: "Caçador de Marte, Fortaleza da Solidão"` |
+| `tags: "Ras al Ghul, Talia Al Ghul"` | `tags: "Ra's al Ghul, Talia al Ghul"` |
 
 ---
 

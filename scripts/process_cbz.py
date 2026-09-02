@@ -25,6 +25,20 @@ SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff
 
 
 # ---------------------------------------------------------------------------
+# Format detection
+# ---------------------------------------------------------------------------
+
+def _is_zip_file(path: str) -> bool:
+    """Check if a file is a ZIP archive by reading magic bytes."""
+    try:
+        with open(path, "rb") as f:
+            header = f.read(4)
+        return header == b'PK\x03\x04'
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Step 3: Image extraction
 # ---------------------------------------------------------------------------
 
@@ -77,17 +91,13 @@ def _extract_pdf(archive, dest_dir, log):
 
 def extract_images(raw_file, dest_dir, log):
     ext = os.path.splitext(raw_file)[1].lower()
-    if ext in (".cbz", ".zip"):
-        return _extract_zip(raw_file, dest_dir, log)
-    elif ext in (".cbr", ".rar"):
-        return _extract_rar(raw_file, dest_dir, log)
-    elif ext == ".pdf":
+    if ext == ".pdf":
         return _extract_pdf(raw_file, dest_dir, log)
+    # Detect actual format by magic bytes, not extension
+    if _is_zip_file(raw_file):
+        return _extract_zip(raw_file, dest_dir, log)
     else:
-        try:
-            return _extract_zip(raw_file, dest_dir, log)
-        except Exception:
-            return _extract_rar(raw_file, dest_dir, log)
+        return _extract_rar(raw_file, dest_dir, log)
 
 
 # ---------------------------------------------------------------------------

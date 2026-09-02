@@ -38,6 +38,20 @@ SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff
 
 
 # ---------------------------------------------------------------------------
+# Format detection
+# ---------------------------------------------------------------------------
+
+def _is_zip_file(path: str) -> bool:
+    """Check if a file is a ZIP archive by reading magic bytes."""
+    try:
+        with open(path, "rb") as f:
+            header = f.read(4)
+        return header == b'PK\x03\x04'
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Image extraction helpers
 # ---------------------------------------------------------------------------
 
@@ -89,22 +103,16 @@ def _extract_first_from_pdf(archive_path: str, dest_dir: str):
 def _extract_first_image(raw_file: str, dest_dir: str):
     """Returns (image_path, all_names, archive_type)."""
     ext = os.path.splitext(raw_file)[1].lower()
-    if ext in (".cbz", ".zip"):
-        img, names = _extract_first_from_zip(raw_file, dest_dir)
-        return img, names, "zip"
-    elif ext in (".cbr", ".rar"):
-        img, names = _extract_first_from_rar(raw_file, dest_dir)
-        return img, names, "rar"
-    elif ext == ".pdf":
+    if ext == ".pdf":
         img, names = _extract_first_from_pdf(raw_file, dest_dir)
         return img, names, "pdf"
+    # Detect actual format by magic bytes, not extension
+    if _is_zip_file(raw_file):
+        img, names = _extract_first_from_zip(raw_file, dest_dir)
+        return img, names, "zip"
     else:
-        try:
-            img, names = _extract_first_from_zip(raw_file, dest_dir)
-            return img, names, "zip"
-        except Exception:
-            img, names = _extract_first_from_rar(raw_file, dest_dir)
-            return img, names, "rar"
+        img, names = _extract_first_from_rar(raw_file, dest_dir)
+        return img, names, "rar"
 
 
 def _save_jpeg(src_path: str, dest_path: str) -> None:
@@ -188,23 +196,32 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     new_ad_name = "zzz_scan_ad_" + os.path.basename(ad_name)
 
     ext = os.path.splitext(raw_file)[1].lower()
-    if ext in (".cbz", ".zip"):
+    if _is_zip_file(raw_file):
         _rename_ad_in_zip(raw_file, ad_name, new_ad_name)
-    elif ext in (".cbr", ".rar"):
-        _rename_ad_in_rar(raw_file, ad_name, new_ad_name)
     else:
-        raise RuntimeError(f"Unsupported format for ad rename: {ext}")
+        _rename_ad_in_rar(raw_file, ad_name, new_ad_name)
 
     # Re-extract real cover (zzz_ sorts last; first non-zzz image is the cover)
-    with zipfile.ZipFile(raw_file) as zf:
-        names = [n for n in _image_files_sorted(zf.namelist())
+    if _is_zip_file(raw_file):
+        with zipfile.ZipFile(raw_file) as zf:
+            names = [n for n in _image_files_sorted(zf.namelist())
+                     if not os.path.basename(n).startswith("zzz_")]
+            if not names:
+                raise RuntimeError("No cover image found after ad rename.")
+            with tempfile.TemporaryDirectory() as tmp:
+                img_path = os.path.join(tmp, "cover" + os.path.splitext(names[0])[1])
+                with zf.open(names[0]) as src, open(img_path, "wb") as dst:
+                    dst.write(src.read())
+                _save_jpeg(img_path, cache_path)
+    else:
+        result = subprocess.run(["unrar", "lb", raw_file], capture_output=True, text=True, check=True)
+        names = [n for n in _image_files_sorted(result.stdout.splitlines())
                  if not os.path.basename(n).startswith("zzz_")]
         if not names:
             raise RuntimeError("No cover image found after ad rename.")
         with tempfile.TemporaryDirectory() as tmp:
-            img_path = os.path.join(tmp, "cover" + os.path.splitext(names[0])[1])
-            with zf.open(names[0]) as src, open(img_path, "wb") as dst:
-                dst.write(src.read())
+            subprocess.run(["unrar", "e", "-o+", "-p-", raw_file, names[0], tmp], capture_output=True, check=True)
+            img_path = os.path.join(tmp, os.path.basename(names[0]))
             _save_jpeg(img_path, cache_path)
 
     return cache_path
