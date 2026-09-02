@@ -10,7 +10,7 @@
   },
   "agent": {
     "orchestrator": {
-      "description": "Primary agent that scans the input folder and dispatches batches of up to 5 files to the batch-processor subagent.",
+      "description": "Primary agent that scans the input folder, dispatches research batches of up to 10 files to batch-processor subagents, then runs CBZ conversion for all validated JSONs.",
       "mode": "primary",
       "model": "opencode/mimo-v2.5-free",
       "permission": {
@@ -26,7 +26,7 @@
       }
     },
     "batch-processor": {
-      "description": "Subagent that processes up to 5 raw comic files end-to-end: cover extraction, research, JSON creation, validation, routing, CBZ conversion, and cleanup.",
+      "description": "Subagent that researches up to 10 raw comic files and produces one validated pesquisa.json per file. Does NOT convert to CBZ — conversion is the orchestrator's responsibility.",
       "mode": "subagent",
       "model": "opencode/mimo-v2.5-free",
       "permission": {
