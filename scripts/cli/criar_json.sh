@@ -9,14 +9,20 @@
 #   Path to the created JSON file (in CACHE_PESQUISAS)
 #
 # Format presets (--formato):
-#   single-issue   publisher: DC Comics, format: Single Issue (default)
-#   annual         publisher: DC Comics, format: Annual
-#   one-shot       publisher: DC Comics, format: One-Shot, oneshot: true
-#   tpb            publisher: Panini Comics, format: Trade Paperback
-#   hardcover      publisher: Panini Comics, format: Hardcover
-#   absolute       publisher: Panini Comics, format: Absolute Edition
-#   omnibus        publisher: DC Comics, format: Omnibus
-#   graphic-novel  publisher: DC Comics, format: Graphic Novel, oneshot: true
+#   O preset define apenas o campo `format` e `oneshot` — publisher NÃO é
+#   pré-preenchido porque depende da edição específica (americana, licenciada
+#   pela Panini, Eaglemoss, etc.) e deve sempre ser pesquisado individualmente.
+#
+#   single-issue   format: Single Issue
+#   annual         format: Annual
+#   one-shot       format: One-Shot, oneshot: true
+#   tpb            format: Trade Paperback
+#   hardcover      format: Hardcover
+#   absolute       format: Absolute Edition
+#   omnibus        format: Omnibus
+#   graphic-novel  format: Graphic Novel, oneshot: true
+#
+#   Publishers válidos: "DC Comics" | "Panini Comics" | "Eaglemoss Collections"
 #
 # After this script, the agent fills the remaining JSON fields via direct
 # file editing, then validates with validar_json.sh before proceeding.

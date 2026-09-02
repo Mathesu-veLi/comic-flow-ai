@@ -115,24 +115,30 @@ PHASE A COMPLETE
 
 **Step B.1 — Check research cache for shared series data**
 
-Identify the series from filenames. If all files share the same series and number range:
+Identify the series from filenames. If all files share the same series:
 
 ```bash
 ./scripts/cli/cache_pesquisa.sh get "<serie>" "series_info"
 ```
 
-If the cache returns data, use it as a starting point for `nucleo`, `personagem`, `publisher`, `status`, `seriesgroup`, `volume`. Skip the series-level web search below.
+If the cache returns data, use it to fill the **stable series fields** only (see below). Skip the series-level web search.
 
 If `NAO_ENCONTRADO`, research the series once:
-- Identify: `nucleo`, `personagem`, `serie` (in Portuguese), `publisher`, `status`, `seriesgroup`, `volume` (year of first issue), `format` (is this a single issue series, TPB series, etc.)
+- Identify: `nucleo`, `personagem`, `serie` (in Portuguese), `publisher`, `status`, `seriesgroup`, `volume` (year of first issue)
 - Sources: `dc.fandom.com`, `guiadosquadrinhos.com`
-- Store the result in cache:
+- Store **only stable fields** in cache:
   ```bash
   echo '{"nucleo":"...","personagem":"...","serie":"...","publisher":"...","status":"...","seriesgroup":"...","volume":"..."}' | \
     ./scripts/cli/cache_pesquisa.sh set "<serie>" "series_info"
   ```
 
-This replaces what would otherwise be 10 identical series-level web searches.
+**Stable fields (safe to cache and reuse across all issues of the same series):**
+`nucleo`, `personagem`, `serie`, `publisher`, `status`, `seriesgroup`, `volume`, `format`, `oneshot`, `crossover`
+
+**Never cache or reuse across issues:**
+`title`, `writer`, `penciller`, `inker`, `colorist`, `letterer`, `summary`, `characters`, `tags`, `mainchar`, `gtin`, `storyarc`, `month`, `year`, `number`
+
+Credits change between issues (different writers and artists take over arcs). Every issue has its own unique story title and synopsis. These fields must always be individually researched — never inherited from cache or from another issue in the same batch.
 
 ---
 
@@ -140,28 +146,18 @@ This replaces what would otherwise be 10 identical series-level web searches.
 
 For each non-skipped file **in order**, complete all steps before moving to the next.
 
-**Per-issue: never carry title, credits, summary, or characters from one file to another.**
+**Never carry title, credits, summary, or characters from one file to another — not even within the same batch.**
 
-**Step C.1 — Check research cache for this issue**
+**Step C.1 — Full individual issue research (always required)**
 
-```bash
-./scripts/cli/cache_pesquisa.sh get "<serie>" "<number>"
-```
-
-If cached data is found, use it to pre-fill the JSON fields (writer, penciller, title, summary, characters). Skip web research for those fields.
-
-If `NAO_ENCONTRADO`, do full issue research per `docs/research-workflow.md` Steps 2–5:
-- `title` (individual story title, not "Series #N")
-- `writer`, `penciller`, `inker`, `colorist`, `letterer`
-- `summary` (≥ 30 chars, in Portuguese)
+Do full issue research per `docs/research-workflow.md` Steps 2–5 for every file, every time:
+- `title` — the individual story title, not "Series #N". Required even for single issues.
+- `writer`, `penciller`, `inker`, `colorist`, `letterer` — research independently per issue; credits change across arcs
+- `summary` — ≥ 30 chars, in Portuguese, from a real source. Every issue needs its own synopsis.
 - `characters`, `tags`, `mainchar`
 - `gtin` (optional)
 
-After successful research, store in cache:
-```bash
-echo '{"title":"...","writer":"...","summary":"...","characters":"..."}' | \
-  ./scripts/cli/cache_pesquisa.sh set "<serie>" "<number>"
-```
+There is no issue-level cache. If sources return 403/404, note it in `notas` and try the next allowed source. Leave credits empty (not invented) if genuinely unavailable after trying all sources.
 
 **Step C.2 — Create JSON**
 
@@ -175,7 +171,7 @@ Choose `<fmt>` based on Phase B series research:
 - One-shot/graphic novel → `one-shot` or `graphic-novel`
 - Brazilian collected edition → `tpb`, `hardcover`, or `absolute`
 
-Fill ALL fields from Phase B (series data) + Phase C (individual data). The `--formato` preset pre-fills `publisher` and `format`, so you only need to fill the remaining fields.
+The `--formato` preset pre-fills `format` and `oneshot`. **Publisher is not pre-filled** — research it individually: American originals use `DC Comics`; Brazilian licensed editions use `Panini Comics` or `Eaglemoss Collections`.
 
 **Step C.3 — Validate this file's JSON immediately**
 
@@ -200,9 +196,8 @@ BATCH RESULT
 Researched: N
 Skipped: N (already on disk)
 Errors: N
-cache_lookup used: yes/no (for cover search)
+cover_lookup available: yes/no
 Series cache hit: yes/no (series_info pre-fetched)
-Issue cache hits: N/N (issues reused from cache)
 
 Files:
 - File A.cbr → JSON: /path/to/cache/pesquisas/file_a.json
@@ -235,6 +230,6 @@ When a batch completes with errors caused by a rule not being followed or a new 
 4. **Never skip JSON validation** — fix and re-run until it passes.
 5. **Never use `describe_image`** — use the `read` tool to inspect covers natively.
 6. **Never call `cover_lookup.sh` if preflight returned `"any": false`** — it will always fail.
-7. **Always check the research cache before doing web research** — for both series_info and individual issues.
+7. **Always check the series cache (`series_info`) before doing series-level web research** — but never cache or reuse per-issue data (title, credits, summary, characters).
 8. **Never invent data** — if a field cannot be found in allowed sources, leave it empty.
 9. **Never create ad-hoc scripts** — use `scripts/cli/*.sh` only.

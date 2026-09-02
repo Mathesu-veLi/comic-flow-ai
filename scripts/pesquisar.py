@@ -105,59 +105,55 @@ TEMPLATE = {
 # These are merged on top of TEMPLATE when `criar --formato <fmt>` is used.
 # The agent still fills every other field; these just skip obvious defaults.
 FORMAT_PRESETS = {
+    # Publisher is intentionally NOT set in any preset — it depends on the
+    # specific edition (American original, Panini BR license, Eaglemoss, scan
+    # group, etc.) and must always be researched individually.
+    # Valid publishers: "DC Comics", "Panini Comics", "Eaglemoss Collections"
     "single-issue": {
         "metadados": {
             "format": "Single Issue",
-            "publisher": "DC Comics",
             "oneshot": False,
         }
     },
     "annual": {
         "metadados": {
             "format": "Annual",
-            "publisher": "DC Comics",
             "oneshot": False,
         }
     },
     "one-shot": {
         "metadados": {
             "format": "One-Shot",
-            "publisher": "DC Comics",
             "oneshot": True,
         }
     },
     "tpb": {
         "metadados": {
             "format": "Trade Paperback",
-            "publisher": "Panini Comics",
             "oneshot": False,
         }
     },
     "hardcover": {
         "metadados": {
             "format": "Hardcover",
-            "publisher": "Panini Comics",
             "oneshot": False,
         }
     },
     "absolute": {
         "metadados": {
             "format": "Absolute Edition",
-            "publisher": "Panini Comics",
             "oneshot": False,
         }
     },
     "omnibus": {
         "metadados": {
             "format": "Omnibus",
-            "publisher": "DC Comics",
             "oneshot": False,
         }
     },
     "graphic-novel": {
         "metadados": {
             "format": "Graphic Novel",
-            "publisher": "DC Comics",
             "oneshot": True,
         }
     },

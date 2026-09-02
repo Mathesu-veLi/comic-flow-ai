@@ -37,6 +37,8 @@ Run once at the start of each agent session. Safe to call repeatedly.
 **Format presets for `criar_json.sh --formato`:**
 `single-issue` · `annual` · `one-shot` · `tpb` · `hardcover` · `absolute` · `omnibus` · `graphic-novel`
 
+Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** — it depends on the specific edition (American original, Panini BR license, Eaglemoss) and must always be researched. Valid publishers: `DC Comics` · `Panini Comics` · `Eaglemoss Collections`
+
 **Subagent workflow (batch of up to 10 files):**
 ```
 Phase A (all files):
