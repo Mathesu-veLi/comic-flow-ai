@@ -41,100 +41,153 @@ echo "[ OK] Step X done"
 
 ## Pipeline — phased execution
 
-Run phases across all batch files, not file-by-file. This keeps research context
-compact and reduces token usage.
+### PHASE A — Pre-flight (all files, before any research)
 
-### PHASE A — Pre-flight (all files)
+Run these steps across ALL batch files before touching Phase B.
 
-Run for every file before any research begins.
+**Step 0 — Check cover_lookup availability (once, before all files)**
 
-**Step 0 — Check for prior processing**
+```bash
+./scripts/cli/cover_lookup.sh preflight
+```
+
+Parse the JSON result. If `"any": false`, **skip cover_lookup for ALL files in this batch** — every call would return `source_used: "none"` and waste tokens. Set `cover_lookup_available = false`.
+
+**Step 1 — Check for prior processing**
+
+For every file:
 ```bash
 ./scripts/cli/verificar.sh "<file>"
 ```
-- Exit code 2 (`JA PROCESSADO`) → mark as SKIPPED. Exclude from subsequent phases.
+- Exit code 2 (`JA PROCESSADO`) → mark as SKIPPED. Exclude from subsequent steps.
 - Exit code 0 → include in Phase B.
 
-**Step 0.5 — Extract cover and classify**
+**Step 2 — Extract covers and classify**
 
 For each non-skipped file:
 ```bash
 ./scripts/cli/extrair_capa.sh "<file>"
 ```
-Output: absolute path to cover JPEG, or `ERRO: ...`.
+Output: absolute path to cover JPEG, or `ERRO: ...`. On error, set `cover[file] = null`.
 
-Then classify using `describe_image` (provided by the `opencode-vision` plugin):
-```
-describe_image(
-  image_path="<cover_path>",
-  prompt="Is this a comic book cover page or an advertisement/propaganda/scan-group splash? Also, is any scan group logo or watermark visible (e.g. Darkseid Club, HQsOnline)? Reply with JSON only: {\"page_type\": \"cover\"|\"ad\", \"scan_group_logo\": true|false}"
-)
-```
+Then **use the `read` tool** to inspect the cover image directly (do NOT use `describe_image` — it conflicts with native model vision and adds unnecessary overhead):
 
-Parse the JSON from the tool result:
-- `page_type: "ad"` → call:
+Open each cover with `read` and note:
+- Is this a comic book cover or an advertisement/scan-group splash page?
+- Is a scan group watermark visible (Darkseid Club, HQsOnline, etc.)?
+
+Decisions:
+- If it's an ad/splash → call:
   ```bash
+  # Get first image filename inside archive:
+  unzip -l "<file>" | grep -iE '\.(jpg|jpeg|png|gif|webp|bmp|tiff)' | head -1 | awk '{print $NF}'
+  # or for RAR:
+  unrar lb "<file>" | grep -iE '\.(jpg|jpeg|png|gif|webp|bmp|tiff)' | head -1
+  # Then re-extract:
   ./scripts/cli/extrair_capa.sh --rename-ad "<internal_ad_filename>" "<file>"
   ```
-  The internal ad filename is the first image inside the archive:
-  ```bash
-  unzip -l "<file>" | grep -E '\.(jpg|jpeg|png|gif|webp|bmp|tiff)' | head -1 | awk '{print $NF}'
-  # or for CBR/RAR:
-  unrar lb "<file>" | grep -iE '\.(jpg|jpeg|png|gif|webp|bmp|tiff)' | head -1
-  ```
-- `scan_group_logo: true` → pass `--scan-group` to cover_lookup.
+- If scan group watermark → set `scan_group[file] = true`
 
-Then run reverse image search:
+**Step 3 — Reverse image search (only if cover_lookup_available = true)**
+
+Skip this step entirely if `cover_lookup_available = false` (saves ~10 failed calls per batch).
+
+For each non-skipped file with a valid cover:
 ```bash
 ./scripts/cli/cover_lookup.sh "<cover_path>" [--scan-group]
 ```
+Store results per file as `cover_notes[file]`.
 
-Store results per file as `cover_notes[file]`. If `extrair_capa.sh` returned `ERRO:`, set `cover_notes[file] = null` and continue.
-
-After Phase A completes for all files, report:
+After Phase A completes, report:
 ```
 PHASE A COMPLETE
+  cover_lookup available: yes/no
   Skipped (already processed): <list or "none">
   Ready for research: <list>
-  Cover notes collected: <N>/<N>
+  Scan group logos detected: <list or "none">
 ```
 
 ---
 
-### PHASE B — Research and JSON (one file at a time, strictly sequential)
+### PHASE B — Series research (once for the batch, if all files share a series)
 
-For each non-skipped file **in order**, complete both steps before moving to the next.
-**Never carry any field (title, credits, summary, characters) from one file to another.**
+**Before researching individual files**, check if all batch files belong to the same series. This is common — a batch of 10 issues from the same series shares most metadata.
 
-**Step 1 — Research this file individually**
+**Step B.1 — Check research cache for shared series data**
 
-Use `cover_notes[file]` as starting point per `docs/research-workflow.md`:
-- `confidence: "high"` → fetch `source_urls` first; use `raw_ocr` to confirm series/number.
-- `confidence: "low"` → use `raw_ocr` as hint only; verify independently.
-- `confidence: "none"` or null → use filename only.
-- `scan_group_logo: true` → look up the original American edition for credits and publisher.
+Identify the series from filenames. If all files share the same series and number range:
 
-Research this file only. Never pre-fill from the next file.
-
-Allowed sources: `dc.fandom.com`, `guiadosquadrinhos.com`, `dc.com`, `amazon.com.br`, `panini.com.br`, `comicbookherald.com`, `wikipedia.org`.
-
-**Step 2 — Create and validate research JSON**
 ```bash
-./scripts/cli/criar_json.sh "<file>"
+./scripts/cli/cache_pesquisa.sh get "<serie>" "series_info"
 ```
-Fill all fields from research. Then immediately validate:
+
+If the cache returns data, use it as a starting point for `nucleo`, `personagem`, `publisher`, `status`, `seriesgroup`, `volume`. Skip the series-level web search below.
+
+If `NAO_ENCONTRADO`, research the series once:
+- Identify: `nucleo`, `personagem`, `serie` (in Portuguese), `publisher`, `status`, `seriesgroup`, `volume` (year of first issue), `format` (is this a single issue series, TPB series, etc.)
+- Sources: `dc.fandom.com`, `guiadosquadrinhos.com`
+- Store the result in cache:
+  ```bash
+  echo '{"nucleo":"...","personagem":"...","serie":"...","publisher":"...","status":"...","seriesgroup":"...","volume":"..."}' | \
+    ./scripts/cli/cache_pesquisa.sh set "<serie>" "series_info"
+  ```
+
+This replaces what would otherwise be 10 identical series-level web searches.
+
+---
+
+### PHASE C — Individual issue research and JSON (one file at a time, strictly sequential)
+
+For each non-skipped file **in order**, complete all steps before moving to the next.
+
+**Per-issue: never carry title, credits, summary, or characters from one file to another.**
+
+**Step C.1 — Check research cache for this issue**
+
+```bash
+./scripts/cli/cache_pesquisa.sh get "<serie>" "<number>"
+```
+
+If cached data is found, use it to pre-fill the JSON fields (writer, penciller, title, summary, characters). Skip web research for those fields.
+
+If `NAO_ENCONTRADO`, do full issue research per `docs/research-workflow.md` Steps 2–5:
+- `title` (individual story title, not "Series #N")
+- `writer`, `penciller`, `inker`, `colorist`, `letterer`
+- `summary` (≥ 30 chars, in Portuguese)
+- `characters`, `tags`, `mainchar`
+- `gtin` (optional)
+
+After successful research, store in cache:
+```bash
+echo '{"title":"...","writer":"...","summary":"...","characters":"..."}' | \
+  ./scripts/cli/cache_pesquisa.sh set "<serie>" "<number>"
+```
+
+**Step C.2 — Create JSON**
+
+```bash
+./scripts/cli/criar_json.sh --formato <fmt> "<file>"
+```
+
+Choose `<fmt>` based on Phase B series research:
+- Regular numbered issue → `single-issue`
+- Annual → `annual`
+- One-shot/graphic novel → `one-shot` or `graphic-novel`
+- Brazilian collected edition → `tpb`, `hardcover`, or `absolute`
+
+Fill ALL fields from Phase B (series data) + Phase C (individual data). The `--formato` preset pre-fills `publisher` and `format`, so you only need to fill the remaining fields.
+
+**Step C.3 — Validate this file's JSON immediately**
+
 ```bash
 ./scripts/cli/validar_json.sh "<json_path>"
 ```
-**MUST PASS before moving to the next file.** Fix the JSON and re-run validation if it fails. Do not skip.
 
-After both steps succeed, move to the next file in the batch.
+Fix and re-run if it fails. Do not proceed to the next file until this passes.
 
-After Phase B completes for all files, report:
-```
-PHASE B COMPLETE
-  JSONs created and validated: <list with paths>
-  Errors: <list or "none">
+After Phase C finishes for all files, run batch validation as a final check:
+```bash
+./scripts/cli/validar_json.sh --batch "<CACHE_PESQUISAS_DIR>"
 ```
 
 ---
@@ -147,6 +200,9 @@ BATCH RESULT
 Researched: N
 Skipped: N (already on disk)
 Errors: N
+cache_lookup used: yes/no (for cover search)
+Series cache hit: yes/no (series_info pre-fetched)
+Issue cache hits: N/N (issues reused from cache)
 
 Files:
 - File A.cbr → JSON: /path/to/cache/pesquisas/file_a.json
@@ -175,8 +231,10 @@ When a batch completes with errors caused by a rule not being followed or a new 
 
 1. **Never process more than 10 files per invocation.**
 2. **Never convert files to CBZ** — your job ends when the JSON is validated.
-3. **Never copy research from one file to another** — each file has its own title, credits, and synopsis.
-4. **Never skip JSON validation** — fix it first, then re-run.
-5. **Research every file individually and sequentially** in Phase B — finish one before starting the next.
-6. **Never invent data** — if a field cannot be found in the allowed sources, leave it empty.
-7. **Never create ad-hoc scripts** — use `scripts/cli/*.sh` only.
+3. **Never copy issue-specific data (title, credits, summary, characters) from one file to another.**
+4. **Never skip JSON validation** — fix and re-run until it passes.
+5. **Never use `describe_image`** — use the `read` tool to inspect covers natively.
+6. **Never call `cover_lookup.sh` if preflight returned `"any": false`** — it will always fail.
+7. **Always check the research cache before doing web research** — for both series_info and individual issues.
+8. **Never invent data** — if a field cannot be found in allowed sources, leave it empty.
+9. **Never create ad-hoc scripts** — use `scripts/cli/*.sh` only.

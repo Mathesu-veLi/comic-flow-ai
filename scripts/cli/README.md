@@ -22,21 +22,44 @@ Run once at the start of each agent session. Safe to call repeatedly.
 
 | Script | Purpose |
 |--------|---------|
+| `cover_lookup.sh preflight` | Check if any lookup strategy is available. Run ONCE per batch. If `"any": false`, skip all cover_lookup calls. |
 | `verificar.sh <raw_file>` | Check if already processed. Exit 2 = skip. |
 | `extrair_capa.sh <raw_file>` | Extract cover JPEG. Prints path or `ERRO:`. |
 | `extrair_capa.sh --rename-ad <ad_name> <raw_file>` | Rename ad page and re-extract real cover. |
-| `cover_lookup.sh <cover_jpeg> [--scan-group]` | Reverse image search. Prints JSON. |
-| `criar_json.sh <raw_file>` | Create the research JSON template. Prints JSON path. |
-| `validar_json.sh <pesquisa.json>` | Validate the research JSON. Exit 0 = OK. |
+| `cover_lookup.sh <cover_jpeg> [--scan-group]` | Reverse image search. Prints JSON. Skip if preflight said `"any": false`. |
+| `cache_pesquisa.sh get <serie> <number>` | Check research cache before fetching. Prints JSON or `NAO_ENCONTRADO`. |
+| `cache_pesquisa.sh set <serie> <number>` | Store research to cache after fetching (JSON on stdin). |
+| `cache_pesquisa.sh list` | List all cached keys. |
+| `criar_json.sh [--formato <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
+| `validar_json.sh <pesquisa.json>` | Validate one research JSON. Exit 0 = OK. |
+| `validar_json.sh --batch <dir>` | Validate all JSONs in a directory at once. |
 
-**Subagent workflow for each file:**
+**Format presets for `criar_json.sh --formato`:**
+`single-issue` · `annual` · `one-shot` · `tpb` · `hardcover` · `absolute` · `omnibus` · `graphic-novel`
+
+**Subagent workflow (batch of up to 10 files):**
 ```
-verificar.sh    → skip if exit 2
-extrair_capa.sh → cover path
-cover_lookup.sh → cover notes JSON
-criar_json.sh   → JSON path
-# (agent fills the JSON fields via research)
-validar_json.sh → must pass before subagent finishes
+Phase A (all files):
+  cover_lookup.sh preflight  → once, skip all cover_lookup if "any":false
+  verificar.sh               → skip if exit 2
+  extrair_capa.sh            → cover path; inspect with read tool (NOT describe_image)
+  cover_lookup.sh            → only if preflight passed
+
+Phase B (once if all files share a series):
+  cache_pesquisa.sh get <serie> series_info  → skip series web research if cached
+  # (series-level web research if NAO_ENCONTRADO)
+  cache_pesquisa.sh set <serie> series_info  → store for future batches
+
+Phase C (one file at a time):
+  cache_pesquisa.sh get <serie> <number>  → skip issue web research if cached
+  # (issue web research if NAO_ENCONTRADO)
+  cache_pesquisa.sh set <serie> <number>  → store for future batches
+  criar_json.sh --formato <fmt>           → JSON path
+  # (fill remaining fields)
+  validar_json.sh             → fix and re-run until pass
+
+Final:
+  validar_json.sh --batch <dir>  → batch validation of all JSONs
 ```
 
 ---
