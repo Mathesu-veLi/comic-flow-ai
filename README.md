@@ -178,6 +178,9 @@ DC Comics/
     <Personagem>/
       <Série> (AAAA-)/
       _oneshots/
+  <Núcleo sem personagem>/
+    <Série> (AAAA-)/
+    _oneshots/
   <Personagem sem núcleo>/
     <Série> (AAAA-)/
     _oneshots/
@@ -186,6 +189,8 @@ DC Comics/
   _oneshots/
     (eventos multi-personagem e TPBs sem dono único)
 ```
+
+**Núcleos sem personagem (atuais):** Lanternas, Liga da Justiça, Titãs, Lobo, Caçador de Marte, Katar Hol, Vigilante, Slade Wilson, Vril Dox, Zatanna.
 
 Veja `docs/estrutura-pastas.md` para as regras completas.
 
@@ -196,6 +201,12 @@ Veja `docs/estrutura-pastas.md` para as regras completas.
 Veja `docs/comicinfo.md` para a referência completa de todos os campos do `ComicInfo.xml`.
 
 Publicadores aceitos: `DC Comics` | `Panini Comics` | `Eaglemoss Collections`
+
+### series.json
+
+O `series.json` gerado pelo pipeline usa o formato Mylar (compatível com Komga). Veja `docs/comicinfo.md` para a estrutura completa.
+
+**Regra importante:** `total_issues` deve ser o total de edições publicadas da série (ComicVine), não a quantidade que o usuário tem na coleção.
 
 ---
 

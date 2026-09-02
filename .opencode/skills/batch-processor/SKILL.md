@@ -37,3 +37,7 @@ Invoke via `@batch-processor` when:
 - Each file is researched independently — no field sharing between files
 - JSON validation must pass before CBZ conversion begins
 - Raw file is only deleted after XML verification succeeds
+- `series.json` uses Mylar format (compatible with Komga)
+- `total_issues` must be the total issues published in the series (from ComicVine), not the user's collection count
+- Folder names and `serie` field must be in Portuguese when an official Brazilian title exists
+- CBZ filenames must not contain scan group markers (ZonaFantasma, HQsOnline, etc.)
