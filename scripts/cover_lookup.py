@@ -272,10 +272,38 @@ def _has_number_in_text(text: str | None) -> bool:
 # Public API
 # ---------------------------------------------------------------------------
 
+def preflight() -> dict:
+    """
+    Check which lookup strategies are available without running them.
+
+    Returns a dict with keys:
+        serpapi  — True if SERPAPI_KEY is configured
+        scraper  — True if google-lens-scraper CLI is on PATH
+        any      — True if at least one strategy is available
+
+    Call this once at the start of a batch. If `any` is False,
+    skip cover_lookup entirely for all files — every call would
+    return source_used: "none" and waste tokens on fallback attempts.
+    """
+    import shutil
+
+    has_serpapi = bool(getattr(config, "SERPAPI_KEY", ""))
+    has_scraper = shutil.which("google-lens-scraper") is not None
+
+    return {
+        "serpapi": has_serpapi,
+        "scraper": has_scraper,
+        "any": has_serpapi or has_scraper,
+    }
+
+
 def lookup(image_path: str, scan_group: bool = False) -> dict:
     """
     Run the fallback chain and return the best result available.
     Never raises — always returns a dict with all required keys.
+
+    Before calling this in a batch loop, run preflight() once.
+    If preflight()["any"] is False, skip this call entirely.
     """
     for strategy in (_try_serpapi, _try_stealth, _try_ocr):
         result = strategy(image_path, scan_group)
@@ -297,20 +325,38 @@ def lookup(image_path: str, scan_group: bool = False) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description="Reverse cover image search.")
-    parser.add_argument("image", help="Path to the cover image")
-    parser.add_argument(
-        "--scan-group",
-        action="store_true",
-        help="Mimo already detected a scan group logo on this cover",
-    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    # cover_lookup.py preflight
+    subparsers.add_parser("preflight", help="Check which strategies are available (no image needed).")
+
+    # cover_lookup.py <image> [--scan-group]  (legacy positional for backward compat)
+    lookup_parser = subparsers.add_parser("lookup", help="Run reverse image search.")
+    lookup_parser.add_argument("image", help="Path to the cover image")
+    lookup_parser.add_argument("--scan-group", action="store_true")
+
+    # Support old-style: cover_lookup.py <image> [--scan-group] (no subcommand)
+    parser.add_argument("image", nargs="?", help=argparse.SUPPRESS)
+    parser.add_argument("--scan-group", action="store_true", help=argparse.SUPPRESS)
+
     args = parser.parse_args()
 
-    if not os.path.exists(args.image):
+    if args.command == "preflight":
+        print(json.dumps(preflight(), ensure_ascii=False))
+        return
+
+    # Resolve image path (subcommand or positional)
+    image_path = getattr(args, "image", None)
+    if not image_path:
+        parser.print_help()
+        sys.exit(1)
+
+    if not os.path.exists(image_path):
         print(json.dumps({"source_used": "none", "source_urls": [], "raw_ocr": None,
                           "confidence": "none", "scan_group_logo": False}))
         sys.exit(0)
 
-    result = lookup(args.image, scan_group=args.scan_group)
+    result = lookup(image_path, scan_group=args.scan_group)
     print(json.dumps(result, ensure_ascii=False))
 
 
