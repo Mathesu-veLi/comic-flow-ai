@@ -13,7 +13,7 @@ On error:
 This script only extracts and caches the first image as a JPEG.
 Classification (cover vs. ad, scan group logo detection) is done by the
 batch-processor agent using the see_image tool provided by the
-opencode-see-image plugin (mimo-v2.5-free via OpenCode Zen).
+opencode-see-image plugin (mimo-v2.6-flash-free via OpenCode Zen).
 
 If the agent determines the first image is an ad page, it calls:
     python3 scripts/extrair_capa.py --rename-ad <ad_name> <raw_file>
@@ -72,19 +72,24 @@ def _extract_first_from_zip(archive_path: str, dest_dir: str):
 
 
 def _extract_first_from_rar(archive_path: str, dest_dir: str):
+    # Truncated RARs ("Unexpected end of archive") make unrar exit 1 even
+    # when listing/extraction succeeded — tolerate nonzero exit if output is valid.
     result = subprocess.run(
         ["unrar", "lb", archive_path],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True,
     )
     names = _image_files_sorted(result.stdout.splitlines())
     if not names:
-        raise RuntimeError("No images found in RAR archive.")
+        raise RuntimeError(f"No images found in RAR archive. {result.stderr.strip()}")
     first = names[0]
+    extracted = os.path.join(dest_dir, os.path.basename(first))
     subprocess.run(
         ["unrar", "e", "-o+", "-p-", archive_path, first, dest_dir],
-        capture_output=True, check=True,
+        capture_output=True,
     )
-    return os.path.join(dest_dir, os.path.basename(first)), names
+    if not os.path.exists(extracted):
+        raise RuntimeError(f"Failed to extract {first} from RAR archive.")
+    return extracted, names
 
 
 def _extract_first_from_pdf(archive_path: str, dest_dir: str):
@@ -92,7 +97,7 @@ def _extract_first_from_pdf(archive_path: str, dest_dir: str):
         from pdf2image import convert_from_path
     except ImportError:
         raise RuntimeError("pdf2image not installed. Activate the venv and run: pip install -r requirements.txt")
-    pages = convert_from_path(archive_path, first_page=1, last_page=1, dpi=150)
+    pages = convert_from_path(archive_path, first_page=1, last_page=1, dpi=300)
     if not pages:
         raise RuntimeError("Could not render PDF page 1.")
     out = os.path.join(dest_dir, "page_0001.jpg")
@@ -142,15 +147,20 @@ def _rename_ad_in_zip(archive_path: str, ad_name: str, new_name: str) -> None:
 
 def _rename_ad_in_rar(archive_path: str, ad_name: str, new_name: str) -> None:
     """Repack RAR as ZIP with the ad page renamed."""
+    # Tolerate nonzero unrar exit on truncated archives (see _extract_first_from_rar).
     result = subprocess.run(
-        ["unrar", "lb", archive_path], capture_output=True, text=True, check=True,
+        ["unrar", "lb", archive_path], capture_output=True, text=True,
     )
     all_names = _image_files_sorted(result.stdout.splitlines())
+    if not all_names:
+        raise RuntimeError(f"No images found in RAR archive. {result.stderr.strip()}")
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(
             ["unrar", "e", "-o+", "-p-", archive_path, tmp],
-            capture_output=True, check=True,
+            capture_output=True,
         )
+        if not os.listdir(tmp):
+            raise RuntimeError("Failed to extract RAR archive for ad rename.")
         new_archive = archive_path + ".tmp_cbz"
         with zipfile.ZipFile(new_archive, "w", zipfile.ZIP_DEFLATED) as zf:
             for name in sorted(os.listdir(tmp)):
@@ -214,14 +224,16 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
                     dst.write(src.read())
                 _save_jpeg(img_path, cache_path)
     else:
-        result = subprocess.run(["unrar", "lb", raw_file], capture_output=True, text=True, check=True)
+        result = subprocess.run(["unrar", "lb", raw_file], capture_output=True, text=True)
         names = [n for n in _image_files_sorted(result.stdout.splitlines())
                  if not os.path.basename(n).startswith("zzz_")]
         if not names:
             raise RuntimeError("No cover image found after ad rename.")
         with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["unrar", "e", "-o+", "-p-", raw_file, names[0], tmp], capture_output=True, check=True)
+            subprocess.run(["unrar", "e", "-o+", "-p-", raw_file, names[0], tmp], capture_output=True)
             img_path = os.path.join(tmp, os.path.basename(names[0]))
+            if not os.path.exists(img_path):
+                raise RuntimeError(f"Failed to extract cover {names[0]} from RAR archive.")
             _save_jpeg(img_path, cache_path)
 
     return cache_path

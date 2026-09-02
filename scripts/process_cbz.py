@@ -65,12 +65,21 @@ def _extract_zip(archive, dest_dir, log):
 
 def _extract_rar(archive, dest_dir, log):
     log.step(f"Extracting RAR/CBR: {os.path.basename(archive)}")
-    result = subprocess.run(["unrar", "lb", archive], capture_output=True, text=True, check=True)
+    # Truncated RARs ("Unexpected end of archive") make unrar exit 1 even
+    # when listing/extraction succeeded — tolerate nonzero exit if output is valid.
+    result = subprocess.run(["unrar", "lb", archive], capture_output=True, text=True)
     members = sorted(_image_files(result.stdout.splitlines()))
+    if not members:
+        raise RuntimeError(
+            f"No images found in RAR archive: {result.stderr.strip() or result.stdout.strip()}"
+        )
     log.info(f"Found {len(members)} image(s)")
-    subprocess.run(["unrar", "e", "-o+", "-p-", archive, dest_dir], capture_output=True, check=True)
+    subprocess.run(["unrar", "e", "-o+", "-p-", archive, dest_dir], capture_output=True)
     paths = [os.path.join(dest_dir, os.path.basename(m)) for m in members]
-    return sorted(p for p in paths if os.path.exists(p))
+    found = sorted(p for p in paths if os.path.exists(p))
+    if not found:
+        raise RuntimeError("RAR extraction produced no image files (archive may be corrupt).")
+    return found
 
 
 def _extract_pdf(archive, dest_dir, log):
@@ -79,7 +88,7 @@ def _extract_pdf(archive, dest_dir, log):
         from pdf2image import convert_from_path
     except ImportError:
         raise RuntimeError("pdf2image not installed.")
-    pages = convert_from_path(archive, dpi=150)
+    pages = convert_from_path(archive, dpi=300)
     log.info(f"Found {len(pages)} page(s)")
     paths = []
     for i, page in enumerate(pages, 1):
@@ -232,14 +241,22 @@ def validate_cbz(cbz_path, log):
 # ---------------------------------------------------------------------------
 
 def ensure_series_json(series_folder, meta, log):
+    """Create series.json in `series_folder` if missing. Returns True if created."""
     path = os.path.join(series_folder, "series.json")
     if os.path.exists(path):
-        return
+        return False
     year = int(meta["volume"]) if meta.get("volume", "").isdigit() else None
     status = meta.get("status", Status.CONTINUING.value)
     # Validar status
     if status not in (Status.CONTINUING.value, Status.ENDED.value):
         status = Status.CONTINUING.value
+    # publication_run mirrors the folder suffix: "1990" / "1990-2004"
+    # (Ended + year_end != volume => span, otherwise the start year alone)
+    publication_run = str(year) if year else None
+    if publication_run and status == Status.ENDED.value:
+        year_end = str(meta.get("year_end", "") or "").strip()
+        if year_end.isdigit() and int(year_end) != year:
+            publication_run = f"{year}-{int(year_end)}"
     data = {
         "metadata": {
             "type": "comicSeries",
@@ -254,7 +271,7 @@ def ensure_series_json(series_folder, meta, log):
             "description_text": meta.get("summary", ""),
             "description_formatted": meta.get("summary", ""),
             "total_issues": None,
-            "publication_run": str(year) if year else None,
+            "publication_run": publication_run,
             "ComicImage": "",
             "collects": None,
         },
@@ -265,6 +282,7 @@ def ensure_series_json(series_folder, meta, log):
     with open(path, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     log.ok(f"series.json created: {path}")
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -296,7 +314,6 @@ def process(raw_file, json_path):
 
     destino      = result["destino"]
     series_folder = result["pasta_serie"]
-    nova_serie    = result.get("nova_serie", False)
     log.ok(f"Destination: {destino}")
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -336,9 +353,15 @@ def process(raw_file, json_path):
         log.ok(f"Moved to: {destino}")
 
     # Step 10: series.json
-    if nova_serie and not meta.get("oneshot") and not meta.get("crossover"):
-        log.step("Step 10 — Creating series.json")
-        ensure_series_json(series_folder, meta, log)
+    # Idempotent, and deliberately NOT gated on `nova_serie`: resolve() may
+    # already have been called for this JSON (resolver_destino.sh preflight),
+    # which used to leave the folder existing and silently skip this step.
+    # `_oneshots` / `_crossovers` are not series folders — no series.json there.
+    is_special = os.path.basename(os.path.normpath(series_folder)) in {"_oneshots", "_crossovers"}
+    if not meta.get("oneshot") and not meta.get("crossover") and not is_special:
+        log.step("Step 10 — Ensuring series.json")
+        if not ensure_series_json(series_folder, meta, log):
+            log.ok("series.json already present")
 
     log.ok(f"=== Done: {os.path.basename(destino)} ===")
     log.close()
