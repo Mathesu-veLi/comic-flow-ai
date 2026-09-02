@@ -68,17 +68,45 @@ def _discover_characters(nucleus: str) -> list[str]:
 # Path builders
 # ---------------------------------------------------------------------------
 
-def _series_folder_name(serie: str, year_start: str | None, status: str | None = None) -> str:
-    """Format the series folder name.
-    
-    Ongoing:  'Series Name (YYYY-)'
-    Ended:    'Series Name (YYYY)'
-    No year:  'Series Name'
+def _safe_fs_name(name: str) -> str:
+    """Map a series/file name onto characters the filesystem actually allows.
+
+    The library lives on an NTFS volume, where ':' cannot appear in a name at
+    all. Metadata keeps the publisher's original ':' — <Series> and
+    series.json `name` are unchanged — but on-disk names use ' - ' instead,
+    which is what 55 of the 56 ':' series already do on disk.
     """
+    return name.replace(": ", " - ").replace(":", "-")
+
+
+def _series_folder_name(
+    serie: str,
+    year_start: str | None,
+    status: str | None = None,
+    year_end: str | None = None,
+) -> str:
+    """Format the series folder name.
+
+    Ongoing:        'Series Name (YYYY-)'
+    Ended, span:    'Series Name (YYYY-YYYY)'
+    Ended, 1 year:  'Series Name (YYYY)'
+    No year:        'Series Name'
+
+    `year_end` is the year the series ended and only differs from `year_start`
+    for multi-year runs. One-shots never reach this function — they are routed
+    to a `_oneshots/` folder, which is why a bare '(YYYY)' can only ever be a
+    completed single-year series.
+    """
+    if not serie:
+        return serie
+    serie = _safe_fs_name(serie)
     if not year_start:
         return serie
     from scripts.constants import Status
     if status == Status.ENDED.value:
+        end = (year_end or "").strip()
+        if end and end != str(year_start).strip():
+            return f"{serie} ({year_start}-{end})"
         return f"{serie} ({year_start})"
     return f"{serie} ({year_start}-)"
 
@@ -112,7 +140,7 @@ def _resolve_path(meta: dict) -> dict:
         nova_serie    — True if the series folder doesn't exist yet
         aviso         — warning string or None
     """
-    filename: str = meta.get("filename", "").strip()
+    filename: str = _safe_fs_name(meta.get("filename", "").strip())
     if not filename.endswith(".cbz"):
         filename = filename + ".cbz"
 
@@ -122,6 +150,7 @@ def _resolve_path(meta: dict) -> dict:
     oneshot: bool          = bool(meta.get("oneshot", False))
     crossover: bool        = bool(meta.get("crossover", False))
     year_start: str | None = meta.get("volume")          # volume = year of issue #1
+    year_end: str | None   = meta.get("year_end")        # year the series ended
     status: str | None     = meta.get("status")          # status of the series
 
     aviso = None
@@ -133,7 +162,7 @@ def _resolve_path(meta: dict) -> dict:
         folder = os.path.join(
             config.LIBRARY_DIR,
             "_crossovers",
-            _series_folder_name(serie, year_start, status) if serie else "_crossovers",
+            _series_folder_name(serie, year_start, status, year_end) if serie else "_crossovers",
         )
         destino = os.path.join(folder, filename)
         nova_pasta = not os.path.isdir(folder)
@@ -195,21 +224,21 @@ def _resolve_path(meta: dict) -> dict:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleo,
-            _series_folder_name(serie, year_start, status),
+            _series_folder_name(serie, year_start, status, year_end),
         )
     elif nucleo:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleo,
             personagem,
-            _series_folder_name(serie, year_start, status),
+            _series_folder_name(serie, year_start, status, year_end),
         )
     else:
         # Character without a nucleus
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             personagem,
-            _series_folder_name(serie, year_start, status),
+            _series_folder_name(serie, year_start, status, year_end),
         )
 
     destino = os.path.join(series_folder, filename)
@@ -235,6 +264,12 @@ def resolve(pesquisa: dict) -> dict:
 
     If the destination file already exists on disk, returns an error dict
     with key 'erro': 'reprocessamento'.
+
+    Read-only by design: this never creates a folder. `nova_serie` is derived
+    from the filesystem, so a resolve that pre-created the destination folder
+    (e.g. a resolver_destino.sh preflight) would make a later conversion see
+    `nova_serie: false` and skip series.json creation. The destination folder
+    is created by process_cbz.py Step 9, at the moment the CBZ is moved.
     """
     meta = pesquisa.get("metadados", {})
     result = _resolve_path(meta)
@@ -243,11 +278,6 @@ def resolve(pesquisa: dict) -> dict:
         return result
 
     destino = result["destino"]
-
-    # Create missing folders automatically
-    pasta = result["pasta_serie"]
-    if not os.path.isdir(pasta):
-        os.makedirs(pasta, exist_ok=True)
 
     # Reprocessing guard
     if os.path.exists(destino):
