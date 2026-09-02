@@ -140,6 +140,58 @@ Set automatically by `process_cbz.py` based on the actual image count. Do not se
 
 ---
 
+## series.json (Mylar format)
+
+O `series.json` gerado pelo pipeline segue o formato Mylar, que é o esperado pelo Komga para importação de metadados de série.
+
+```json
+{
+  "metadata": {
+    "type": "comicSeries",
+    "publisher": "DC Comics",
+    "imprint": null,
+    "name": "Nome da Série",
+    "comicid": null,
+    "year": 2025,
+    "volume": 2025,
+    "booktype": "Print",
+    "status": "Continuing",
+    "description_text": "Sinopse da série...",
+    "description_formatted": "Sinopse da série...",
+    "total_issues": 11,
+    "publication_run": "2025",
+    "ComicImage": "",
+    "collects": null
+  },
+  "character": "Personagem Principal",
+  "nucleus": "Núcleo"
+}
+```
+
+### Campos importados pelo Komga
+
+De acordo com a documentação do Komga, os seguintes campos são importados do `series.json`:
+
+| Campo | Uso no Komga |
+|-------|--------------|
+| `name` | Título da série (se `volume` ≠ 1, ano é adicionado: `Série (Ano)`) |
+| `status` | Status da série (`Continuing` ou `Ended`) |
+| `description_text` / `description_formatted` | Sinopse da série |
+| `publisher` | Editora |
+| `age_rating` | Classificação indicativa |
+| `total_issues` | Total de edições da série |
+
+### `total_issues`
+
+**Deve ser o total de edições publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem na coleção.
+
+O Komga usa esse campo para mostrar "X de Y" na interface (ex: "3 de 715 edições").
+
+**Errado:** `total_issues: 3` para Batman (1940-2011) — o usuário tem 3 CBZs, mas a série tem 715 edições.
+**Correto:** `total_issues: 715` — total de edições publicadas.
+
+---
+
 ## ComicInfo.xml structure example
 
 ```xml

@@ -33,7 +33,7 @@ Before any web research, the agent has two inputs:
 
 ## Step 1 — Identify the work
 
-Goal: determine `series`, `number`, `volume` (year of issue #1), `year` (this issue), `format`, `publisher`, `nucleo`, `personagem`, `oneshot`, `crossover`.
+Goal: determine `series`, `number`, `volume` (year of issue #1), `year` (this issue), `format`, `publisher`, `status`, `nucleo`, `personagem`, `oneshot`, `crossover`.
 
 Sources to check:
 
@@ -46,6 +46,20 @@ Key decisions at this step:
 - **Is it a series or a one-shot?** If the publisher released (or plans) multiple numbered volumes, it is a series. Otherwise, one-shot.
 - **Who is the nucleus and character?** See `estrutura-pastas.md`. For `Lanternas`, `personagem` is still required (it goes into `characters`, `tags`, `mainchar`, and `series.json`), but it does **not** create a character subfolder — series go directly under `Lanternas/`. For other Lanternas multi-character works, pick the character with the most narrative focus.
 - **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an independent series? → `crossover: true`.
+- **Is the series ongoing or ended?** Set `status` accordingly.
+
+### `status`
+
+| Value | When to use |
+|-------|-------------|
+| `"Continuing"` | Series currently being published (new issues still coming out) |
+| `"Ended"` | Series completed, no new issues planned |
+
+**How to determine:**
+- Check the publication dates on dc.fandom.com or guiadosquadrinhos.com
+- If the last issue was published more than 2 years ago, it's likely `"Ended"`
+- If the series has a recent issue (within the last year), it's `"Continuing"`
+- For collected editions (Sagas, DC Deluxe): use the status of the **original American series**, not the Brazilian collection
 
 ### `serie` — always in Portuguese
 
@@ -188,10 +202,46 @@ Before calling `pesquisar.py validar`, verify:
 - [ ] `year` is this specific issue's publication year
 - [ ] `publisher` is from the closed list
 - [ ] `format` is from the closed list and in English
+- [ ] `status` is `"Continuing"` or `"Ended"`
 - [ ] `seriesgroup` is from the closed list or empty
 - [ ] `storyarc` is empty if all batch files share the same `series`
 - [ ] At least one URL in `fontes`
 - [ ] `nucleo` and `personagem` match the folder structure rules
+
+---
+
+## Series.json rules
+
+O `series.json` criado automaticamente pelo pipeline usa o formato Mylar (compatível com Komga).
+
+### `total_issues`
+
+**Deve ser o total de edições publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem na coleção.
+
+| Exemplo | total_issues correto | Motivo |
+|---------|---------------------|--------|
+| Batman (1940-2011) | 715 | Série teve 715 edições |
+| Detective Comics (1937-2011) | 881 | Série teve 881 edições |
+| Action Comics (1938-) | 1050+ | Série continua publicando |
+| Batman - Asilo do Coringa I (2008) | 5 | Minisserie de 5 edições |
+
+**Errado:** `total_issues` com a quantidade de CBZs que o usuário tem.
+**Correto:** `total_issues` com o total de edições já publicadas da série.
+
+### `status`
+
+- `"Continuing"` — série em publicação
+- `"Ended"` — série encerrada
+
+### Nomes em português
+
+Tanto o `name` no `series.json` quanto o nome da pasta devem estar em português quando existe título brasileiro oficial.
+
+| Errado | Correto |
+|--------|---------|
+| `Green Lantern: Emerald Dawn` | `Lanterna Verde - Amanhecer Esmeralda` |
+| `Nightwing` | `Asa Noturna` |
+| `Justice League America` | `Liga da Justiça` (se o título brasileiro for esse) |
 
 ---
 

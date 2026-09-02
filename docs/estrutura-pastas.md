@@ -54,18 +54,28 @@ One character clearly owns the story; others appear as supporting cast. Goes to 
 
 ## Nuclei sem subpasta de personagem
 
-O núcleo **`Lanternas`** é uma exceção: séries vão direto em `Lanternas/` sem subpasta de personagem. Isso ocorre porque o anel passa de mão em mão entre runs editoriais — `Lanterna Verde (1960)` começa com Hal Jordan e depois passa para Kyle Rayner, e forçar uma subpasta de personagem ficaria errado para parte do conteúdo.
+Alguns núcleos têm séries direto na raiz, sem subpasta de personagem. Esses núcleos devem estar em `NUCLEI_SEM_PERSONAGEM` em `scripts/router.py`.
+
+**Motivos comuns:**
+- O anel/título passa de mão em mão entre runs editoriais (Lanternas)
+- Equipe sem personagem principal fixo (Liga da Justiça, Titãs)
+- Personagem solo que é o próprio núcleo (Lobo, Zatanna, Vigilante, etc.)
 
 ```
 DC Comics/
   Lanternas/
-    Lanterna Verde (1960)/        ← direto no núcleo, sem Hal Jordan/ ou Kyle Rayner/
+    Lanterna Verde (1960)/
     Lanterna Verde Absoluto (2025-)/
-    Lanterna Verde - DC Deluxe (2019-)/
-    _oneshots/
+  Liga da Justiça/
+    A Saga da Liga da Justica - Fase 1 (2022-2023)/
+    Justice League America (1987-)/
+  Titãs/
+    New Titans (1988)/
+  Lobo/
+    Lobo (2026-)/
 ```
 
-`personagem` no JSON de pesquisa ainda deve ser preenchido com o personagem mais proeminente da obra específica — ele vai para `characters`, `tags`, `mainchar` e `series.json`. Só não cria subpasta no filesystem.
+`personagem` no JSON de pesquisa ainda deve ser preenchido com o personagem mais proeminente da obra — ele vai para `characters`, `tags`, `mainchar` e `series.json`. Só não cria subpasta no filesystem.
 
 Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGEM` em `scripts/router.py`.
 
@@ -75,12 +85,14 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 |-----------|------------|
 | `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>-)/` |
 | `nucleo: null`, `personagem: null` | `DC Comics/_oneshots/` |
-| `oneshot: true`, núcleo sem personagem (Lanternas) | `DC Comics/<Nucleo>/_oneshots/` |
+| `oneshot: true`, núcleo sem personagem | `DC Comics/<Nucleo>/_oneshots/` |
 | `oneshot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
 | `oneshot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
-| Regular series, núcleo sem personagem (Lanternas) | `DC Comics/<Nucleo>/<Series> (<Year>-)/` |
+| Regular series, núcleo sem personagem | `DC Comics/<Nucleo>/<Series> (<Year>-)/` |
 | Regular series, character has nucleus | `DC Comics/<Nucleus>/<Character>/<Series> (<Year>-)/` |
 | Regular series, character has no nucleus | `DC Comics/<Character>/<Series> (<Year>-)/` |
+
+**Núcleos sem personagem (atuais):** Lanternas, Liga da Justiça, Titãs, Lobo, Caçador de Marte, Katar Hol, Vigilante, Slade Wilson, Vril Dox, Zatanna.
 
 ---
 
@@ -88,10 +100,23 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 
 Nuclei are discovered dynamically by `router.py` from disk (not hardcoded). Currently in the library:
 
-- `Batman` — Bruce Wayne, Dick Grayson, Tim Drake, Jason Todd, Barbara Gordon, Jean-Paul Valley, Selina Kyle, Damian Wayne
-- `Superman` — Clark Kent, Kara Zor-El, Conner Kent
-- `Lanternas` — Hal Jordan, Kyle Rayner, John Stewart, Guy Gardner, Simon Baz, Jessica Cruz
+**Com subpasta de personagem:**
+- `Batman` — Bruce Wayne, Dick Grayson, Tim Drake, Barbara Gordon, Jean-Paul Valley, Selina Kyle
+- `Superman` — Clark Kent, Kara Zor-El
 - `Mulher Maravilha` — Diana Prince, Donna Troy
+- `Flash` — Barry Allen
+
+**Sem subpasta de personagem (NUCLEI_SEM_PERSONAGEM):**
+- `Lanternas`
+- `Liga da Justiça`
+- `Titãs`
+- `Lobo`
+- `Caçador de Marte`
+- `Katar Hol`
+- `Vigilante`
+- `Slade Wilson`
+- `Vril Dox`
+- `Zatanna`
 
 **New nuclei are created automatically** when the research JSON specifies a nucleus not yet on disk. No user prompt required.
 
@@ -137,21 +162,49 @@ Batman (2025-)/
 | TPB / Absolute / Omnibus / Graphic Novel | `Full Title (Year).cbz` |
 | One-Shot | `Full Title (Year).cbz` |
 
+**Importante:** Nomes de CBZs não devem conter:
+- Marcadores de grupo de scan: `(ZonaFantasma)`, `(HQsOnline)`, `(DarkseidClub)`, etc.
+- Nomes abreviados: `LntnVrd - AmnhcrEsmrld` em vez de `Lanterna Verde - Amanhecer Esmeralda`
+- Anos entre parênteses quando já estão no nome da série
+
+Ao processar arquivos existentes com nomes inválidos, renomeie os CBZs para o padrão correto.
+
 ---
 
 ## series.json
 
 Created automatically when a new series folder is created. **Never overwritten** if it already exists.
 
+Formato Mylar (compatível com Komga):
+
 ```json
 {
-  "series":     "Batman",
-  "year_start": 2025,
-  "year_end":   null,
-  "character":  "Bruce Wayne",
-  "nucleus":    "Batman"
+  "metadata": {
+    "type": "comicSeries",
+    "publisher": "DC Comics",
+    "imprint": null,
+    "name": "Batman",
+    "comicid": null,
+    "year": 2025,
+    "volume": 2025,
+    "booktype": "Print",
+    "status": "Continuing",
+    "description_text": "Sinopse da série...",
+    "description_formatted": "Sinopse da série...",
+    "total_issues": 11,
+    "publication_run": "2025",
+    "ComicImage": "",
+    "collects": null
+  },
+  "character": "Bruce Wayne",
+  "nucleus": "Batman"
 }
 ```
+
+**Campos importantes:**
+- `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs.
+- `status`: `"Continuing"` para séries em publicação, `"Ended"` para séries encerradas.
+- `character` e `nucleus`: campos internos do projeto, não usados pelo Komga.
 
 For one-shot folders and `_crossovers/`, `series.json` is not created.
 
