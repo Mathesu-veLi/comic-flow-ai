@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode/mimo-v2.5-free",
+  "model": "opencode/mimo-v2.6-flash-free",
   "plugin": ["github:gitawego/opencode-vision"],
   "env": {
     "OPENCODE_EXPERIMENTAL_BASH_DEFAULT_TIMEOUT_MS": "0"
@@ -10,9 +10,9 @@
   },
   "agent": {
     "orchestrator": {
-      "description": "Primary agent that scans the input folder, dispatches research batches of up to 10 files to batch-processor subagents, then runs CBZ conversion for all validated JSONs.",
+      "description": "Primary agent that scans the input folder, dispatches research+conversion batches of up to 10 files to batch-processor subagents, then runs post-conversion verify/cleanup and final summary.",
       "mode": "primary",
-      "model": "opencode/mimo-v2.5-free",
+      "model": "opencode/mimo-v2.6-flash-free",
       "permission": {
         "read": "allow",
         "edit": "allow",
@@ -26,9 +26,9 @@
       }
     },
     "batch-processor": {
-      "description": "Subagent that researches up to 10 raw comic files and produces one validated pesquisa.json per file. Does NOT convert to CBZ — conversion is the orchestrator's responsibility.",
+      "description": "Subagent that researches up to 10 raw comic files and produces one validated pesquisa.json per file, then converts each to CBZ at the end of the batch.",
       "mode": "subagent",
-      "model": "opencode/mimo-v2.5-free",
+      "model": "opencode/mimo-v2.6-flash-free",
       "permission": {
         "read": "allow",
         "edit": "allow",
