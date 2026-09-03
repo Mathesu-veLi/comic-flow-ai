@@ -10,8 +10,9 @@ This document defines the exact folder hierarchy for the DC Comics library. `rou
 DC Comics/
   <Nucleus>/                          ← character family (Batman, Superman…)
     <Character>/                      ← alter ego or identity (Bruce Wayne…)
-      <Series> (<YearStart>-)/        ← ongoing series
-      <Series> (<YearStart>-<YearEnd>)/  ← completed series
+      <Series> (<YearStart>-)/               ← ongoing series (status Continuing)
+      <Series> (<YearStart>-<YearEnd>)/      ← completed series spanning years
+      <Series> (<YearStart>)/                ← completed series that began AND ended in the same year
       _oneshots/                      ← one-shots owned by this character
 
   <Character>/                        ← character WITHOUT a nucleus (Lobo, Vigilante, Zatanna…)
@@ -19,10 +20,22 @@ DC Comics/
     _oneshots/
 
   _crossovers/                        ← co-protagonist series with protagonists from different nuclei
-    <Series> (<YearStart>-)/
+    <Series> (<YearStart>-<YearEnd>)/
 
   _oneshots/                          ← multi-character events and crossovers (no single owner)
 ```
+
+### Year suffix rules (`_series_folder_name`)
+
+| `status` | `year_end` | Folder suffix |
+|----------|-----------|---------------|
+| `Continuing` | (ignored) | `(YYYY-)` |
+| `Ended` | different from `volume` | `(YYYY-YYYY)` |
+| `Ended` | same as `volume`, or empty | `(YYYY)` |
+
+`volume` is the year of the series' first issue; `year_end` is the year it ended and is **required in the research JSON whenever `status` is `Ended`** (except one-shots).
+
+**One-shots never get a series folder** — they are routed to a `_oneshots/` directory. So a bare `<Series> (YYYY)` can only ever be a completed single-year series; there is no ambiguity with one-shots.
 
 ---
 
@@ -83,14 +96,17 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 
 | Condition | Destination |
 |-----------|------------|
-| `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>-)/` |
+| `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>…)/` |
 | `nucleo: null`, `personagem: null` | `DC Comics/_oneshots/` |
 | `oneshot: true`, núcleo sem personagem | `DC Comics/<Nucleo>/_oneshots/` |
 | `oneshot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
 | `oneshot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
-| Regular series, núcleo sem personagem | `DC Comics/<Nucleo>/<Series> (<Year>-)/` |
-| Regular series, character has nucleus | `DC Comics/<Nucleus>/<Character>/<Series> (<Year>-)/` |
-| Regular series, character has no nucleus | `DC Comics/<Character>/<Series> (<Year>-)/` |
+| Regular series, núcleo sem personagem | `DC Comics/<Nucleo>/<Series> (<Year>…)/` |
+| Regular series, character has nucleus | `DC Comics/<Nucleus>/<Character>/<Series> (<Year>…)/` |
+| Regular series, character has no nucleus | `DC Comics/<Character>/<Series> (<Year>…)/` |
+
+`<Year>…` = the year suffix resolved by `_series_folder_name` — see [Year suffix rules](#year-suffix-rules-_series_folder_name) above.
+
 
 **Núcleos sem personagem (atuais):** Lanternas, Liga da Justiça, Titãs, Lobo, Caçador de Marte, Katar Hol, Vigilante, Slade Wilson, Vril Dox, Zatanna.
 
@@ -137,7 +153,7 @@ Examples: `Batman (2025-)`, `Asa Noturna (1996-2009)`, `A Saga do Batman - Fase 
 Examples: `Batman - Ano Um`, `Batman - A Piada Mortal`
 
 **Multi-character event TPB** (collecting the full event): → `DC Comics/_oneshots/`
-**Single issue of an event** belonging to a character's series: → that character's series folder, with `storyarc` set.
+**Single issue of an event** belonging to a character's series: → that character's series folder, with `storyarc` set — **only when the event spans ≥2 series** (the value becomes a Komga reading list; single-series arcs leave it empty, see `docs/research-workflow.md` Step 7).
 
 ---
 
@@ -203,10 +219,34 @@ Formato Mylar (compatível com Komga):
 
 **Campos importantes:**
 - `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs.
-- `status`: `"Continuing"` para séries em publicação, `"Ended"` para séries encerradas.
+- `status`: `"Continuing"` para séries em publicação, `"Ended"` para séries encerradas. Quando `Ended`, `year_end` deve indicar o ano da última edição (gera o sufixo `(YYYY-YYYY)`); se a série começou e terminou no mesmo ano, `year_end == volume` e a pasta fica `(YYYY)`.
+- `publication_run`: reproduz o sufixo da pasta — `"2025"` para `(2025-)` e para `(YYYY)` de série encerrada, `"1990-2004"` para `(1990-2004)`. `process_cbz.py` grava ele junto do `series.json`.
 - `character` e `nucleus`: campos internos do projeto, não usados pelo Komga.
 
-For one-shot folders and `_crossovers/`, `series.json` is not created.
+For one-shot folders (`_oneshots/`), `series.json` is not created — the router
+returns `nova_serie: false` there, because those folders are not series
+folders. `_crossovers/` folders **do** get one: the router treats the first
+file in a new crossover folder as a new series.
+
+Use `./scripts/cli/gerar_series_json.sh --audit` to find series folders that
+are missing theirs.
+
+### Corrigindo uma pasta retroativamente
+
+Quando a pesquisa muda `year_end`, `status` ou `volume` de uma série que já
+existe no disco, o nome da pasta e o `series.json` precisam ser corrigidos
+juntos. Não faça isso na mão — use:
+
+```bash
+./scripts/cli/migrar_pastas.sh --audit                          # o que está divergente
+./scripts/cli/migrar_pastas.sh --dry-run manifest.json          # planejar
+./scripts/cli/migrar_pastas.sh --apply   manifest.json          # executar
+./scripts/cli/migrar_pastas.sh --audit                          # precisa sair limpo
+./scripts/cli/komga_scan.sh                                     # rescan
+```
+
+O formato do `manifest.json` está em `scripts/cli/README.md`. **Renomear custa
+caro:** o progresso de leitura / marcadores do Komga daquela pasta se perde.
 
 ---
 
@@ -214,7 +254,6 @@ For one-shot folders and `_crossovers/`, `series.json` is not created.
 
 The orchestrator skips files with these extensions when scanning for work:
 - `.tmp` — incomplete downloads
-- `.nfo` — info text files
 - `.json` — already-processed metadata
 - `.log` — log files
 - Any file without an extension recognized as an archive (`.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`)

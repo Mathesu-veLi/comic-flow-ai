@@ -7,11 +7,12 @@ This document defines the rules for every field in the `ComicInfo.xml` generated
 ## Field rules
 
 ### `Title`
-The individual issue's story title — **never** `"Series #N"`.
+The individual issue's story title **in Portuguese (PT-BR)** — **never** `"Series #N"`, never left in English.
 
 - If the issue has no individual title (rare), use the main story arc title for that issue.
+- Prefer the title printed on the story splash page of the edition being processed, or the official Brazilian edition title. If only the English original exists, translate it to PT-BR and note the original in `notas` (`Título original: '…'`).
 - Examples: `"Ano Um, Parte 1"`, `"O Cavaleiro das Trevas, Parte 3"`, `"Prelúdio à Guerra"`
-- Wrong: `"Batman #7"`, `"Asa Noturna #15"`
+- Wrong: `"Batman #7"`, `"Asa Noturna #15"`, `"All Hallow's Eve"`, `"Future Shock: Part One"`
 
 ### `Series`
 The editorial series name, exactly as published.
@@ -48,6 +49,7 @@ Publication month (1–12). Leave empty if unknown.
 | `DC Comics` | American original editions |
 | `Panini Comics` | Brazilian Panini editions (Sagas, Lendas, DC Deluxe…) |
 | `Eaglemoss Collections` | Eaglemoss partworks |
+| `Editora Abril` | Brazilian Editora Abril editions (ex.: *Mulher-Gato: Nas Ruínas da Inocência*) |
 
 **Important:** If a scan group logo (Darkseid Club, HQsOnline) is detected, resolve the **original American publisher** via research. Do not infer publisher from the cover of a scanned edition.
 
@@ -88,18 +90,44 @@ Used for crossover events where the issue has a number in the event numbering as
 Example: an issue with `Series: "Batman"`, `Number: "497"` might have `AlternateSeries: "Knightfall"`, `AlternateNumber: "11"`.
 
 ### `StoryArc` / `StoryArcNumber`
-**ONLY** for crossovers that span multiple different series.
+Filled **only when the issue is a verified part of a multi-series event/crossover** — this field is
+what generates Komga reading lists, and reading lists are only useful for events that span several
+series (authoritative: `docs/research-workflow.md` → Step 7).
 
-- **Never** use StoryArc to group issues that all belong to the same `Series`.
-- Example: *Contágio* spans Batman, Detective Comics, Shadow of the Bat → use `StoryArc: "Contágio"`.
-- A Saga do Batman is a single series → `StoryArc` must be empty.
+- Crossovers spanning several series → `StoryArc: "Contágio"`. The value must be **byte-identical**
+  across every series involved: it is the join key that lets the missing issues be downloaded later.
+  Fill it even when only one series of the event is on disk — partial downloads are the norm.
+- Single-series arcs (an "event" contained inside one title, e.g. a storyline running #5–9 of the
+  same series) → `StoryArc` **empty**: they are read sequentially and only pollute the reading-list
+  tab. The arc name stays in `title` (+ `notas`).
+- Titles with two co-protagonists are Case 1 (`_crossovers/` folder, `"crossover": true`) — they
+  are a series, not a `StoryArc`.
+- Standalone issues → empty. Never invent an event name.
+- Collected editions (TPB/Omnibus/Graphic Novel) that are the event's content on disk keep the
+  value — the reading list must stay complete when the event only exists in the library as a
+  compiled volume (e.g. the *Zero Hora* TPB or *Flash de Dois Mundos* #123 in the Crisis list).
+- The event name goes **only** here — never in `Tags`, in **any** form: not the PT canonical,
+  not the English original, not an alias, not `Evento DC: …` (drop it from `tags` whenever
+  present — events are entities you filter by `StoryArc`, not by `Tags`).
+- If the book's **own `Series` already contains the event name** (a tie-in that is its own
+  series/folder, e.g. `Terrores dos Cavaleiros: Asa Noturna`) → `StoryArc` **empty**: it is a
+  series, and a reading list mirroring a single series is noise.
+- Record the original/English event name and its source in `Notas`.
 
 ### `Summary`
 - Minimum 30 characters.
 - In Portuguese (PT-BR).
 - From a real, verifiable source (guiadosquadrinhos.com, dc.fandom.com/pt, etc.).
 - Never invented or machine-translated without verification.
-- For TPBs, Omnibus, Absolutes: append at the end (after a blank line): `Coleta: Serie #N1-#N2`
+- **Collected formats (TPB, Hardcover, Omnibus, Absolute, Graphic Novel) must end with a `Coleta:` line** saying exactly what the book collects — these editions gather more than one issue. Format: synopsis, **blank line**, then the **last line**:
+
+  ```
+  Coleta: Green Lantern (1960) #76-#80, The Flash (1959) #217-#219
+  ```
+
+  Original series names with year and issue range; multiple series comma-separated; no prose after it. The first entry should carry `#N1` when issues are involved (the TPB `number` ordering in `research-workflow.md` Step 1 parses it). **Enforced** by `pesquisar.py::_validate` — `validar_json.sh` and the conversion refuse a collected, non-scan summary without the line.
+- The collected content is **researched, never invented** (guiadosquadrinhos.com, the volume's editorial/publisher page, Amazon synopsis — `research-workflow.md` Step 3). When it genuinely cannot be confirmed, register in `notas`: `Coleta não confirmada: <motivo>` — that escape is the only way a collected non-scan passes without the line.
+- **Scans are exempt** — a scan is a rip of a foreign edition, not this rule's target. Scan is detected by the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename. Invariant: every scan is researched with `publisher: "DC Comics"` (original US publisher), so a Brazilian publisher (Panini, Eaglemoss, Abril) proves the file is **not** a scan — though `DC Comics` alone does not prove the opposite.
 
 ### `Writer`
 Writers only. No pencillers, no artists. Comma-separated if multiple.
@@ -147,13 +175,31 @@ Format: `"Bruce Wayne, Selina Kyle, Barbara Gordon, Gotham City, Asilo Arkham"`
 - **No variant spellings.** One name per concept — do not mix `Lazarus Corp` and `Lazarus Corporation`, or `Intergang` and `Intergangue`.
 - **Characters and Tags must be consistent.** If `Characters` lists `Bruce Wayne`, Tags should also use `Bruce Wayne` (not `Batman (Bruce Wayne)`). The codename `Batman` goes in `MainCharacterOrTeam` only.
 - **No redundant entries.** If `Dick Grayson` is in Tags, do not also add `Robin (Dick Grayson)` — they are the same person.
+- **No event or story names.** Tags never contain the name of an event (PT canonical, English
+  original, alias or `Evento DC: …`) nor of a story/arc (`A Guy and His G'nort`,
+  `Year of the Villain: Doom Rising`, `Emerald Twilight` …). Events go in `StoryArc`,
+  stories in `Title`; tags are only searchable entities (people, teams, places,
+  organizations, concepts). Enforced by `pesquisar.py::_validate` against
+  `EVENT_TAG_DENY` (`scripts/constants.py`).
+- **No era names.** The era is already the `SeriesGroup` — a tag repeating it is redundant.
+  Never in `Tags`: `Renascimento`, `Dawn of DC`/`Alvorecer DC`, `Fronteira Infinita`/
+  `Infinite Frontier`, `Os Novos 52`, `Pré-Crise`, `Pós-Crise`, `DC All In`,
+  `Absolute Universe`, `Elseworlds / Black Label` … Enforced against
+  `SERIESGROUP_TAG_DENY` (`scripts/constants.py`).
 
 ### `MainCharacterOrTeam`
 The single most prominent character or team of this issue. **Use the codename** (not real name), since this is what displays in Komga.
 Example: `"Batman"`, `"Lanterna Verde"`, `"Liga da Justiça"`
 
 ### `GTIN`
-ISBN-13 or EAN of this specific edition. Only fill if found with exact match (series + number + edition year). Leave empty if uncertain — wrong GTINs are worse than no GTIN.
+Barcode of **this specific edition**. Accepted formats (validated by `pesquisar.py::_validate`):
+
+- **13 digits** — EAN-13 / ISBN-13 (Brazilian editions, books)
+- **12 digits** — UPC-A (American single issues)
+
+The check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989…`) and any other length fail validation. Prefer the barcode printed on the file's own back cover (see `docs/research-workflow.md` Step 5) — **budget: 2 barcode image reads per batch, legitimate editions only**. Only fill if it matches this exact edition (series + number + year); leave empty if uncertain — wrong GTINs are worse than no GTIN.
+
+**Scan-group files always get `gtin: ""`.** A scan is not a trackable product, so never spend a barcode read or an ISBN/ASIN/GTIN lookup on one. Research GTIN/ISBN only for legitimate Brazilian editions (Panini, Eaglemoss, Editora Abril…).
 
 ### `LanguageISO`
 Always `pt-br`. Set automatically by `process_cbz.py` — do not set in the JSON.

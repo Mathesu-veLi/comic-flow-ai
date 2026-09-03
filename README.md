@@ -7,7 +7,7 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 ## Como funciona
 
 1. **Você** joga arquivos brutos em `input/`
-2. **O orquestrador** escaneia a fila e despacha lotes de até 5 arquivos para o `@batch-processor`
+2. **O orquestrador** escaneia a fila e despacha lotes de até 10 arquivos para o `@batch-processor`
 3. **O batch-processor** executa o pipeline completo para cada arquivo:
    - Extrai a capa e classifica com **Mimo V2.5 Free** (detecção de anúncio e logo de grupo de scan)
    - Faz busca reversa da capa (SerpApi Google Lens → Stealth → OCR)
@@ -92,7 +92,7 @@ O agente cria e ativa o venv automaticamente na primeira execução.
 
 ### 3. Plugin de visão (opencode-vision)
 
-A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa o plugin `@gitawego/opencode-vision`, que expõe a ferramenta `describe_image` para o agente analisar imagens por path absoluto via mimo-v2.5-free.
+A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa o plugin `@gitawego/opencode-vision`, que expõe a ferramenta `describe_image` para o agente analisar imagens por path absoluto via `opencode/mimo-v2.6-flash-free` (OpenCode Zen gratuito; fallback `openrouter/google/gemma-4-31b-it:free`).
 
 **Instalar uma vez:**
 ```bash

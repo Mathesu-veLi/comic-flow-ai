@@ -26,69 +26,219 @@ Run once at the start of each agent session. Safe to call repeatedly.
 | `verificar.sh <raw_file>` | Check if already processed. Exit 2 = skip. |
 | `extrair_capa.sh <raw_file>` | Extract cover JPEG. Prints path or `ERRO:`. |
 | `extrair_capa.sh --rename-ad <ad_name> <raw_file>` | Rename ad page and re-extract real cover. |
+| `extrair_pagina.sh <raw_file> <page\|last>` | Extract ONE page (1-based, `last` = final page). Handles internal paths with spaces — never pipe `7z`/`unrar` output through `awk`. |
+| `extrair_pagina.sh <raw_file> --info` | List the archive's images and count. |
+| `marcar_imagem.sh <img> <label> [color] [recorte…]` | Mark an image with a colored border + label → `/tmp/opencode/marcas/`. **Always `read` the marked copy** (the `read` tool can return the wrong image) and verify the border color. |
+| `marcar_imagem.sh --montagem <img…> --rotulos L1,L2 [--cores c1,c2] [--recorte bottom:0.12]` | Stack several pages into ONE image — barcode scans across a batch cost a single `read`. |
 | `cover_lookup.sh <cover_jpeg> [--scan-group]` | Reverse image search. Prints JSON. Skip if preflight said `"any": false`. |
+| `consultar_isbn.sh [--tsv\|--json FILE] <isbn>…` | Resolve an ISBN → title / author / years / publisher, via **exact ISBN search** on Estante Virtual (validated with the EAN-13 check digit). Read the barcode on the back cover, then confirm it here — never research from a transcribed or guessed ISBN. |
 | `cache_pesquisa.sh get <serie> <number>` | Check research cache before fetching. Prints JSON or `NAO_ENCONTRADO`. |
 | `cache_pesquisa.sh set <serie> <number>` | Store research to cache after fetching (JSON on stdin). |
 | `cache_pesquisa.sh list` | List all cached keys. |
 | `criar_json.sh [--formato <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
 | `validar_json.sh <pesquisa.json>` | Validate one research JSON. Exit 0 = OK. |
+| `validar_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`arquivo` vs `INPUT_DIR`, empty `storyarc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERRO]` ⇒ exit 1, `[AVISO]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
 | `validar_json.sh --batch <dir>` | Validate all JSONs in a directory at once. |
 
 **Format presets for `criar_json.sh --formato`:**
 `single-issue` · `annual` · `one-shot` · `tpb` · `hardcover` · `absolute` · `omnibus` · `graphic-novel`
 
-Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** — it depends on the specific edition (American original, Panini BR license, Eaglemoss) and must always be researched. Valid publishers: `DC Comics` · `Panini Comics` · `Eaglemoss Collections`
+Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** — it depends on the specific edition (American original, Panini BR license, Eaglemoss, Editora Abril) and must always be researched. Valid publishers: `DC Comics` · `Panini Comics` · `Eaglemoss Collections` · `Editora Abril`
+
+**Pitfalls (learned the hard way — read before the first batch):**
+
+1. **`extrair_pagina.sh` prints the real output path — capture stdout, never hardcode it.**
+   The destination is `page_<internal_basename>` (e.g. `page_Nightwing (2016-) 009-003.jpg`, `page_page_03.jpg`),
+   derived from the name **inside** the archive, and it is *the same path for every page of that file* — the file is
+   silently overwritten each call. Writing `cp /tmp/opencode/paginas/page_page_03.jpg …` from a hardcoded name
+   handed back a stale page from another issue (identical md5, wrong artwork). Correct pattern:
+   `P=$(./scripts/cli/extrair_pagina.sh <raw> 3 | tail -1); cp "$P" <dest>`, extract → copy immediately.
+   `mtimes` on those files are the archive's internal dates — not a freshness signal.
+2. **`marcar_imagem.sh --montagem` needs `--rotulos` (one label per image) and writes with `--out`.**
+   There is no `-o` and no `--target-w` — both are rejected as unrecognized arguments. Colors are English
+   (`green`, not `verde`). Crop spec is `[índice:]lado:fração` (montage index is **1-based**), the fraction must be
+   **strictly < 0.5**, and `top:X`/`bottom:X` *removes* X from that side. Single-image mode auto-adds `--recorte`,
+   so pass only `top:0.17` (or similar) there, never a second `--recorte`.
+   Because a single crop cannot strip ≥50% of a side, isolating a thin band (e.g. a cover's bottom title strip)
+   needs a pre-crop: inline `python3 -c "…PIL.Image.crop((0,int(h*0.76),w,h))…"` → then `--montagem` the bands.
+3. **`read` can return the wrong image** (two competing vision plugins, SHA-256 byte cache, intermittent failures).
+   Mitigate: ONE `read` per message; unique label + border color per image; verify the label **and** border colour
+   before trusting the content; keep montages ≤ ~1400 px wide JPEG; on a suspected stale read, wait and retry with a
+   **newly written file name**. Never inspect a cover with `describe_image` (see `.opencode/agents/batch-processor.md`).
+   Single-image mode writes `<LABEL>.png` (not `.jpg`) — downscale for the read by re-saving under a **different**
+   filename (e.g. `<LABEL>.jpg`): that changes both the name and the bytes, which is what breaks a stale `read`
+   (re-marking the same source to the same path/label can keep returning the old image).
+4. **GTIN budget is 2 barcode image reads per batch — and only for legitimate editions.**
+   A scan-group file is not a trackable product: **skip the barcode/ISBN/ASIN work entirely** and leave `gtin: ""`
+   with a note in `notas`. For a real Brazilian edition (Panini/Eaglemoss/Editora Abril) put every
+   back-cover/last-page candidate in ONE montage.
+   Scans produced by fan groups often have no barcode at all (their own promo page sits on the last page): verify with
+   `md5sum` that two "last pages" are not the same ad image, then leave `gtin: ""` with a note in `notas`.
+5. **Internal archive names can disagree with reality** (`…Anual #02 (2018)…` for an issue published Dec 2019).
+   The internal name tells you *which* issue it is, not *when* it was published — dates come from fandom/`dcuguide`.
+6. **`validar_json.sh` accepts multiple paths in one call** — use `<json1> <json2> …` for the Phase D gate;
+   `--batch <dir>` sweeps the whole cache, including unrelated legacy JSONs.
+
 
 **Subagent workflow (batch of up to 10 files):**
 ```
 Phase A (all files):
   cover_lookup.sh preflight  → once, skip all cover_lookup if "any":false
   verificar.sh               → skip if exit 2
-  extrair_capa.sh            → cover path; inspect with read tool (NOT describe_image)
+  # parallel: fandom wikitext curl batch starts here (overlaps cover work)
+  extrair_capa.sh            → cover path; if config.CACHE_CAPAS/<slug>.meta.json exists SKIP read
+  # else marcar_imagem.sh → read tool → badge/title/publisher/scan_group/barcode → write sidecar meta.json
+  # badge number must match filename issue; mismatch → re-extract, then abort
+  # GTIN: scans skip it (gtin "" + nota); legit BR editions only → one montage read (budget 2/batch)
   cover_lookup.sh            → only if preflight passed
 
 Phase B (once if all files share a series):
   cache_pesquisa.sh get <serie> series_info  → skip series web research if cached
   # (series-level web research if NAO_ENCONTRADO)
   cache_pesquisa.sh set <serie> series_info  → store for future batches
+  # series_info may hold ONLY fields that never change inside the series run:
+  #   nucleo, personagem, serie, publisher, format, oneshot, crossover,
+  #   mainchar, volume, status, fontes
+  # NEVER store here (they change as the run progresses, and a wrong cached
+  # value silently corrupts every later issue):
+  #   seriesgroup/era, year/month (cover date), year_end, title, credits,
+  #   summary, characters, tags, storyarc, gtin, number
 
 Phase C (one file at a time):
-  cache_pesquisa.sh get <serie> <number>  → skip issue web research if cached
-  # (issue web research if NAO_ENCONTRADO)
-  cache_pesquisa.sh set <serie> <number>  → store for future batches
+  # NO per-issue cache — never `cache_pesquisa.sh get/set <serie> <number>`:
+  # anything that can change inside a run must come from fresh research.
+  # Credits are the classic trap (Asa Noturna 079-083 Bruno Redondo →
+  # 084-086 Robbi Rodriguez), and so are cover date/era/status/format
+  # (Renascimento → Fronteira Infinita, single → Annual).
+  # Per-issue state lives in two places only:
+  #   config.CACHE_CAPAS/<slug>.meta.json  — facts read off the cover (badge, scan group)
+  #   CACHE_PESQUISAS/<slug>.json   — the researched issue itself (resume point)
   criar_json.sh --formato <fmt>           → JSON path
   # (fill remaining fields)
   validar_json.sh             → fix and re-run until pass
 
-Final:
-  validar_json.sh --batch <dir>  → batch validation of all JSONs
+Phase D (after batch validation exits 0):
+  converter_cbz.sh <raw> <json>  → OK / Já processado=SKIP / FAIL
 ```
 
 ---
 
-## Conversion phase (orchestrator, after all subagents complete)
+## Conversion phase (end of each research batch — batch-processor Phase D)
 
 | Script | Purpose |
 |--------|---------|
-| `resolver_destino.sh <pesquisa.json>` | Resolve library destination path. |
+| `resolver_destino.sh <pesquisa.json>` | Resolve library destination path (orchestrator logging). |
 | `converter_cbz.sh <raw_file> <pesquisa.json>` | Convert to CBZ and move to library. |
 | `verificar_cbz.sh <cbz_path>` | Verify ComicInfo.xml inside the CBZ. |
-| `deletar_raw.sh <raw_file>` | Delete raw file (only after verificar_cbz passes). |
+| `deletar_raw.sh <raw_file>` | Delete a single raw file (only after verificar_cbz passes). |
+| `limpar_input.sh [--dry-run]` | **Batch Phase 2**: verify every raw in INPUT_DIR against its CBZ, delete only verified ones. One venv pass. |
 | `komga_scan.sh` | Trigger Komga library rescan. |
 
-**Orchestrator workflow per file (after subagents finish):**
+**Subagent Phase D (after `validar_json.sh <json1> <json2> …` exits 0 — no `[ERRO]` in the `consistência do lote` section):**
 ```
-resolver_destino.sh → destination path (for logging)
-converter_cbz.sh    → runs full conversion, moves CBZ to library
-verificar_cbz.sh    → verify CBZ (exit 0 = OK, exit 1 = ERROR)
-deletar_raw.sh      → delete raw (only if verificar_cbz passes)
+converter_cbz.sh    → full conversion; ERRO: Já processado = SKIP
+# (report Converted / Skipped / Convert errors in batch result)
 ```
+
+**Orchestrator Phase 2 (REQUIRED before session summary):**
+```
+limpar_input.sh           → preferred: batch verify CBZs + delete verified raws
+# (per-file fallback: verificar_cbz.sh → deletar_raw.sh when custom logging needed)
+komga_scan.sh             → rescan once at end of session
+```
+
+**`series.json` is written once, from the first file that lands in a new folder.** Its `booktype` and
+`description_text` come from that file's research JSON and later conversions do not refresh them — so converting an
+Annual before the regular issues leaves `booktype: "Annual"` and the Annual's synopsis on the whole series
+(batch 1: `Asa Noturna (2016-)`). Convert a representative regular issue first, or batch the Annuals last.
+
+---
+
+## Library maintenance (renames / metadata fixes)
+
+| Script | Purpose |
+|--------|---------|
+| `reparar_cbz.sh --audit [path]` | Report CBZs whose `ComicInfo.xml` is not the first zip entry (`ORDEM`), whose `<Volume>` disagrees with the folder's `series.json` (`VOLUME`), or whose `<Title>` is empty / a "Série #N" placeholder (`TITLE`, needs research). Read-only, whole-library by default, exit 2 if anything is found. |
+| `reparar_cbz.sh --dry-run <path\|manifest.json>` | Same report, framed as the plan. With a `.json` argument it previews an `--aplicar` manifest instead: every candidate CBZ is built and fully verified, then discarded — nothing is replaced and no rename happens. |
+| `reparar_cbz.sh --fix <path>` | Rewrite only the CBZs that need it (`<path>` is required so a whole-library rewrite never happens by accident), then re-verify each one. Preserves entry order, compression method, timestamps and the archive comment; edits `<Volume>` textually so the rest of ComicInfo.xml is byte-identical. |
+| `reparar_cbz.sh --aplicar <manifest.json>` | Write researched metadata back into the CBZs listed by a manifest: `{"items": [{"cbz": "...", "renomear": "...", "tags": {...}, "substituir": {tag: [[old, new]]}}]}`. `tags` fills empty/placeholder values (empty values are refused — this mode never blanks data); `substituir` corrects a value in place and errors out if `old` is not actually present, so a bad manifest cannot silently rewrite a file. Each item is verified before it is reported as applied. |
+| `restaurar_cbz.sh --audit <cbz> <backup>` | Report what restoring a bloated CBZ from a sibling `<name>.cbz.bak` would do (image counts, size, ComicInfo source). Read-only, exit 2 if not restorable. |
+| `restaurar_cbz.sh --fix <cbz> <backup> [--apagar-backup]` | Rebuild `<cbz>` from the backup's entries — keeping the backup's compression method and timestamps so images are never recompressed, and `<cbz>`'s own (pipeline-validated) `ComicInfo.xml` written as the first entry. Verifies the result before replacing anything; the backup is only deleted with `--apagar-backup`. Typical accident fixed: a CBZ that is really "the good archive plus a pile of foreign images". |
+| `gerar_series_json.sh --audit` | List every series folder (any `.cbz`, excluding `_oneshots`) that has no `series.json`. Read-only, exit 2 if any are missing. |
+| `gerar_series_json.sh --dry-run <manifest.json>` | Plan the missing `series.json` files. Writes nothing. |
+| `gerar_series_json.sh --apply <manifest.json>` | Create them (create-only — never overwrites; use `migrar_pastas.sh` to correct an existing file). Derives `volume` / `status` / `year_end` / `publication_run` from the folder's year suffix, so the result always satisfies `migrar_pastas.sh --audit`. |
+| `migrar_pastas.sh --audit` | Report every series folder whose name disagrees with its `series.json` (`status` / `volume` / `publication_run`). Read-only, exit 2 if any mismatch. |
+| `migrar_pastas.sh --dry-run <manifest.json>` | Plan folder renames + `series.json` updates from a manifest. Writes nothing. |
+| `migrar_pastas.sh --apply <manifest.json>` | Perform them. Refuses paths outside `LIBRARY_DIR` and existing destinations. Manifest keys are `path`, `new_folder` / `new_path`, plus `volume`, `publication_run`, `status` and `name` — `name` corrects `series.json`'s editorial name, which may legitimately differ from the folder (folders turn `:` into ` - `, so `Batman - Silencio (2015)` carries name `Batman: Silêncio`). |
+| `limpar_orfaos.sh [--aplicar] [--com-backup] [--com-desconhecidos]` | Remove debris that no other CLI touches: abandoned partial rewrites (`.cbz.tmp`, `.cbz.tmp2`, `.cbz.corrupted`, `.cbz.reparar.tmp`), random `mkstemp` leftovers, a loose `ComicInfo.xml` next to the CBZs, and empty directories. Dry-run by default. A `.cbz.tmp*` is deleted **only** after its sibling `.cbz` exists and passes `verificar_cbz.sh`, so the junk is never the last copy of anything. `*.cbz.bak` (the pre-rewrite rollback copies) are skipped unless you pass `--com-backup`; a file whose extension the pipeline does not recognize is only *reported* unless you pass `--com-desconhecidos`. `.json`/`.cbz` are never touched. |
+
+Use this when research retroactively corrects a series' `year_end`, `status` or
+`volume` — folder names must follow the year suffix rules in
+`docs/estrutura-pastas.md` and `series.json` must agree. **Renames are not free:
+Komga reading progress / markers are lost.**
+
+Manifest shape (all keys except `path` optional, paths relative to `LIBRARY_DIR`):
+
+```json
+{
+  "items": [
+    { "path": "Lanternas/Lanterna Verde (1990)",
+      "new_folder": "Lanterna Verde (1990-2004)",
+      "publication_run": "1990-2004" },
+    { "path": "Vril Dox/L.E.G.I.O.N. '91 (1990)",
+      "new_folder": "L.E.G.I.O.N. '91 (1991)",
+      "volume": "1991", "publication_run": "1991" },
+    { "path": "Hawk and Dove (1989-1991)",
+      "new_path": "Hawk and Dove/Hawk and Dove (1989-1991)" }
+  ]
+}
+```
+
+`new_folder` renames inside the current parent; `new_path` (mutually
+exclusive) moves the series folder anywhere under `LIBRARY_DIR` and creates
+missing parent directories — use it when the folder sits where `router.py`
+would never place it (e.g. a stray series folder at the library root, which
+must live under `<Character>/` or `<Nucleo>/`).
+
+Order of operations: `--audit` → build manifest → `--dry-run` → review → `--apply`
+→ `--audit` (must be clean) → `komga_scan.sh`.
+
+---
+
+## Logging — obrigatório em TODO script (inclusive os temporários)
+
+OpenCode's bash tool (and any terminal) shows **nothing** while a script is
+quiet: a run that only prints its final report looks hung and gets killed by
+the 2-minute shell timeout. Every script in this repo — the ones in
+`scripts/cli/`, the Python under `scripts/`, **and any temporary/ad-hoc script
+a session creates** — must log while it works:
+
+- Announce each phase: `[-->] …` at start, `[ OK] …` when a phase lands.
+- Put a heartbeat inside every per-item loop (item 1, item N, and periodic) —
+  one line every few seconds, never minutes of silence.
+- **Flush on every line.** Python: `print(..., flush=True)` or
+  `scripts.cli.progress.log/beat`. Bash: plain `echo` plus
+  `export PYTHONUNBUFFERED=1` before any `python3` heredoc.
+- Greppable prefixes: `[ OK]`, `[ERRO]`, `[AVISO]`, `[-->]`.
+
+Helper for embedded Python:
+
+```python
+from scripts.cli.progress import log, beat
+log("[-->] auditing 60 folders")
+for i, folder in enumerate(folders, 1):
+    beat(i, len(folders), "pasta")   # 1, every N, last
+```
+
+If you must write a throwaway script anyway, give it the same logging — a
+silent temporary script has exactly the same timeout problem.
 
 ---
 
 ## Notes
 
 - Scripts activate `.venv` automatically — no manual activation needed.
-- `deletar_raw.sh` refuses to delete files outside `INPUT_DIR` as a safety guard.
+- `deletar_raw.sh` and `limpar_input.sh` refuse to delete paths outside `INPUT_DIR` as a safety guard.
+- Prefer `limpar_input.sh` over looping `deletar_raw.sh` for end-of-session cleanup — one Python process instead of one subprocess per file.
 - Never create ad-hoc Python or shell scripts during processing — use these instead.
 - If a script is missing functionality, add it here and commit; do not inline it.
