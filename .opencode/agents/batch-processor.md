@@ -8,6 +8,7 @@ permission:
   bash: allow
   webfetch: allow
   websearch: allow
+  describe_image: deny
 ---
 
 You are the batch-processor for dc-comics-ai. You receive up to **10 raw comic files** and your **only job** is:
@@ -23,6 +24,17 @@ Read `docs/research-workflow.md`, `docs/comicinfo.md`, and `docs/estrutura-pasta
 ```bash
 source scripts/cli/setup_venv.sh
 ```
+
+## Vision mode (given by the orchestrator — never detect it yourself)
+
+The first line of your dispatch prompt is `VISION_MODE=<native|none>`. If it is missing, run `./scripts/cli/vision_check.sh` once and use its `VISION_MODE`; do not test vision any other way.
+
+- **`native`** — your model sees images. Use the built-in `read` tool on marked copies exactly as described in Phase A. `describe_image` does not exist for you: the model already has vision, so calling it only returns an error and wastes a turn.
+- **`none`** — your model cannot see images. **Skip every image step**: no `marcar_imagem.sh`, no montages, no `read` of images, no barcode work, no OCR, no `describe_image`, no other workaround. Instead:
+  1. If `config.CACHE_CAPAS/<slug>.meta.json` exists, use it as in the native flow.
+  2. Otherwise identify series/issue from the raw filename + fandom wikitext; `title` from fandom `StoryTitle1` (translated); scan group from filename markers only; `gtin: ""`.
+  3. Write `Capa não inspecionada: modelo sem visão` in `notas` for each such file, and add the files to `Items needing attention` — the owner re-runs them with a vision model.
+  4. `cover_lookup.sh` stays the only image-based source (it is a script, not a model call), subject to its preflight and rule 13.
 
 ## Shell timeout and logging
 
@@ -298,7 +310,7 @@ When a batch completes with errors caused by a rule not being followed or a new 
 2. **Convert to CBZ only in Phase D, only after batch JSON validation exits 0, and only for files in this batch** — never convert a file with an invalid/missing JSON; `Já processado` is a skip, not an error.
 3. **Never copy issue-specific data (title, credits, summary, characters) from one file to another.**
 4. **Never skip JSON validation** — fix and re-run until it passes.
-5. **Never use `describe_image`, and never substitute OCR (tesseract / `raw_ocr` / CLI text extraction) for `read`** when you need to see a cover, title, watermark, or barcode — use the `read` tool.
+5. **Never call `describe_image`, and never substitute OCR (tesseract / `raw_ocr` / CLI text extraction) for seeing an image.** `VISION_MODE=native` → use the `read` tool; `VISION_MODE=none` → skip the image step (Vision mode section). Never re-detect vision yourself.
 6. **Never call `cover_lookup.sh` if preflight returned `"any": false`** — it will always fail.
    **Exception (scan series with `confidence=none`, e.g. Darkseid Club):** skip `preflight` entirely — rule 13 forces the lookup to be skipped anyway, so preflight would only add a wasted call and a misleading `"any": true` in the report. Record `cover_lookup_available: no (series confidence=none)`.
 7. **Always check the series cache (`series_info`) before doing series-level web research** — but never cache or reuse per-issue data (title, credits, summary, characters). `series_info` may only hold: `nucleo, personagem, serie, publisher, format, oneshot, crossover, mainchar, volume, status, fontes`. If the cache contains a per-issue field (era/`seriesgroup`, cover `year`/`month`, `year_end`, title, credits…), **ignore it and research it fresh** — those change as a run progresses (Asa Noturna is `Renascimento` up to #069 and `Fronteira Infinita` from #078; credits rotated Bruno Redondo → Robbi Rodriguez at #084), and a stale cached value silently corrupts every later issue.

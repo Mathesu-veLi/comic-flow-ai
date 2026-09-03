@@ -8,8 +8,9 @@ permission:
   bash: allow
   webfetch: allow
   websearch: allow
+  describe_image: deny
   task:
-    "*": allow
+    "*": deny
     "batch-processor": allow
 ---
 
@@ -29,14 +30,33 @@ Run this once before anything else. It creates the venv if missing and activates
    ```bash
    python3 -c "import config; print(config.INPUT_DIR)"
    ```
-2. Scan `INPUT_DIR` for processable files. Ignore: `.tmp`, `.json`, `.log`, and any extension not in `.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`.
-3. Group files by series where possible (by subfolder name or common filename prefix). Files that don't fit a group are processed individually.
-4. Report the queue before starting: total files, groups identified, estimated batches.
+2. **Vision preflight (once per session, before any dispatch):**
+   ```bash
+   ./scripts/cli/vision_check.sh
+   ```
+   - `VISION_MODE=native` (exit 0) → the model sees images through `read`. Nothing else to do.
+   - `VISION_MODE=none` (exit 2) → the model cannot see images. Subagents will skip every image step.
+   - `VISION_MODE=unknown` (exit 3) → run the probe once, then use the verified result:
+     ```bash
+     ./scripts/cli/vision_check.sh probe-make          # prints an image path
+     # `read` that image ONCE, then pass the 5 characters you read:
+     ./scripts/cli/vision_check.sh probe-verify <CODE>
+     ```
+   Keep the `VISION_MODE` value; it goes into **every** dispatch prompt (see Phase 1). Never call `describe_image` and never ask a subagent to detect vision itself.
+3. Scan `INPUT_DIR` for processable files. Ignore: `.tmp`, `.json`, `.log`, and any extension not in `.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`.
+4. Group files by series where possible (by subfolder name or common filename prefix). Files that don't fit a group are processed individually.
+5. Report the queue before starting: total files, groups identified, estimated batches, `VISION_MODE`.
 
 ## Phase 1 — Research + convert (dispatch to @batch-processor)
 
 - Each batch is **at most 10 files** from the same group.
 - Dispatch one batch at a time to `@batch-processor`.
+- **Every dispatch prompt starts with the vision line** — the subagent has no other way to know it:
+  ```
+  VISION_MODE=<native|none>
+  FILES:
+  <one absolute path per line>
+  ```
 - **Wait for the batch result** before dispatching the next batch.
 - The subagent's job: for each file, extract the cover, research the issue, produce a validated `pesquisa.json`, then **convert the batch to CBZ** (Phase D inside the subagent) after batch validation exits 0.
 - The batch result must quote the trailing `--- consistência do lote ---` section that `validar_json.sh` prints for the batch (`[ERRO]` there means Phase D was blocked; every `[AVISO]` must be answered). If the batch result omits it, request it before starting Phase 2.
