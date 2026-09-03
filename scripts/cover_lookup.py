@@ -104,7 +104,7 @@ def _upload_to_catbox(image_path: str) -> str | None:
 
         body = (
             b"--" + boundary + b"\r\n"
-            b'Content-Disposition: form-data; name="reqtype"\r\n\r\nuserfile\r\n'
+            b'Content-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n'
             b"--" + boundary + b"\r\n"
             b'Content-Disposition: form-data; name="userhash"\r\n\r\n\r\n'
             b"--" + boundary + b"\r\n"
@@ -124,8 +124,9 @@ def _upload_to_catbox(image_path: str) -> str | None:
             url = resp.read().decode().strip()
             if url.startswith("https://"):
                 return url
-    except Exception:
-        pass
+            print(f"cover_lookup: catbox upload rejected: {url}", file=sys.stderr)
+    except Exception as exc:
+        print(f"cover_lookup: catbox upload failed: {exc}", file=sys.stderr)
     return None
 
 
@@ -156,6 +157,10 @@ def _try_serpapi(image_path: str, scan_group: bool) -> dict | None:
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode())
 
+        if data.get("error"):
+            print(f"cover_lookup: serpapi error: {data['error']}", file=sys.stderr)
+            return None
+
         # Extract visual match URLs
         visual_matches = data.get("visual_matches", [])
         raw_urls = [m.get("link", "") for m in visual_matches if m.get("link")]
@@ -175,7 +180,8 @@ def _try_serpapi(image_path: str, scan_group: bool) -> dict | None:
             "confidence": confidence,
             "scan_group_logo": detected,
         }
-    except Exception:
+    except Exception as exc:
+        print(f"cover_lookup: serpapi failed: {exc}", file=sys.stderr)
         return None
 
 
@@ -324,22 +330,25 @@ def lookup(image_path: str, scan_group: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 
 def main():
+    # Legacy form: cover_lookup.py <image> [--scan-group] (no subcommand).
+    # argparse would otherwise treat the image path as an invalid subcommand.
+    argv = sys.argv[1:]
+    known_first = {"preflight", "lookup", "-h", "--help"}
+    if argv and argv[0] not in known_first and not argv[0].startswith("-"):
+        argv = ["lookup"] + argv
+
     parser = argparse.ArgumentParser(description="Reverse cover image search.")
     subparsers = parser.add_subparsers(dest="command")
 
     # cover_lookup.py preflight
     subparsers.add_parser("preflight", help="Check which strategies are available (no image needed).")
 
-    # cover_lookup.py <image> [--scan-group]  (legacy positional for backward compat)
+    # cover_lookup.py <image> [--scan-group]
     lookup_parser = subparsers.add_parser("lookup", help="Run reverse image search.")
     lookup_parser.add_argument("image", help="Path to the cover image")
     lookup_parser.add_argument("--scan-group", action="store_true")
 
-    # Support old-style: cover_lookup.py <image> [--scan-group] (no subcommand)
-    parser.add_argument("image", nargs="?", help=argparse.SUPPRESS)
-    parser.add_argument("--scan-group", action="store_true", help=argparse.SUPPRESS)
-
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.command == "preflight":
         print(json.dumps(preflight(), ensure_ascii=False))
