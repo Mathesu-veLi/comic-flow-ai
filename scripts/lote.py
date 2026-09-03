@@ -1,0 +1,546 @@
+"""
+lote.py — Deterministic batch helpers. Everything here is work an LLM used to do
+turn-by-turn (extract covers, fetch + parse fandom wikitext, build montages, write
+sidecars, convert) and is now one script call.
+
+Usage:
+    python3 scripts/lote.py preparar <raw>... [--wiki-prefix P] [--wiki-title N=Title]
+                                      [--sem-montagem] [--id ID]
+    python3 scripts/lote.py wikitext --prefix P N... [--out DIR] [--title N=Title]
+    python3 scripts/lote.py sidecars <manifest.json> <covers.json>
+    python3 scripts/lote.py converter <pesquisa.json>... [--jobs 2]
+
+All state of a batch lives in /tmp/opencode/lotes/<id>/ (manifest.json, briefs,
+montages, wikitext cheat sheets). Exit codes: 0 ok · 1 error/blocked · 2 partial.
+"""
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+LOTES_DIR = "/tmp/opencode/lotes"
+FANDOM_API = "https://dc.fandom.com/api.php"
+UA = "dc-comics-ai/1.0"
+COLORS = ["red", "blue", "green", "orange", "purple", "cyan", "magenta", "yellow"]
+MONTAGE_MAX_W = 1200
+MAX_FILES = 10
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def _cfg():
+    import config  # noqa: WPS433  (late: tests build their own config)
+    return config
+
+
+# ---------------------------------------------------------------------------
+# Fandom wikitext → per-issue cheat sheet
+# ---------------------------------------------------------------------------
+
+_FIELD_RE = re.compile(
+    r"^\|\s*([A-Za-z0-9_]+)\s*=(.*?)(?=^\|\s*[A-Za-z0-9_]+\s*=|^\}\}|\Z)", re.M | re.S
+)
+_LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]")
+_SECTION_NON_CHAR = re.compile(r"location|item|vehicle|race|species|object|weapon|organi[sz]ation", re.I)
+
+
+def _strip_markup(text: str) -> str:
+    text = re.sub(r"<ref[^>]*?/>|<ref[^>]*?>.*?</ref>", "", text, flags=re.S)
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    for _ in range(4):  # nested simple templates
+        new = re.sub(r"\{\{[^{}]*\}\}", "", text)
+        if new == text:
+            break
+        text = new
+    text = _LINK_RE.sub(lambda m: (m.group(2) or m.group(1)).strip(), text)
+    text = re.sub(r"<br\s*/?>", ", ", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"'{2,5}", "", text)
+    return re.sub(r"[ \t]+", " ", re.sub(r"\n{3,}", "\n\n", text)).strip()
+
+
+def _base_name(target: str) -> str:
+    """'Richard Grayson (New Earth)' -> 'Richard Grayson'."""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", target).strip()
+
+
+def _parse_appearing(raw: str) -> dict:
+    """Appearing1 -> {section: [(link target base, shown text), ...]}."""
+    sections: dict = {}
+    current = "Characters"
+    for line in raw.splitlines():
+        flat = re.sub(r"</?(?:center|div|small)[^>]*>", "", line).strip()
+        head = re.fullmatch(r"(?:'{2,3}(.+?)'{2,3}|<b>(.+?)</b>)\s*:?", flat)
+        if head:
+            current = (head.group(1) or head.group(2)).strip(" :")
+            continue
+        for m in _LINK_RE.finditer(line):
+            target = m.group(1).strip()
+            if target.lower().startswith(("file:", "category:", "image:")):
+                continue
+            shown = (m.group(2) or "").strip()
+            entry = (_base_name(target), shown)
+            if entry not in sections.setdefault(current, []):
+                sections[current].append(entry)
+    return {k: v for k, v in sections.items() if v}
+
+
+def parse_issue(wikitext: str) -> dict:
+    fields = {}
+    for key, value in _FIELD_RE.findall(wikitext or ""):
+        fields.setdefault(key, value)
+    return {
+        "story_title": _strip_markup(fields.get("StoryTitle1", "")),
+        "synopsis": _strip_markup(fields.get("Synopsis1", "")),
+        "credits": {
+            role: _strip_markup(fields.get(f"{role}1_1", ""))
+            for role in ("Writer", "Penciler", "Inker", "Colorist", "Letterer", "Editor")
+        },
+        "date": {k.lower(): _strip_markup(fields.get(k, "")) for k in ("Year", "Month", "Day")},
+        "event": _strip_markup(fields.get("Event", "")),
+        "appearing": _parse_appearing(fields.get("Appearing1", "")),
+        "has_template": bool(fields),
+    }
+
+
+def render_cheatsheet(label: str, page: str, parsed: dict | None, error: str = "") -> str:
+    out = [f"# {label} — wikitext `{page}`"]
+    if parsed is None or not parsed.get("has_template"):
+        out.append(f"WIKITEXT: NOT USABLE ({error or 'no infobox fields found'}) — use websearch for this issue.")
+        return "\n".join(out) + "\n"
+    syn = parsed["synopsis"]
+    out.append(f"StoryTitle1: {parsed['story_title'] or 'EMPTY'}")
+    out.append(f"Synopsis1: {'present (%d chars) — full text at the end' % len(syn) if syn else 'EMPTY'}")
+    d = parsed["date"]
+    out.append(f"Cover date: Year={d['year'] or '?'} Month={d['month'] or '?'} Day={d['day'] or '?'}")
+    out.append(f"Event: {parsed['event'] or '(none)'}")
+    for role, value in parsed["credits"].items():
+        out.append(f"{role}: {value or '(empty)'}")
+    out.append("Appearing1 — `link target` (shown as):")
+    chars, other = [], []
+    for section, entries in parsed["appearing"].items():
+        line = "; ".join(f"{n} (as {s})" if s and s != n else n for n, s in entries)
+        (other if _SECTION_NON_CHAR.search(section) else chars).append(f"  [{section}] {line}")
+    out.extend(chars or ["  (none parsed)"])
+    if other:
+        out.append("  -- not characters (locations/items/…; usable as tags only) --")
+        out.extend(other)
+    if syn:
+        out += ["", "## Synopsis1 (full text, English — translate, do not invent)", syn]
+    return "\n".join(out) + "\n"
+
+
+def fetch_wikitext(title: str) -> tuple[str | None, str]:
+    """(wikitext, error). API only — direct HTML is 403."""
+    params = {
+        "action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main",
+        "format": "json", "formatversion": "2", "redirects": "1", "titles": title,
+    }
+    url = f"{FANDOM_API}?{urllib.parse.urlencode(params)}"
+    last = ""
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.load(resp)
+            page = data["query"]["pages"][0]
+            if page.get("missing"):
+                return None, "page missing"
+            return page["revisions"][0]["slots"]["main"]["content"], ""
+        except Exception as exc:  # noqa: BLE001
+            last = f"{type(exc).__name__}: {exc}"
+            time.sleep(1.5 * (attempt + 1))
+    return None, last
+
+
+def issue_number(filename: str) -> str:
+    m = re.search(r"#\s*(\d+(?:\.\d+)?)", os.path.basename(filename))
+    return m.group(1) if m else ""
+
+
+def _page_number(num: str) -> str:
+    return str(int(num)) if num.isdigit() else num
+
+
+def wikitext_job(prefix: str, number: str, overrides: dict, out_dir: str, label: str) -> dict:
+    page = overrides.get(number) or overrides.get(_page_number(number)) or f"{prefix}{_page_number(number)}"
+    text, err = fetch_wikitext(page)
+    parsed = parse_issue(text) if text else None
+    sheet = render_cheatsheet(label, page, parsed, err)
+    os.makedirs(out_dir, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", number or "x")
+    path = os.path.join(out_dir, f"wiki_{safe}.txt")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(sheet)
+    ok = bool(parsed and parsed.get("has_template"))
+    return {"page": page, "path": path, "ok": ok, "error": err}
+
+
+def _parse_overrides(items) -> dict:
+    out = {}
+    for item in items or []:
+        k, _, v = item.partition("=")
+        if k and v:
+            out[k.strip()] = v.strip()
+    return out
+
+
+def cmd_wikitext(args) -> int:
+    out_dir = args.out or os.path.join(LOTES_DIR, "wikitext-" + time.strftime("%H%M%S"))
+    overrides = _parse_overrides(args.title)
+    with cf.ThreadPoolExecutor(max_workers=6) as pool:
+        futs = {n: pool.submit(wikitext_job, args.prefix, n, overrides, out_dir, f"#{n}") for n in args.numbers}
+        for n, fut in futs.items():
+            r = fut.result()
+            log(f"{'OK  ' if r['ok'] else 'FAIL'} #{n} {r['page']} -> {r['path']} {r['error']}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# preparar
+# ---------------------------------------------------------------------------
+
+def _slug(path: str) -> str:
+    from scripts.pesquisar import slug_for
+    return slug_for(path)
+
+
+def _already_processed(raw: str) -> str:
+    """Destination path when the CBZ is already in the library, else ''."""
+    from scripts import pesquisar, router
+    jp = pesquisar.json_path_for(raw)
+    if not os.path.exists(jp):
+        return ""
+    try:
+        with open(jp, encoding="utf-8") as fh:
+            result = router.resolve(json.load(fh))
+    except Exception:  # noqa: BLE001
+        return ""
+    return result.get("destino", "") if result.get("erro") == "reprocessamento" else ""
+
+
+def _run_montage(images: list, labels: list, faixa: str, out_png: str) -> str:
+    cmd = [sys.executable, os.path.join(ROOT, "scripts", "marcar_imagem.py"), "montagem", *images,
+           "--rotulos", ",".join(labels), "--cores", ",".join(COLORS[i % len(COLORS)] for i in range(len(images))),
+           "--faixa", faixa, "--out", out_png]
+    res = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+    if res.returncode != 0 or not os.path.exists(out_png):
+        raise RuntimeError((res.stderr or res.stdout).strip()[-300:])
+    from PIL import Image
+    img = Image.open(out_png).convert("RGB")
+    if img.width > MONTAGE_MAX_W:
+        img = img.resize((MONTAGE_MAX_W, max(1, int(img.height * MONTAGE_MAX_W / img.width))))
+    out_jpg = os.path.splitext(out_png)[0] + ".jpg"
+    img.save(out_jpg, "JPEG", quality=85)
+    os.remove(out_png)
+    return out_jpg
+
+
+def _write_brief(lote_dir: str, e: dict, prefix: str) -> str:
+    cfg = _cfg()
+    from scripts import pesquisar
+    path = os.path.join(lote_dir, f"brief_{e['idx']:02d}.md")
+    lines = [
+        f"# Brief {e['idx']:02d} — {e['name']}",
+        f"RAW_FILE: {e['raw']}",
+        f"JSON_PATH: {pesquisar.json_path_for(e['raw'])}",
+        f"COVER_SIDECAR: {os.path.join(cfg.CACHE_CAPAS, e['slug'] + '.meta.json')}"
+        f"{'  (exists)' if e['sidecar'] else '  (written by @cover-reader before you start)'}",
+        f"ISSUE_NUMBER_IN_FILENAME: {e['number'] or '(none)'}",
+        f"SCAN_BY_FILENAME: {'yes' if e['scan_guess'] else 'no'}",
+        f"WIKITEXT_SHEET: {e['wiki']['path'] if e.get('wiki') else '(none — research with websearch)'}",
+    ]
+    if e.get("wiki") and not e["wiki"]["ok"]:
+        lines.append(f"WIKITEXT_STATUS: not usable ({e['wiki']['error'] or 'no fields'})")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    return path
+
+
+def cmd_preparar(args) -> int:
+    t_all = time.time()
+    cfg = _cfg()
+    from scripts import pesquisar
+    from scripts.extrair_capa import extract_cover
+
+    files = [os.path.abspath(f) for f in args.files]
+    if len(files) > MAX_FILES:
+        log(f"ERRO: max {MAX_FILES} files per batch (got {len(files)})")
+        return 1
+    lote_id = args.id or time.strftime("%Y%m%d-%H%M%S")
+    lote_dir = os.path.join(LOTES_DIR, lote_id)
+    os.makedirs(lote_dir, exist_ok=True)
+    overrides = _parse_overrides(args.wiki_title)
+
+    entries = []
+    for i, raw in enumerate(files, 1):
+        slug = _slug(raw)
+        sidecar = os.path.join(cfg.CACHE_CAPAS, slug + ".meta.json")
+        e = {"idx": i, "raw": raw, "name": os.path.basename(raw), "slug": slug,
+             "number": issue_number(raw), "sidecar": os.path.exists(sidecar),
+             "scan_guess": pesquisar._is_scan(os.path.basename(raw)),
+             "status": "READY", "cover": None, "reason": "", "wiki": None}
+        if not os.path.exists(raw):
+            e.update(status="ERROR", reason="file not found")
+        else:
+            dest = _already_processed(raw)
+            if dest:
+                e.update(status="SKIP", reason=f"already processed: {dest}")
+        entries.append(e)
+
+    ready = [e for e in entries if e["status"] == "READY"]
+
+    t0 = time.time()
+    log(f"[t] {time.strftime('%T')} covers+wikitext start ({len(ready)} files)")
+    with cf.ThreadPoolExecutor(max_workers=4) as pool:
+        cover_f = {e["idx"]: pool.submit(extract_cover, e["raw"]) for e in ready}
+        wiki_f = {}
+        if args.wiki_prefix or overrides:
+            for e in ready:
+                if e["number"]:
+                    wiki_f[e["idx"]] = pool.submit(
+                        wikitext_job, args.wiki_prefix or "", e["number"], overrides, lote_dir, f"#{e['number']}")
+        for e in ready:
+            try:
+                e["cover"] = cover_f[e["idx"]].result()
+            except Exception as exc:  # noqa: BLE001
+                e.update(status="ERROR", reason=f"cover extraction: {exc}")
+        for idx, fut in wiki_f.items():
+            entries[idx - 1]["wiki"] = fut.result()
+    t_extract = time.time() - t0
+
+    # montages: only for covers without a sidecar; one `read` per montage
+    montages = {"top": None, "bottom": None, "barcode": None}
+    t0 = time.time()
+    need = [e for e in entries if e["status"] == "READY" and not e["sidecar"] and e["cover"]]
+    if need and not args.sem_montagem:
+        imgs = [e["cover"] for e in need]
+        labels = [f"{e['idx']:02d}" for e in need]
+        try:
+            montages["top"] = _run_montage(imgs, labels, "top:0.20", os.path.join(lote_dir, "montagem_top.png"))
+            montages["bottom"] = _run_montage(imgs, labels, "bottom:0.20", os.path.join(lote_dir, "montagem_bottom.png"))
+        except Exception as exc:  # noqa: BLE001
+            log(f"AVISO: cover montages failed: {exc}")
+        # barcode montage: only files that do not look like scans (legit editions)
+        from scripts.extrair_pagina import extract_page
+        pages, plabels = [], []
+        for e in need:
+            if e["scan_guess"]:
+                continue
+            try:
+                pages.append(extract_page(e["raw"], "last", os.path.join(lote_dir, "pages", f"{e['idx']:02d}")))
+                plabels.append(f"{e['idx']:02d}")
+            except Exception as exc:  # noqa: BLE001
+                log(f"AVISO: last page of {e['name']}: {exc}")
+        if pages:
+            try:
+                montages["barcode"] = _run_montage(pages, plabels, "bottom:0.50",
+                                                   os.path.join(lote_dir, "montagem_barcode.png"))
+            except Exception as exc:  # noqa: BLE001
+                log(f"AVISO: barcode montage failed: {exc}")
+    t_montage = time.time() - t0
+
+    for e in entries:
+        if e["status"] == "READY":
+            e["brief"] = _write_brief(lote_dir, e, args.wiki_prefix or "")
+    manifest = {"id": lote_id, "dir": lote_dir, "files": entries, "montages": montages,
+                "timing": {"extract_and_wikitext_s": round(t_extract, 1), "montages_s": round(t_montage, 1)}}
+    mpath = os.path.join(lote_dir, "manifest.json")
+    with open(mpath, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2, ensure_ascii=False)
+
+    n = {s: sum(1 for e in entries if e["status"] == s) for s in ("READY", "SKIP", "ERROR")}
+    log(f"[t] {time.strftime('%T')} done")
+    log(f"MANIFEST={mpath}")
+    log(f"READY={n['READY']} SKIP={n['SKIP']} ERROR={n['ERROR']}")
+    for e in entries:
+        wiki = "-" if not e["wiki"] else ("ok" if e["wiki"]["ok"] else "FAIL")
+        log(f"{e['idx']:02d} {e['status']:<5} #{e['number'] or '?':<5} sidecar={'yes' if e['sidecar'] else 'no '} "
+            f"scan_by_name={'yes' if e['scan_guess'] else 'no '} wiki={wiki:<4} {e['name']} {e['reason']}")
+    if need and args.sem_montagem:
+        log("READ_MONTAGES: none (--sem-montagem)")
+    elif need:
+        log(f"READ_MONTAGES: top={montages['top']} bottom={montages['bottom']} barcode={montages['barcode'] or '-'}")
+        log("MONTAGE_LABELS: " + ", ".join(f"{e['idx']:02d}=#{e['number'] or '?'}" for e in need))
+    else:
+        log("READ_MONTAGES: none (every cover already has a sidecar)" if ready else "READ_MONTAGES: none")
+    log(f"TIMING: extract+wikitext {t_extract:.1f}s · montages {t_montage:.1f}s · total {time.time() - t_all:.1f}s")
+    return 0 if n["ERROR"] == 0 else 2
+
+
+# ---------------------------------------------------------------------------
+# sidecars
+# ---------------------------------------------------------------------------
+
+def cmd_sidecars(args) -> int:
+    cfg = _cfg()
+    from scripts import pesquisar
+    with open(args.manifest, encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    with open(args.covers, encoding="utf-8") as fh:
+        covers = json.load(fh)
+    if isinstance(covers, dict):
+        covers = covers.get("covers", [])
+    by_idx = {e["idx"]: e for e in manifest["files"]}
+    os.makedirs(cfg.CACHE_CAPAS, exist_ok=True)
+    bad = 0
+    for c in covers:
+        e = by_idx.get(int(c.get("idx", 0)))
+        if not e:
+            log(f"ERROR idx={c.get('idx')} not in manifest")
+            bad += 1
+            continue
+        tag = f"{e['idx']:02d} {e['name']}"
+        if c.get("ad_page") or c.get("is_cover") is False:
+            log(f"REEXTRACT {tag}: first image is not the cover (ad/splash) — see cover-reading skill, fallback")
+            bad += 1
+            continue
+        badge = str(c.get("badge") or "").strip().lstrip("#")
+        num = e["number"]
+        if badge and num:
+            try:
+                same = float(badge) == float(num)
+            except ValueError:
+                same = badge == num
+            if not same:
+                log(f"MISMATCH {tag}: badge {badge} != filename #{num} — wrong-issue cover, no sidecar written")
+                bad += 1
+                continue
+        barcode = re.sub(r"\D", "", str(c.get("barcode") or ""))
+        note = ""
+        scan_group = str(c.get("scan_group") or "").strip()
+        if scan_group and barcode:
+            barcode, note = "", " (barcode dropped: scan)"
+        if barcode:
+            err = pesquisar._gtin_error(barcode)
+            if err:
+                note = f" (barcode dropped: invalid GTIN check digit)" if "verificador" in err else f" (barcode dropped: {err[:60]})"
+                barcode = ""
+        meta = {"badge": badge, "title": str(c.get("title") or "").strip(),
+                "publisher": str(c.get("publisher") or "").strip(), "scan_group": scan_group,
+                "barcode": barcode, "is_cover": True}
+        path = os.path.join(cfg.CACHE_CAPAS, e["slug"] + ".meta.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, indent=2, ensure_ascii=False)
+        log(f"OK        {tag}: badge={badge or '-'} scan={scan_group or '-'} title={meta['title'] or '-'}{note}")
+    missing = [e for e in manifest["files"] if e["status"] == "READY" and not e["sidecar"]
+               and e["idx"] not in {int(c.get('idx', 0)) for c in covers}]
+    for e in missing:
+        log(f"MISSING   {e['idx']:02d} {e['name']}: not in covers.json")
+        bad += 1
+    return 0 if bad == 0 else 2
+
+
+# ---------------------------------------------------------------------------
+# converter
+# ---------------------------------------------------------------------------
+
+def _validate(jsons: list) -> int:
+    res = subprocess.run([os.path.join(ROOT, "scripts", "cli", "validar_json.sh"), *jsons],
+                         cwd=ROOT, capture_output=True, text=True)
+    out = (res.stdout + res.stderr).strip()
+    log(out[-6000:] if out else "(validar_json: no output)")
+    return res.returncode
+
+
+def _convert_one(raw: str, jp: str) -> tuple[str, str, float]:
+    t = time.time()
+    res = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "process_cbz.py"), raw, jp],
+                         cwd=ROOT, capture_output=True, text=True)
+    out = (res.stdout.strip().splitlines() or [""])[-1]
+    err = (res.stderr.strip().splitlines() or [""])[-1]
+    if res.returncode == 0 and out.startswith("OK"):
+        return "OK", out, time.time() - t
+    if "Já processado" in out or "Já processado" in err:
+        return "SKIP", out or err, time.time() - t
+    return "FAIL", (out or err or f"exit {res.returncode}")[:200], time.time() - t
+
+
+def convert_all(pairs: list, jobs: int, convert=_convert_one) -> list:
+    results = []
+    with cf.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        futs = [(raw, jp, pool.submit(convert, raw, jp)) for raw, jp in pairs]
+        for raw, jp, fut in futs:
+            status, msg, secs = fut.result()
+            results.append((os.path.basename(raw), status, msg, secs))
+            log(f"{status:<4} {secs:5.1f}s {os.path.basename(raw)} {msg}")
+    return results
+
+
+def cmd_converter(args) -> int:
+    cfg = _cfg()
+    jsons = [os.path.abspath(j) for j in args.jsons]
+    t0 = time.time()
+    log(f"[t] {time.strftime('%T')} validate start")
+    rc = _validate(jsons)
+    log(f"[t] {time.strftime('%T')} validate end ({time.time() - t0:.1f}s) exit={rc}")
+    if rc != 0:
+        log("BLOCKED: validation failed — nothing converted. Fix the JSONs (or answer every [AVISO]) and re-run.")
+        return 1
+    pairs = []
+    for jp in jsons:
+        with open(jp, encoding="utf-8") as fh:
+            arquivo = json.load(fh).get("arquivo", "")
+        pairs.append((os.path.join(cfg.INPUT_DIR, arquivo), jp))
+    t1 = time.time()
+    log(f"[t] {time.strftime('%T')} convert start (jobs={args.jobs})")
+    results = convert_all(pairs, args.jobs)
+    n = {s: sum(1 for r in results if r[1] == s) for s in ("OK", "SKIP", "FAIL")}
+    log(f"CONVERTED={n['OK']} SKIPPED={n['SKIP']} FAILED={n['FAIL']} "
+        f"TIMING: validate {t1 - t0:.1f}s · convert {time.time() - t1:.1f}s")
+    return 0 if n["FAIL"] == 0 else 2
+
+
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Deterministic batch helpers.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    a = sub.add_parser("preparar")
+    a.add_argument("files", nargs="+")
+    a.add_argument("--wiki-prefix", default="", help="fandom page prefix, e.g. Nightwing_Vol_4_")
+    a.add_argument("--wiki-title", action="append", help="N=Exact_Title override (annuals/specials)")
+    a.add_argument("--sem-montagem", action="store_true", help="skip image montages (VISION_MODE=none)")
+    a.add_argument("--id", default="")
+    a.set_defaults(fn=cmd_preparar)
+
+    w = sub.add_parser("wikitext")
+    w.add_argument("numbers", nargs="+")
+    w.add_argument("--prefix", required=True)
+    w.add_argument("--title", action="append")
+    w.add_argument("--out", default="")
+    w.set_defaults(fn=cmd_wikitext)
+
+    s = sub.add_parser("sidecars")
+    s.add_argument("manifest")
+    s.add_argument("covers")
+    s.set_defaults(fn=cmd_sidecars)
+
+    c = sub.add_parser("converter")
+    c.add_argument("jsons", nargs="+")
+    c.add_argument("--jobs", type=int, default=2)
+    c.set_defaults(fn=cmd_converter)
+
+    args = p.parse_args()
+    try:
+        sys.exit(args.fn(args))
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERRO: {type(exc).__name__}: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
