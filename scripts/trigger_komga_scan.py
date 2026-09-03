@@ -22,7 +22,7 @@ def trigger_scan() -> bool:
     """
     url = f"{config.KOMGA_BASE_URL}/api/v1/libraries/{config.KOMGA_LIBRARY_ID}/scan"
     req = urllib.request.Request(url, method="POST")
-    req.add_header("X-Auth-Token", config.KOMGA_API_KEY)
+    req.add_header("X-API-Key", config.KOMGA_API_KEY)
     req.add_header("Content-Length", "0")
 
     try:
