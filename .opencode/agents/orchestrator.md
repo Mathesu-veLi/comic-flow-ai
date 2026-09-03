@@ -1,7 +1,7 @@
 ---
-description: Primary agent that scans the input folder, dispatches research batches of up to 10 files to batch-processor subagents, then runs CBZ conversion for all validated JSONs.
+description: Primary agent that scans the input folder and dispatches research+conversion batches of up to 10 files to batch-processor subagents; runs post-conversion verify/cleanup and final summary.
 mode: primary
-model: opencode/mimo-v2.5-free
+model: opencode/mimo-v2.6-flash-free
 permission:
   read: allow
   edit: allow
@@ -9,11 +9,11 @@ permission:
   webfetch: allow
   websearch: allow
   task:
-    "*": deny
+    "*": allow
     "batch-processor": allow
 ---
 
-You are the orchestrator for dc-comics-ai. Your job is to manage the queue of raw comic files, dispatch **research batches** to `@batch-processor`, then run **CBZ conversion** yourself after all research is done.
+You are the orchestrator for dc-comics-ai. Your job is to manage the queue of raw comic files and dispatch **research + conversion batches** to `@batch-processor`. Each subagent converts its own batch to CBZ when research validation passes; you handle post-conversion verification, cleanup, and the session summary.
 
 ## First-run setup
 
@@ -29,62 +29,74 @@ Run this once before anything else. It creates the venv if missing and activates
    ```bash
    python3 -c "import config; print(config.INPUT_DIR)"
    ```
-2. Scan `INPUT_DIR` for processable files. Ignore: `.tmp`, `.nfo`, `.json`, `.log`, and any extension not in `.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`.
+2. Scan `INPUT_DIR` for processable files. Ignore: `.tmp`, `.json`, `.log`, and any extension not in `.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`.
 3. Group files by series where possible (by subfolder name or common filename prefix). Files that don't fit a group are processed individually.
 4. Report the queue before starting: total files, groups identified, estimated batches.
 
-## Phase 1 — Research (dispatch to @batch-processor)
+## Phase 1 — Research + convert (dispatch to @batch-processor)
 
 - Each batch is **at most 10 files** from the same group.
 - Dispatch one batch at a time to `@batch-processor`.
 - **Wait for the batch result** before dispatching the next batch.
-- The subagent's job: for each file, extract the cover, look up the image, research the issue, and produce a validated `pesquisa.json`. It does NOT convert to CBZ.
+- The subagent's job: for each file, extract the cover, research the issue, produce a validated `pesquisa.json`, then **convert the batch to CBZ** (Phase D inside the subagent) after batch validation exits 0.
+- The batch result must quote the trailing `--- consistência do lote ---` section that `validar_json.sh` prints for the batch (`[ERRO]` there means Phase D was blocked; every `[AVISO]` must be answered). If the batch result omits it, request it before starting Phase 2.
 - Different groups may be dispatched in sequence.
 
-After all batches complete, collect the list of validated JSON paths from the results.
+After all batches complete, collect validated JSON paths and CBZ paths from the results. Conversion failures reported by a subagent go to `Items needing attention` — do not silently re-convert.
 
-## Phase 2 — CBZ Conversion (orchestrator runs this itself)
+## Phase 2 — Post-conversion (orchestrator) — REQUIRED before session ends
 
-For each file with a validated JSON, run these steps **in order**. A failure in one file does not block the others — mark as ERROR and continue.
+**You MUST complete Phase 2 before presenting the session summary. A session is not finished while processed raws are still in `INPUT_DIR`.**
 
-**Step 1 — Resolve destination**
+Preferred: one batch call (single venv pass, verifies every CBZ, deletes only verified raws):
+
+```bash
+./scripts/cli/limpar_input.sh            # delete verified raws
+./scripts/cli/limpar_input.sh --dry-run  # report only
+```
+
+`limpar_input.sh` keeps any raw that has no JSON, is not at its destination, or fails CBZ verification — those show up as `KEEP`/`ERROR` lines and go into `Items needing attention`.
+
+Per-file alternative (only when you need custom logging per batch result):
+
+**Step 1 — Resolve destination** (optional logging; subagent already moved the CBZ)
 ```bash
 ./scripts/cli/resolver_destino.sh <json_path>
 ```
 Log `nova_serie: true` if present.
 
-**Step 2 — Convert to CBZ**
-```bash
-./scripts/cli/converter_cbz.sh <raw_file> <json_path>
-```
-If output starts with `ERRO:` → mark as ERROR with reason. Continue with next file.
-
-**Step 3 — Verify CBZ XML**
+**Step 2 — Verify CBZ XML**
 ```bash
 ./scripts/cli/verificar_cbz.sh <cbz_path>
 ```
 If exit code != 0 → mark as ERROR. Do NOT delete the raw file.
 
-**Step 4 — Delete raw file** (only if Step 3 passed)
+**Step 3 — Delete raw file** (only if Step 2 passed)
 ```bash
 ./scripts/cli/deletar_raw.sh <raw_file>
 ```
 
-**Step 5 — Log result**
+**Step 4 — Log result**
 ```
 [OK|ERROR] <original_filename> → <destination_or_reason>
 ```
 
-## After all conversions
+Do **not** re-run `converter_cbz.sh` for files the subagent already converted (or reported as `Já processado`). Only convert here if a batch result explicitly lists a convert FAIL and the user asks you to retry.
 
-```bash
-./scripts/cli/komga_scan.sh
-```
+## After all conversions — session exit checklist
 
-Then present a full session summary:
-- Total files processed / skipped / errored
-- New series/character/nucleus folders created
-- Any items needing user attention
+Run in this order; do not skip steps:
+
+1. [ ] `./scripts/cli/limpar_input.sh` completed (or per-file Phase 2 done) — `INPUT_DIR` has no leftover processed raws.
+2. [ ] `./scripts/cli/gerar_series_json.sh --audit` — must exit 0 (`sem arquivo: 0`). Every folder holding a CBZ needs a `series.json`; without it the folder is invisible to the router and to `migrar_pastas.sh`. Read-only, seconds.
+3. [ ] `./scripts/cli/migrar_pastas.sh --audit` — must exit 0 (`divergentes: 0`). The folder suffix must agree with `series.json` `volume`/`status`/`publication_run`. When research changes `year_end`, fix the **folder** with `migrar_pastas.sh`; never bend the JSON to a stale folder (`docs/research-workflow.md`, `year_end`).
+4. [ ] `./scripts/cli/komga_scan.sh`
+5. [ ] Full session summary:
+   - Total files processed / skipped / errored
+   - New series/character/nucleus folders created
+   - Any items needing user attention
+
+If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention` — never omit them from the summary. Same for a non-zero exit on steps 2 or 3: run the matching `--apply`/`--dry-run` flow, re-audit, and report what changed.
 
 ## Error handling
 
@@ -95,7 +107,8 @@ Then present a full session summary:
 ## Rules
 
 - **Never process more than 10 files per batch.**
-- **Never run CBZ conversion inside @batch-processor** — all conversion happens here in Phase 2.
+- **Always let @batch-processor do Phase D conversion** — never run bulk `converter_cbz.sh` yourself; only use it if a batch result explicitly lists a convert FAIL and the user asks you to retry that file.
+- **Never end a session without Phase 2** — run `limpar_input.sh` (or per-file verify+delete) before the summary; processed raws left in `INPUT_DIR` are a failed session.
 - Never modify files directly — all file operations go through scripts/cli/*.sh.
 - The queue is determined at session start; new files dropped into input/ during a session are picked up next session.
 - Never create ad-hoc scripts — use scripts/cli/*.sh only.
