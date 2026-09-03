@@ -1,0 +1,389 @@
+{
+  "motivo": "Regra nova (docs/comicinfo.md <Summary>): todo formato colecionavel nao-scan termina o <Summary> com 'Coleta: <conteudo>'. Conteudo ja declarado na prosa da sinopse ('Reúne:/Conteúdo original:') dos 64 CBZs existentes, normalizado para a linha final; editorias Panini/Eaglemoss/DC provam que nao sao scan.",
+  "items": [
+    {
+      "cbz": "Batman/Barbara Gordon/_oneshots/Batgirl - Ano Um (2003).cbz",
+      "tags": {
+        "Summary": "A origem definitiva de Barbara Gordon como Batgirl. Filha do Comissário Gordon, Barbara luta para provar seu valor ao Batman, ao Robin e a si mesma, enquanto enfrenta vilões como o Mestre do Disfrace. Reúne: Batgirl: Year One #1-9 (2003).\n\nColeta: Batgirl: Year One #1-#9 (2003)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 #001.cbz",
+      "tags": {
+        "Summary": "Knightfall começa. Bane liberta todos os internos do Asilo Arkham em uma noite, forçando Batman a um esgotamento físico e mental sem precedentes enquanto recaptura vilão apos vilão. O início da saga que quebrara o Homem-Morcego. Conteúdo original: Batman 491-494, Detective Comics 659-661 (1993).\n\nColeta: Batman #491-#494, Detective Comics #659-#661 (1993)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 #002.cbz",
+      "tags": {
+        "Summary": "Knightfall continua com Batman cada vez mais esgotado enfrentando Abatedor, Mister Zsasz, Hera Venenosa e outras ameaças libertas do Arkham. Enquanto isso, Gotham se torna uma zona de guerra e Bane aguarda o momento certo. Conteúdo original: Batman 492-494, Detective Comics 659-663, Batman Shadow of the Bat 13-14 (1993).\n\nColeta: Batman #492-#494, Detective Comics #659-#663, Batman Shadow of the Bat #13-#14 (1993)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 #003.cbz",
+      "tags": {
+        "Summary": "O momento inevitável: um Batman exausto e quebrado enfrenta Bane na Batcaverna. Bane quebra as costas do Cavaleiro das Trevas, um dos momentos mais chocantes da história dos quadrinhos, encerrando o reinado de Bruce Wayne como Batman. Conteúdo original: Batman 497-500 (1993).\n\nColeta: Batman #497-#500 (1993)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 #016.cbz",
+      "tags": {
+        "Summary": "O Crepúsculo do Morcego atinge seu pico: Bruce Wayne exige que Jean-Paul Valley abandone o capuz do Batman, mas não sera simples assim. Chegou a hora do confronto aguardado: Batman versus Batman, com Asa Noturna e Robin no meio do conflito. Conteúdo original: Batman 509-510, Batman Legends of the Dark Knight 63, Batman Shadow of the Bat 29-30, Detective Comics 676-677 (1994).\n\nColeta: Batman #509-#510, Detective Comics #676-#677, Batman Legends of the Dark Knight #63, Batman Shadow of the Bat #29-#30 (1994)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 #017.cbz",
+      "tags": {
+        "Summary": "O momento aguardado: Bruce Wayne confronta Jean-Paul Valley na própria Batcaverna. O resultado desse embate define quem vigiara as ruas de Gotham. Conteúdo original: Batman 511-512, Robin 9, Catwoman 13, Showcase 94 10, Batman Shadow of the Bat 32, Detective Comics 679 (1994).\n\nColeta: Batman #511-#512, Robin #9, Catwoman #13, Showcase '94 #10, Batman Shadow of the Bat #32, Detective Comics #679 (1994)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 #020.cbz",
+      "tags": {
+        "Summary": "Batman enfrenta problemas no submundo de Gotham e lida com o retorno de um temido inimigo, enquanto Robin tenta manter Harvey Bullock vivo diante do implacável KGBesta. Conteúdo original: Batman 513-515, Detective Comics 679-681, Batman Shadow of the Bat 33-34 (1994-1995).\n\nColeta: Batman #513-#515, Detective Comics #679-#681, Batman Shadow of the Bat #33-#34 (1994-1995)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 Volume 4 (2024).cbz",
+      "tags": {
+        "Summary": "Knightfall continua com o Batman cada vez mais exausto: enfrenta a aliança do Coringa e do Espantalho, o retorno do Charada e de Hera Venenosa, o psicopata Cornelius Stirk e o terrorismo de Vaga-Lume. Robin e capturado. Crocodilo tenta sua revanche contra Bane. Conteúdo original: Batman 495-496, Detective Comics 663-665, Batman Shadow of the Bat 16-18 (1993).\n\nColeta: Batman #495-#496, Detective Comics #663-#665, Batman Shadow of the Bat #16-#18 (1993)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 Volume 6 (2024).cbz",
+      "tags": {
+        "Summary": "Jean-Paul Valley, o novo Batman, desenvolve uma armadura de combate própria e adota métodos cada vez mais violentos. Enquanto Bruce Wayne se recupera, o substituto enfrenta o Coringa e o Espantalho com brutalidade que alarma Robin e Alfred. Conteúdo original: Batman 505-507, Detective Comics 675-676, Batman Shadow of the Bat 25-26 (1993-1994).\n\nColeta: Batman #505-#507, Detective Comics #675-#676, Batman Shadow of the Bat #25-#26 (1993-1994)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/_oneshots/Batman - Ano Um (2005).cbz",
+      "tags": {
+        "Summary": "Edição da Coleção Grandes Clássicos DC da Panini que reúne o clássico Batman: Ano Um de Frank Miller e David Mazzucchelli (Batman #404-407), com extras e posfacio inédito de Mazzucchelli, mais pôster exclusivo. Um dos pilares do Batman moderno.\n\nColeta: Batman #404-#407"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/_oneshots/Batman - Morte em Familia (1988).cbz",
+      "tags": {
+        "Summary": "O arco mais controverso da história do Batman: o assassinato do Robin Jason Todd pelo Coringa, decidido pelos próprios leitores por telefone. Uma história que redefiniu o tom sombrio do Homem-Morcego para sempre. Reúne: Batman #426-429 (1988-1989).\n\nColeta: Batman #426-#429 (1988-1989)"
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/_oneshots/Batman e Robin - A Lenda Renasce (2014).cbz",
+      "tags": {
+        "Summary": "Depois de ser considerado digno pelo Batman para se tornar o novo Robin, Tim Drake viaja para a Franca para estudar técnicas de luta com um mestre antigo. Reúne: Batman #455-457 e Robin #1-5.\n\nColeta: Batman #455-#457 e Robin #1-#5"
+      }
+    },
+    {
+      "cbz": "Liga da Justiça/A Saga da Liga da Justiça - Fase 1 (2022-2023)/A Saga da Liga da Justica - Fase 1 #01.cbz",
+      "tags": {
+        "Summary": "Uma nova era para a Liga da Justiça! Superman, Batman, Mulher-Maravilha, Flash, Lanterna Verde, Aquaman e o Caçador de Marte se reúnem para enfrentar uma ameaça sobrenatural em férias. Reúne: Justice League: A Midsummer's Nightmare #1-3 e JLA Secret Files and Origins #1 (1996-1997).\n\nColeta: Justice League: A Midsummer's Nightmare #1-#3 e JLA Secret Files and Origins #1 (1996-1997)"
+      }
+    },
+    {
+      "cbz": "Liga da Justiça/A Saga da Liga da Justiça - Fase 1 (2022-2023)/A Saga da Liga da Justica - Fase 1 #02.cbz",
+      "tags": {
+        "Summary": "Deuses andando entre nos. Começa aqui a lendária fase de Grant Morrison na Liga da Justiça: Superman, Batman, Mulher-Maravilha, Flash, Lanterna Verde, Aquaman e Caçador de Marte enfrentam invasores alienígenas e entidades sobrenaturais na linha de frente da defesa da Terra. Reúne: JLA #1-5, JLA Secret Files and Origins #1 e JLA 80 Page Giant #1 (1997-1998).\n\nColeta: JLA #1-#5, JLA Secret Files and Origins #1 e JLA 80 Page Giant #1 (1997-1998)"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #01.cbz",
+      "tags": {
+        "Summary": "Escrita e desenhada por John Byrne, esta edição revisita a origem e os primeiros anos do Superman apos a Crise nas Infinitas Terras, mostrando como o pacato Clark Kent se tornou o maior herói de todos os tempos: sua chegada a Terra, o crescimento em Smallville, a mudança para Metropolis e o início de sua carreira como herói. Reúne: The Man of Steel (1986) 1-6.\n\nColeta: The Man of Steel (1986) #1-#6"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #010.cbz",
+      "tags": {
+        "Summary": "Junte-se a nos na celebração de 50 anos do Superman com a edição 600 da clássica revista Action Comics! Presencie o romance entre Superman e Mulher-Maravilha enquanto os dois heróis enfrentam Kalibak e as forças de Darkseid! Testemunhe os épicos combates do Homem de Aço contra o Morcego Humano e Lex Luthor! E ainda: o retorno da Banshee Prateada! Reúne: Superman (1987) 17-18, Action Comics (1938) 600 e Adventures of Superman (1987) 440.\n\nColeta: Superman (1987) #17-#18, Action Comics (1938) #600 e Adventures of Superman (1987) #440"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #011.cbz",
+      "tags": {
+        "Summary": "E uma verdadeira batalha de Homens de Aço quando Metallo, o vilão com coração de kryptonita, retorna e toma o controle do poderoso Homem-Robô! Agora, Superman precisara da ajuda da Patrulha do Destino para acabar com a ameaça metálica. Como se não fosse problema o suficiente, Clark lida com o fato de que sua prima Supergirl ressuscitou! Sera a verdadeira? E ainda: a volta de Mxyzptlk! Reúne: Superman (1987) 19-20, Adventures of Superman (1987) 441-443 e Doom Patrol (1988) 10.\n\nColeta: Superman (1987) #19-#20, Adventures of Superman (1987) #441-#443 e Doom Patrol (1988) #10"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #012.cbz",
+      "tags": {
+        "Summary": "Nesta edição se inicia a Saga da Supergirl! Quem e a nova Supergirl? De onde ela veio? Qual e o segredo de seus poderes? E o que Lex Luthor tem a ver com tudo isso? Além disso, o passado de Martha Kent sera desvendado: ela ja foi casada com outra pessoa antes de Jonathan Kent? Reúne: Superman (1987) 21-22, Adventures of Superman (1987) 444, Superman Annual (1987) 2 e The World of Smallville (1988) 1.\n\nColeta: Superman (1987) #21-#22, Adventures of Superman (1987) #444, Superman Annual (1987) #2 e The World of Smallville (1988) #1"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #013.cbz",
+      "tags": {
+        "Summary": "Nesta edição, desvendaremos os mistérios do passado dos dois mundos da vida do Superman! Primeiro, exploraremos a cidadezinha de Smallville, descobrindo os segredos dos jovens Jonathan Kent e Martha Clark, mergulharemos no passado de Lana Lang e sua conexão com os Caçadores Cósmicos e mais! Em seguida, viajaremos para Krypton, desvendando o histórico do planeta e da família El, na imperdível saga com a arte de Mike Mignola! Reúne: The World of Smallville (1988) 2-4 e The World of Krypton (1987) 1-4.\n\nColeta: The World of Smallville (1988) #2-#4 e The World of Krypton (1987) #1-#4"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #014.cbz",
+      "tags": {
+        "Summary": "A icônica fase de John Byrne chega ao seu impactante fim! Conheça mais sobre a vida de Lois Lane, Perry White e Jimmy Olsen em O Mundo de Metropolis! E, para tornar a edição ainda mais inesquecível, apresentamos Superman: The Earth Stealers, uma edição especial inédita no Brasil escrita por John Byrne e ilustrada por Curt Swan e Jerry Ordway, colocando o Superman contra alienígenas que sequestraram a Terra para roubar seus recursos. Reúne: The World of Metropolis (1988) 1-4, Superman: The Earth Stealers (1988) e Action Comics (1938) 599 (II).\n\nColeta: The World of Metropolis (1988) #1-#4, Superman: The Earth Stealers (1988) e Action Comics (1938) #599 (II)"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #015.cbz",
+      "tags": {
+        "Summary": "As aventuras do Homem de Aço continuam, agora em nova fase! Superman devera enfrentar sua culpa e as consequências por seus atos contra o General Zod e os criminosos da Zona Fantasma ao fim da saga da Supergirl. O herói não consegue se perdoar, mas seus inimigos não dão descanso, porque nesta edição retornam Brainiac, Lex Luthor, a Fúria, a Banshee Prateada e muitas outras ameaças! Reúne: Adventures of Superman (1987) 445-447 e Superman (1987) 23-25.\n\nColeta: Adventures of Superman (1987) #445-#447 e Superman (1987) #23-#25"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #016.cbz",
+      "tags": {
+        "Summary": "Começa aqui a aclamada saga O EXÍLIO! Sofrendo com a culpa e sem saber como lidar com as consequências da execução dos três kryptonianos, Superman deixa o planeta envergonhado. O Homem de Aço voa para o espaço e reflete sobre sua vida na Terra. Que perigos ele encontrara em outros planetas? E, na Terra, os thanagarianos chegam a Metropolis durante o evento Invasão! Reúne: Adventures of Superman (1987) 448-450 e Superman (1987) 26-28.\n\nColeta: Adventures of Superman (1987) #448-#450 e Superman (1987) #26-#28"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #017.cbz",
+      "tags": {
+        "Summary": "O Superman desapareceu? E a pergunta que os habitantes de Metropolis fazem quando, cheio de remorso, o Homem de Aço deixa a cidade e vai para o espaço sideral. Acompanhe as aventuras do maior herói de todos os tempos exilado fora do planeta, encontrando perigosos seres alienígenas e lidando com os fantasmas dos kryptonianos assassinados. Enquanto isso, em Metropolis, o povo encara uma cidade sem o seu protetor. Reúne: Adventures of Superman (1987) 451-453 e Superman (1987) 29-31.\n\nColeta: Adventures of Superman (1987) #451-#453 e Superman (1987) #29-#31"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #018.cbz",
+      "tags": {
+        "Summary": "Superman e forçado a se tornar um gladiador e enfrentar diversos guerreiros do universo todo na arena do Mundo Bélico do cruel Mongul. Sera o Homem de Aço capaz de derrotar Draaga, o Campeão de Mongul? Uma saga que mudou para sempre o personagem, e suas consequências são sentidas na cronologia atual. Além disso tudo, surge o Erradicador! Reúne: Adventures of Superman (1987) 454-455, Action Comics Annual (1987) 2 e Superman (1987) 32-33.\n\nColeta: Adventures of Superman (1987) #454-#455, Action Comics Annual (1987) #2 e Superman (1987) #32-#33"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #019.cbz",
+      "tags": {
+        "Summary": "Superman continua sua jornada como gladiador no Mundo Bélico! A curiosidade de Lois Lane pelas atividades da Intergangue irrita Darkseid, que envia Tumulto para elimina-la. Com o Superman ainda em exílio, o Predador se torna a única esperança da intrépida repórter contra essa ameaça! E o Erradicador se revela uma entidade com inteligencia própria que encerra em si toda a história e cultura kryptoniana. Reúne: Adventures of Superman (1987) 456-457, Action Comics (1938) 643-644 e Superman (1987) 34-35.\n\nColeta: Adventures of Superman (1987) #456-#457, Action Comics (1938) #643-#644 e Superman (1987) #34-#35"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #02.cbz",
+      "tags": {
+        "Summary": "Apos ser surpreendido com a chegada do Homem de Aço a Metropolis, o ganancioso empresario Lex Luthor usa todos os seus recursos para descobrir tudo o que puder sobre o novo herói, principalmente sua identidade secreta. Luthor, contudo, não sera o único adversário que Superman precisara enfrentar, pois a ameaça de Metallo e Darkseid também surge. Reúne: Superman (1987) 1-3, Action Comics (1938) 584-585, Adventures of Superman (1987) 424-425.\n\nColeta: Superman (1987) #1-#3, Action Comics (1938) #584-#585, Adventures of Superman (1987) #424-#425"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #020.cbz",
+      "tags": {
+        "Summary": "Maxima, a rainha do planeta Almerac, decide tornar o Superman seu cônjuge e planeja uma batalha monumental na Terra para conquistar o coração do Homem de Aço. Enquanto isso, Jimmy Olsen corre serio perigo com seus novos poderes elásticos, e Superman enfrenta as ameaças de Brainiac e o Erradicador na Antartida, resultando no surgimento da Fortaleza da Solidão. Reúne: Adventures of Superman (1987) 458-459, Action Comics (1938) 645-646, Superman (1987) 36-37.\n\nColeta: Adventures of Superman (1987) #458-#459, Action Comics (1938) #645-#646, Superman (1987) #36-#37"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #021.cbz",
+      "tags": {
+        "Summary": "A icônica trilogia de Brainiac reunida em uma edição especial! Brainiac retorna com um plano devastador para conquistar a Terra, utilizando sua tecnologia avançada e seus drones. Superman deve enfrentar o vilão mais inteligente do universo em uma batalha épica que envolve toda Metropolis. Reúne: Superman (1987) 38-40, Adventures of Superman (1987) 460-461, Action Comics (1938) 647-648.\n\nColeta: Superman (1987) #38-#40, Adventures of Superman (1987) #460-#461, Action Comics (1938) #647-#648"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #022.cbz",
+      "tags": {
+        "Summary": "A lendária corrida entre Superman e Flash finalmente reunida! Wally West desafia Superman para uma corrida para determinar quem e o ser mais rápido do universo. Enquanto isso, Mxyzptlk create problemas mágicos e Draaga ameaça a Terra. Uma edição imperdível com ações explosivas e humor. Reúne: Adventures of Superman (1987) 463-464, Superman (1987) 41-42, Action Comics (1938) 653-654.\n\nColeta: Adventures of Superman (1987) #463-#464, Superman (1987) #41-#42, Action Comics (1938) #653-#654"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #03.cbz",
+      "tags": {
+        "Summary": "Em Apokolips, o Homem de Aço lidera um levante contra o tirano Darkseid. Em nosso mundo, o herói envolve-se em uma intriga internacional e ajuda seu amigo Perry White. Ainda enfrenta o insano Sanguinário, um perturbador responsável por uma das maiores chacinas ja presenciadas pelo herói. Reúne: Superman (1987) 4-5, Action Comics (1938) 586-587, Adventures of Superman (1987) 426-428.\n\nColeta: Superman (1987) #4-#5, Action Comics (1938) #586-#587, Adventures of Superman (1987) #426-#428"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #04.cbz",
+      "tags": {
+        "Summary": "Superman enfrenta uma frota thanagariana ao lado do Gavião Negro e da Mulher-Gavião, une-se a Tropa dos Lanternas Verdes para deter um poderoso inimigo, e testemunha a origem do Quimio. Ainda, um experimento cientifico da terrivelmente errado e transforma Lois Lane em uma selvagem enorme com forca sobre-humana. Reúne: Superman (1987) 6-7, Action Comics (1938) 588-590, Adventures of Superman (1987) 429-430.\n\nColeta: Superman (1987) #6-#7, Action Comics (1938) #588-#590, Adventures of Superman (1987) #429-#430"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #05.cbz",
+      "tags": {
+        "Summary": "Superman enfrenta a aparência de um adolescente vestindo seu uniforme e exibindo habilidades parecidas com as suas. A resposta para quem e o Superboy esta espalhada pelo tempo, e o Homem de Aço se ve preso em um jogo mortal comandado pelo sinistro Senhor do Tempo. Nem mesmo a Legião dos Super-Heróis sera capaz de salva-lo. Reúne: Superman (1987) 8-9, Action Comics (1938) 591, Adventures of Superman (1987) 431-432, Legion of Super-Heroes (1984) 37-38.\n\nColeta: Superman (1987) #8-#9, Action Comics (1938) #591, Adventures of Superman (1987) #431-#432, Legion of Super-Heroes (1984) #37-#38"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #06.cbz",
+      "tags": {
+        "Summary": "O Superman encontra a Grande Barda e o Sr. Milagre, com consequências imprevisíveis. Apos um confronto com o vila Tumulto, o herói perde o controle de seus poderes, tornando-se uma ameaça para Metropolis. Veja também a parceria entre Jerry White e Lex Luthor, e a primeira aparição do Sr. Mxyzptlk apos a Crise nas Infinitas Terras. Reúne: Superman (1987) 10-11, Action Comics (1938) 592, Adventures of Superman (1987) 433-435.\n\nColeta: Superman (1987) #10-#11, Action Comics (1938) #592, Adventures of Superman (1987) #433-#435"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #08.cbz",
+      "tags": {
+        "Summary": "Superman enfrenta a misteriosa Banshee Prateada, uma nova vila espectral que deixa um rastro de corpos. Ainda, Superman se une ao Lanterna Verde Hal Jordan contra o Grande Mestre dos Caçadores Cósmicos, e Lex Luthor arma um plano contra os heróis. Reúne: Superman (1987) 12-14, Action Comics (1938) 595-596, Adventures of Superman (1987) 436-437.\n\nColeta: Superman (1987) #12-#14, Action Comics (1938) #595-#596, Adventures of Superman (1987) #436-#437"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #09.cbz",
+      "tags": {
+        "Summary": "Neste volume, somos apresentados as primeiras aparições no universo DC pós-Crise de vilões clássicos como Brainiac e o Galhofeiro! Testemunhe também o encontro entre os dois grandes amores da vida de Clark Kent: Lois Lane e Lana Lang. Quando Lois vai a Smallville para investigar o passado de Superman, ela pode descobrir mais do que gostaria! Reúne: Superman (1987) 15-16, Action Comics (1938) 597-599 (I) e Adventures of Superman (1987) 438-439.\n\nColeta: Superman (1987) #15-#16, Action Comics (1938) #597-#599 (I) e Adventures of Superman (1987) #438-#439"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #006.cbz",
+      "tags": {
+        "Summary": "Superman está perdido no tempo! Acompanhe as aventuras do herói em diversas épocas diferentes! Testemunhe o encontro com a Legião dos Super-Heróis no século 30 e a ameaça do Devorador de Solis! Depois, o Último Filho de Krypton se depara com um mundo inóspito, onde a única companhia dele será o supervilão Cronos e centenas de dinossauros! E ainda: em Camelot, o Homem de Aço se une a Etrigan para enfrentar Morgana Le Fey! Reúne: Adventures of Superman (1987) 477-478, Action Comics (1938) 664-665 e Superman (1987) 55-56.\n\nColeta: Adventures of Superman (1987) #477-#478, Action Comics (1938) #664-#665 e Superman (1987) #55-#56"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #009.cbz",
+      "tags": {
+        "Summary": "Enquanto Metropolis lida com as consequências e os perigos deixados apos a morte de Lex Luthor, Superman precisa resolver uma série de problemas... vítimas são feitas em uma das linhas de metro da cidade, deuses antigos são despertados em cidades turísticas ou antigos inimigos que aparecem para drenar a energia do kryptoniano. Isso tudo sem contar as tribulações para manter o noivado e os preparativos do casamento! Reúne: Adventures of Superman (1987) 481-482, Action Comics (1938) 668-669, Superman: The Man of Steel (1991) 3 e Superman (1987) 59.\n\nColeta: Adventures of Superman (1987) #481-#482, Action Comics (1938) #668-#669, Superman: The Man of Steel (1991) #3 e Superman (1987) #59"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #01.cbz",
+      "tags": {
+        "Summary": "O Superman se depara com Hank Henshaw, uma complexa forma de vida cibernética, inteligente e nascida de uma trágica viagem ao espaço, que derrubou praticamente todos os sistemas de comunicação da costa leste dos Estados Unidos. E o surgimento de um novo e terrível vilão que causara muitos problemas daqui para frente! E ainda: uma boate serve como fachada para um antigo templo que e domínio da demoníaca Blaze, que sequestra Jimmy Olsen e Jerry White para o inferno. Reúne: Superman (1987) 45-46, Adventures of Superman (1987) 468-469 e Action Comics (1938) 655-656.\n\nColeta: Superman (1987) #45-#46, Adventures of Superman (1987) #468-#469 e Action Comics (1938) #655-#656"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #010.cbz",
+      "tags": {
+        "Summary": "Clark e Lois entram numa disputa para saber quem e o melhor repórter, mas Super-Homem não pode usar seus poderes. Um ex-soldado que fora objeto de um projeto fracassado do governo culpa o capitão Lane por sua condição e o ataca. O Parasita também retorna para ameaçar Metropolis. Reúne: Superman: The Man of Steel (1991) 4-5, Superman (1987) 60-61, Adventures of Superman (1987) 483, Action Comics (1938) 670.\n\nColeta: Superman: The Man of Steel (1991) #4-#5, Superman (1987) #60-#61, Adventures of Superman (1987) #483, Action Comics (1938) #670"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #011.cbz",
+      "tags": {
+        "Summary": "Emil Hamilton estava tentando construir um capacete que permitiria ao Superman se conectar a um satélite, possibilitando que ele patrulhasse o Ártico. No entanto, o Senhor Z usou seus poderes mentais para lavar o cérebro do cientista e ordenou que ele sabotasse o dispositivo, de forma que pudesse entrar na mente do Superman e controla-lo. Um raio os atingiu repentinamente, causando um apagão em massa em Metropolis. Reúne: Adventures of Superman (1987) 484-485, Action Comics (1938) 671-672, Superman: The Man of Steel (1991) 6 e Superman (1987) 62.\n\nColeta: Adventures of Superman (1987) #484-#485, Action Comics (1938) #671-#672, Superman: The Man of Steel (1991) #6 e Superman (1987) #62"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #02.cbz",
+      "tags": {
+        "Summary": "Acontinuacao da saga de Blaze e o Homem dos Brinquedos! Superman continua enfrentando as ameaças sobrenaturais de Blaze enquanto lida com os planos malignos de Lex Luthor. Uma edição repleta de ação e reviravoltas que mantém o leitor na ponta da cadeira. Reúne: Superman (1987) 47-48, Adventures of Superman (1987) 469-470, Action Comics (1938) 657-658.\n\nColeta: Superman (1987) #47-#48, Adventures of Superman (1987) #469-#470, Action Comics (1938) #657-#658"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #03.cbz",
+      "tags": {
+        "Summary": "A ameaça da Kryptonita Vermelha paira sobre Superman! Lex Luthor e Mxyzptlk unem forças contra o Homem de Aço com um plano devastador. Enquanto isso, Starman e Mamute surgem como novas ameaças. Uma edição imperdível com ações explosivas e reviravoltas épicas. Reúne: Superman (1987) 49-50, Adventures of Superman (1987) 471-472.\n\nColeta: Superman (1987) #49-#50, Adventures of Superman (1987) #471-#472"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #04.cbz",
+      "tags": {
+        "Summary": "Anéis de Fogo reúne as batalhas mais intensas de Superman com os Lanternas Verdes! Guy Gardner e Hal Jordan chegam a Metropolis para confrontar Lex Luthor e seus planos de dominação mundial. Reúne: Superman (1987) 51-52, Adventures of Superman (1987) 473-474, Action Comics (1938) 663-664.\n\nColeta: Superman (1987) #51-#52, Adventures of Superman (1987) #473-#474, Action Comics (1938) #663-#664"
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #05.cbz",
+      "tags": {
+        "Summary": "O Segredo Revelado - Finalmente Lois Lane descobre a verdade sobre Superman! Enquanto isso, Vartox e Karb-Brak ameaçam a Terra com seus planos de destruição. Uma edição imperdível com revelações bombásticas e ações eletrizantes. Reúne: Superman (1987) 53-54, Adventures of Superman (1987) 475-476.\n\nColeta: Superman (1987) #53-#54, Adventures of Superman (1987) #475-#476"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #003.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, 1981-1982. Os heróis investigam a extinta Patrulha do Destino e revelações chocantes sobre o passado de Mutano. Reúne: New Teen Titans #13-18.\n\nColeta: New Teen Titans #13-#18"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #004.cbz",
+      "tags": {
+        "Summary": "O quarto volume de Novos Titãs - Lendas do Universo DC: George Perez avança na inesquecível fase capitaneada por Perez e Marv Wolfman e apresenta a origem detalhada dos novos integrantes da equipe: Cyborg, Estelar, Mutano e Ravena. Reúne: New Teen Titans #19-20 e Tales of the New Teen Titans #1-4.\n\nColeta: New Teen Titans #19-#20 e Tales of the New Teen Titans #1-#4"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #005.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, 1982. Os Titãs enfrentam o Irmão Sangue pela primeira vez e a Estrela Negra, irma maligna de Estelar. Reúne: New Teen Titans #21-25 e Annual #1.\n\nColeta: New Teen Titans #21-#25 e Annual #1"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #006.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, 1982-1983. Os Novos Titãs retornam do espaço apos o conflito contra Estrela Negra e agora precisam lidar com traficantes de droga em Nova York, enquanto Terra começa a se infiltrar no grupo e a Irmandade Negra ressurge. Reúne: New Teen Titans #26-32.\n\nColeta: New Teen Titans #26-#32"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #007.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, 1983. Os heróis investigam o assassinato do Tridente, enquanto o Exercito revela a verdadeira intenção de Terra ao se infiltrar nos Titãs. Inclui o crossover com o Vigilante e a reunião com os Renegados. Reúne: New Teen Titans #33-37 e New Teen Titans Annual #2.\n\nColeta: New Teen Titans #33-#37 e New Teen Titans Annual #2"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #008.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, 1984. Início da nova fase prestige dos Titãs, com histórias mais maduras e novos desafios para Estelar e Dick Grayson como Asa Noturna. Reúne: New Teen Titans vol. 2 #1-5.\n\nColeta: New Teen Titans vol. 2 #1-#5"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #009.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, Tales of the Teen Titans #44-48 e Annual #3 (1984-1985). Conclusão e consequências do arco O Contrato de Judas. Apos a tragedia com Terra, os Novos Titãs lidam com o luto e a reconstrução da equipe. O terceiro anual apresenta histórias de origem de vários membros. Reúne: Tales of the Teen Titans #44-48 e Tales of the Teen Titans Annual #3.\n\nColeta: Tales of the Teen Titans #44-#48 e Tales of the Teen Titans Annual #3"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #010.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, Tales of the Teen Titans #49-50 e New Teen Titans (1984) #1-5. O casamento de Donna Troy e o retorno aterrorizante de Trigon, que tenta tomar o planeta com a ajuda de Ravena. Um dos momentos mais intensos da série. Reúne: Tales of the Teen Titans #49-50 e New Teen Titans (1984) #1-5.\n\nColeta: Tales of the Teen Titans #49-#50 e New Teen Titans (1984) #1-#5"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #013.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #10-11 e Tales of the Teen Titans (1984) #54-58. Cyborg esta prestes a receber uma tecnologia inovadora que mudara sua vida para sempre, enquanto Nova York e atacada pelo Quinteto Mortal. Mutano enfrenta uma grande provação moral ao discordar dos rumos do julgamento do Exterminador. Reúne: New Teen Titans (1984) #10-11 e Tales of the Teen Titans (1984) #54-58.\n\nColeta: New Teen Titans (1984) #10-#11 e Tales of the Teen Titans (1984) #54-#58"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #014.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #12-16, Annual #1 e Omega Men (1983) #34. Os Novos Titãs no epicentro do maior evento da DC Comics dos anos 80: Crise nas Infinitas Terras. Os heróis enfrentam o Anti-Monitor e lutam pela sobrevivência do próprio universo. Reúne: New Teen Titans (1984) #12-16, Annual #1 e Omega Men #34.\n\nColeta: New Teen Titans (1984) #12-#16, Annual #1 e Omega Men #34"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #015.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #16-21. Para garantir a união de Tamaran, Estelar aceita se casar com o príncipe Karras, mas a cerimonia e invadida por Estrela Negra. Dick Grayson reage ao casamento da mulher que ama com outro. O pai de Mutano chega ao limite e coloca Cyborg em risco. O retorno surpresa da Turma Titã original. Reúne: New Teen Titans (1984) #16-21.\n\nColeta: New Teen Titans (1984) #16-#21"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #016.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #22-27. Asa Noturna rastreia Ravena até a Igreja de Sangue e encontra algo aterrorizante. O pai de Mutano assume o controle do arsenal de Cyborg. Estelar confronta Estrela Negra numa batalha pelo futuro de Tamaran. Os Titãs enfrentam a Irmandade Negra. Reúne: New Teen Titans (1984) #22-27.\n\nColeta: New Teen Titans (1984) #22-#27"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #017.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #28-31 e Annual #2. A volta do Irmão Sangue numa épica aventura que revela as origens do personagem. Os Novos Titãs enfrentam não so o vilão mas toda uma legião de seguidores fanáticos. Reúne: New Teen Titans (1984) #28-31 e New Teen Titans Annual #2.\n\nColeta: New Teen Titans (1984) #28-#31 e New Teen Titans Annual #2"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #018.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #32-37 e Annual #3. Conheça Danny Chase, o mais jovem Novo Titã. A família Chase e sequestrada pela mercenária Godiva. Danny, filho de agentes secretos, pede ajuda aos Titãs para salvar seus pais. A introdução de um personagem que trara o lado mais juvenil de volta ao grupo. Reúne: New Teen Titans (1984) #32-37 e Annual #3.\n\nColeta: New Teen Titans (1984) #32-#37 e Annual #3"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #019.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #38-41. A continuação das aventuras de Danny Chase com os Novos Titãs. A família Chase em perigo e Godiva novamente na mira da equipe. Uma fase de transição que aprofunda os novos personagens e prepara os Titãs para novos desafios. Reúne: New Teen Titans (1984) #38-41.\n\nColeta: New Teen Titans (1984) #38-#41"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #020.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, New Teen Titans (1984) #42-47 e Tales of the Teen Titans (1984) #91. As origens dos membros da equipe ganham os holofotes em histórias especiais. A Matriarca do Caos da a luz a criança herdeira da Igreja de Sangue, e os Titãs enfrentam ameaças como o Gnu e a Godiva. Tales of the Teen Titans #91 marca o fim da série original. Reúne: New Teen Titans (1984) #42-47 e Tales of the Teen Titans (1984) #91.\n\nColeta: New Teen Titans (1984) #42-#47 e Tales of the Teen Titans (1984) #91"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #021.cbz",
+      "tags": {
+        "Summary": "Os Titãs se envolvem com a Guerra Fria: os super-humanos soviéticos Foice e Martelo colocam os heróis em uma batalha de crenças politicas conflitantes. O herói soviético Estrela Vermelha e pego no fogo cruzado. Também traz a origem secreta de Asa Noturna e dos Novos Titãs. Conteúdo original: The New Teen Titans (1984) 48-49, The New Teen Titans Annual 4, Secret Origins Annual 3 (1988).\n\nColeta: The New Teen Titans (1984) #48-#49, The New Teen Titans Annual #4, Secret Origins Annual #3 (1988)"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #022.cbz",
+      "tags": {
+        "Summary": "Apos a derrota de Thia, os Filhos do Sol buscam vingança contra os Novos Titãs. O Gnu esta de volta, mas em que lado ele esta? Além disso, Dick Grayson desaparece misteriosamente e seus amigos não sabem onde procura-lo. Um misterioso garoto chamado Timothy Drake aparece na Torre Titã procurando pelo antigo Robin com extrema urgência. Conteúdo original: The New Teen Titans (1984) 50-54 (1988-1989).\n\nColeta: The New Teen Titans (1984) #50-#54 (1988-1989)"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #023.cbz",
+      "tags": {
+        "Summary": "Volume final da coleção: encerra a saga clássica de Wolfman e Perez com a dissolução do grupo e o fim de uma era para os Titãs. Batman manda Tim Drake treinar com Dick Grayson, o Asa Noturna. Jerico desconfia do novo namorado de Ravena, que se revela um assassino em série tecno-orgânico. Conteúdo original: The New Teen Titans (1984) 55-60 (1989).\n\nColeta: The New Teen Titans (1984) #55-#60 (1989)"
+      }
+    },
+    {
+      "cbz": "Titãs/Lendas do Universo DC - Os Novos Titãs (2018-2022)/Lendas do Universo DC - Os Novos Titas #012.cbz",
+      "tags": {
+        "Summary": "Edição original: DC Comics, Tales of the Teen Titans #51-53 e New Teen Titans (1984) #6-9. O passado de Jerico e a origem de Lilith ganham os holofotes. Os Titãs enfrentam a assassina Lince numa intriga internacional. Reúne: Tales of the Teen Titans #51-53 e New Teen Titans (1984) #6-9.\n\nColeta: Tales of the Teen Titans #51-#53 e New Teen Titans (1984) #6-#9"
+      }
+    }
+  ]
+}

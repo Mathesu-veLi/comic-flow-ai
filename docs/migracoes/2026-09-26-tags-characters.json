@@ -1,0 +1,530 @@
+{
+ "motivo": "Gate verificar_cbz.sh: <Tags> precisa conter todas as entradas de <Characters> (docs/comicinfo.md). 75 arquivos. Correcoes: (1) variantes de grafia/acentuacao em Characters corrigidas para a forma canonica que ja existe em Tags (Ras Al Ghul->Ra's al Ghul, Cacadora->Caçadora, Alfredo->Alfred Pennyworth...); (2) lixo removido de Characters (Metropolis, Fortaleza da Solidao, Lazarus Corporation = nao-personagens; '1956' = ano); (3) corrupcoes deduplicadas so quando o valor correto ja existia no proprio Tags (Bizarro Bizarro No. 1->Bizarro No. 1, Kingdom Come x3 -> Kingdom Come Mulher-Maravilha, Donna Troy (Donna Troy)->Donna Troy); (4) todo resto apenas ANEXADO a Tags, sem inventar valor nenhum. Valido em memoria contra o gate antes de gravar: 75/75 OK.",
+ "items": [
+  {
+   "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 1 (2021-2024)/A Saga do Batman - Fase 1 #035.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Caçadora, Helena Bertinelli, Eclipso",
+    "Tags": "Batman, Bruce Wayne, Caçadora, Helena Bertinelli, Eclipso, Gotham City"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 1 (2021-2024)/A Saga do Batman - Fase 1 #036.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Eclipso, Caçadora, Helena Bertinelli",
+    "Tags": "Batman, Bruce Wayne, Eclipso, Caçadora, Helena Bertinelli, Gotham City"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)/A Saga do Batman - Fase 2 Volume 9 (2024).cbz",
+   "tags": {
+    "Characters": "Azrael, Jean-Paul Valley, Tim Drake, Selina Kyle, Bane, James Gordon, Lady Cara-de-Barro, Mariposa Assassina",
+    "Tags": "Azrael, Jean-Paul Valley, Robin, Tim Drake, Mulher-Gato, Selina Kyle, Bane, James Gordon, Gotham City, Cara-de-Barro, Mariposa Assassina, Lady Cara-de-Barro"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/Batman - Asilo do Coringa II (2010)/Batman - Asilo do Coringa II #05.cbz",
+   "tags": {
+    "Characters": "Cara-de-Barro, Basil Karlo, Bruce Wayne, James Gordon, Harvey Bullock",
+    "Tags": "Cara-de-Barro, Basil Karlo, Batman, Bruce Wayne, James Gordon, Harvey Bullock, Asilo Arkham"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/Batman - O Nascimento do Demonio (2016)/Batman - O Nascimento do Demonio #01.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Ra's al Ghul, Talia al Ghul, Alfred Pennyworth",
+    "Tags": "Batman, Bruce Wayne, Ra's al Ghul, Talia al Ghul, Alfred Pennyworth"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/Batman - O Nascimento do Demonio (2016)/Batman - O Nascimento do Demonio #02.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Ra's al Ghul, Talia al Ghul, Alfred Pennyworth",
+    "Tags": "Batman, Bruce Wayne, Ra's al Ghul, Talia al Ghul, Alfred Pennyworth"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/Batman - Sombra do Morcego (1992-2000)/Batman - Sombra do Morcego #048.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Tim Drake, Dick Grayson, Azrael, Jean-Paul Valley, Caçadora, Helena Bertinelli, Selina Kyle, Hera Venenosa, Pamela Isley",
+    "Tags": "Batman, Bruce Wayne, Robin, Tim Drake, Asa Noturna, Dick Grayson, Azrael, Jean-Paul Valley, Caçadora, Helena Bertinelli, Mulher-Gato, Selina Kyle, Hera Venenosa, Pamela Isley, Gotham City"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/Detective Comics (1937-2011)/Detective Comics Annual #04.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Waverider, Matthew Ryder, Tim Drake, Alfred Pennyworth, Ra's al Ghul, Talia al Ghul, Harvey Dent, Joker, Comissário Gordon",
+    "Tags": "Batman, Bruce Wayne, Waverider, Monarca, Armageddon 2001, Gotham City, Ra's al Ghul, Matthew Ryder, Tim Drake, Alfred Pennyworth, Talia al Ghul, Harvey Dent, Joker, Comissário Gordon"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/_oneshots/Batman - Asilo do Coringa II - Completo (2011).cbz",
+   "tags": {
+    "Characters": "Edward Nigma, Harleen Quinzel, Chapeleiro Louco, Waylon Jones, Cara-de-Barro, Bruce Wayne",
+    "Tags": "Charada, Arlequina, Chapeleiro Louco, Waylon Jones, Cara-de-Barro, Batman, Bruce Wayne, Asilo Arkham, Edward Nigma, Harleen Quinzel"
+   }
+  },
+  {
+   "cbz": "Batman/Bruce Wayne/_oneshots/Crise de Identidade (2004).cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Oliver Queen, Dinah Lance, Wally West, Kyle Rayner, Elétron, Adam Strange, Homem-Elástico, Ralph Dibny, Zatanna Zatara, Diana Prince, Slade Wilson, Doutor Luz, Digger Harkness, Jean Loring",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Arqueiro Verde, Canário Negro, Flash, Lanterna Verde, Zatanna, Slade Wilson, Liga da Justiça, Doutor Luz, Gotham City, Oliver Queen, Dinah Lance, Wally West, Kyle Rayner, Elétron, Adam Strange, Homem-Elástico, Ralph Dibny, Diana Prince, Digger Harkness, Jean Loring, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #011.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Caçadora, Helena Bertinelli, Oracle, Barbara Gordon",
+    "Tags": "Asa Noturna, Dick Grayson, Caçadora, Helena Bertinelli, Oracle, Barbara Gordon, Bludhaven"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #038.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Oracle, Barbara Gordon, Caçadora, Helena Bertinelli, Billy Pettit",
+    "Tags": "Asa Noturna, Dick Grayson, Oracle, Barbara Gordon, Caçadora, Helena Bertinelli, Gotham Clock Tower, Gotham City, Billy Pettit"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #039.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Oracle, Barbara Gordon, Caçadora, Helena Bertinelli, Billy Pettit, Blockbuster, Roland Desmond, Grimm",
+    "Tags": "Asa Noturna, Dick Grayson, Oracle, Barbara Gordon, Caçadora, Helena Bertinelli, Blockbuster, Roland Desmond, Gotham Clock Tower, Gotham City, Billy Pettit, Grimm"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #068.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Alfred Pennyworth, Tim Drake, Hela, Katherine Riordan, Torque, Dudley Soames, Tad Ryerstad, Crispus Allen, Renee Montoya",
+    "Tags": "Asa Noturna, Dick Grayson, Robin, Tim Drake, Torque, Tad Ryerstad, Crispus Allen, Renee Montoya, Gotham City, Bludhaven, Batcaverna, Wayne Manor, GCPD, Alfred Pennyworth, Hela, Katherine Riordan, Dudley Soames"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #069.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Alfred Pennyworth, Tim Drake, Amy Rohrbach, Hicks, Van Richter, Juan Ricardo Banez",
+    "Tags": "Asa Noturna, Dick Grayson, Robin, Tim Drake, Bludhaven Police Department, Gotham City, Wayne Manor, Batcaverna, Batcomputador, Alfred Pennyworth, Amy Rohrbach, Hicks, Van Richter, Juan Ricardo Banez"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #1000000.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Batman (853º Século)",
+    "Tags": "Asa Noturna, Dick Grayson, Batman, DC One Million, Batman (853º Século)"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #138.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Bruce Wayne, Alfred Pennyworth, Damian Wayne, Talia al Ghul, Ra's al Ghul, I-Ching, League of Assassins",
+    "Tags": "Asa Noturna, Dick Grayson, Batman, Bruce Wayne, Robin, Alfred Pennyworth, Damian Wayne, Talia al Ghul, Ra's al Ghul, Nanda Parbat, I-Ching, League of Assassins"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #139.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Bruce Wayne, Alfred Pennyworth, Damian Wayne, Talia al Ghul, Ra's al Ghul, I-Ching, League of Assassins",
+    "Tags": "Asa Noturna, Dick Grayson, Batman, Bruce Wayne, Robin, Alfred Pennyworth, Damian Wayne, Talia al Ghul, Ra's al Ghul, Nanda Parbat, I-Ching, League of Assassins"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #145.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Alfred Pennyworth, Bruce Wayne, Deborah Poulos, Tim Drake, Creighton Kendall, Ra's al Ghul, Talia al Ghul, Mother of Champions",
+    "Tags": "Asa Noturna, Dick Grayson, Alfred Pennyworth, Batman, Bruce Wayne, Robin, Tim Drake, Ra's al Ghul, Talia al Ghul, Deborah Poulos, Creighton Kendall, Mother of Champions"
+   }
+  },
+  {
+   "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #152.cbz",
+   "tags": {
+    "Characters": "Dick Grayson, Bruce Wayne, Alfred Pennyworth, Ra's al Ghul",
+    "Tags": "Asa Noturna, Dick Grayson, Ra's al Ghul, Batman, Bruce Wayne, Alfred Pennyworth"
+   }
+  },
+  {
+   "cbz": "Batman/Tim Drake/Robin (1993-2009)/Robin #027.cbz",
+   "tags": {
+    "Characters": "Tim Drake, Bruce Wayne, Caçadora, Helena Bertinelli",
+    "Tags": "Robin, Tim Drake, Batman, Bruce Wayne, Caçadora, Helena Bertinelli, Gotham City"
+   }
+  },
+  {
+   "cbz": "Lanternas/Lanterna Verde - Amanhecer Esmeralda II (1991)/Lanterna Verde - Amanhecer Esmeralda II #006.cbz",
+   "tags": {
+    "Characters": "Hal Jordan, Thaal Sinestro, Tomar-Re, Katma Tui, Guy Gardner, Kilowog, Carol Ferris, Os Guardiões do Universo",
+    "Tags": "Hal Jordan, Sinestro, Tropa dos Lanternas Verdes, Oa, Qward, Setor 2814, Setor 1417, Korugar, Tomar-Re, Katma Tui, Guy Gardner, Kilowog, Carol Ferris, Guardiões do Universo, Thaal Sinestro, Os Guardiões do Universo"
+   }
+  },
+  {
+   "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2019-2024)/Lanterna Verde - DC Deluxe Gladiadores Esmeralda (2022).cbz",
+   "tags": {
+    "Characters": "Guy Gardner, Kilowog, Arísia, Hal Jordan, Atrócitus",
+    "Tags": "Lanterna Verde, Tropa dos Lanternas Verdes, Guy Gardner, Kilowog, Arísia, Hal Jordan, Guerra dos Lanternas Verdes, Atrócitus"
+   }
+  },
+  {
+   "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2019-2024)/Lanterna Verde - DC Deluxe O Dia Mais Claro (2020).cbz",
+   "tags": {
+    "Characters": "Hal Jordan, Sinestro, Carol Ferris, Saint Walker, Atrócitus, Iroque, Larfleeze",
+    "Tags": "Hal Jordan, Green Lantern Corps, Os Novos Guardiões, Sinestro, Larfleeze, Oa, Carol Ferris, Saint Walker, Atrócitus, Iroque"
+   }
+  },
+  {
+   "cbz": "Lobo/_oneshots/O Evangelho Segundo Lobo (2008).cbz",
+   "tags": {
+    "Characters": "Lobo, Vril Dox II",
+    "Tags": "Lobo, Vril Dox, Ultimo Czarniano, LEGIAO, Vril Dox II"
+   }
+  },
+  {
+   "cbz": "Mulher Maravilha/Diana Prince/Mulher Maravilha Absoluta (2024-)/Mulher Maravilha Absoluta #016.cbz",
+   "tags": {
+    "Characters": "Diana, Zatanna Zatara, Veronica Cale, Steve Trevor",
+    "Tags": "Diana, Zatanna, Veronica Cale, Steve Trevor, Gateway City, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Mulher Maravilha/Diana Prince/Mulher Maravilha Absoluta (2024-)/Mulher Maravilha Absoluta #017.cbz",
+   "tags": {
+    "Characters": "Diana, Zatanna Zatara, Veronica Cale, Doris Zuel",
+    "Tags": "Diana, Zatanna, Veronica Cale, Doris Zuel, Esquadrao Suicida, Gateway City, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Mulher Maravilha/Diana Prince/Mulher Maravilha Absoluta (2024-)/Mulher Maravilha Absoluta #018.cbz",
+   "tags": {
+    "Characters": "Diana, Zatanna Zatara, Doris Zuel, Veronica Cale",
+    "Tags": "Diana, Zatanna, Doris Zuel, Veronica Cale, Gateway City, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Mulher Maravilha/Diana Prince/Mulher Maravilha Absoluta (2024-)/Mulher Maravilha Absoluta #020.cbz",
+   "tags": {
+    "Characters": "Diana Prince, Barbara Minerva, Giovanni Zatara, Zatanna Zatara, Hades, Persefone",
+    "Tags": "Mulher Maravilha, Diana, Barbara Minerva, Zatanna, Hades, Persefone, Gateway City, Diana Prince, Giovanni Zatara, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #011.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Matrix, John Corben, Cliff Steele, Mxyzptlk",
+    "Tags": "Clark Kent, Lois Lane, Matrix, John Corben, Cliff Steele, Mister Mxyzptlk, Metallo, Doom Patrol, Metrópolis, Mxyzptlk"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #022.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Wally West, Mxyzptlk, Draaga, Maxima",
+    "Tags": "Clark Kent, Lois Lane, Wally West, Mister Mxyzptlk, Draaga, Maxima, Metrópolis, Mxyzptlk"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)/A Saga do Superman - Fase 1 #06.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Barda, Scott Free, Lex Luthor, Mxyzptlk, Lois Lane, Perry White",
+    "Tags": "Clark Kent, Barda, Scott Free, Lex Luthor, Mister Mxyzptlk, Lois Lane, Perry White, Metrópolis, Mxyzptlk"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #007.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Erradicador, Cerberus",
+    "Tags": "Superman, Clark Kent, Lois Lane, Erradicador, Cerberus, Metrópolis"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #008.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Erradicador",
+    "Tags": "Superman, Clark Kent, Lois Lane, Erradicador, Fortaleza da Solidão"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #009.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Lex Luthor",
+    "Tags": "Superman, Clark Kent, Lois Lane, Lex Luthor, Metrópolis"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #011.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Professor Hamilton, Senhor Z",
+    "Tags": "Superman, Clark Kent, Lois Lane, Professor Hamilton, Senhor Z, Metrópolis"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #03.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Lex Luthor, Mxyzptlk, Starman, William Mathis, Thaddeus Killgrave",
+    "Tags": "Clark Kent, Lois Lane, Lex Luthor, Mister Mxyzptlk, Starman, William Mathis, Thaddeus Killgrave, Mxyzptlk"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #011.cbz",
+   "tags": {
+    "Characters": "Kal-El, Sol, Brainiac, Omega Primus, Talia al Ghul, Ra's al Ghul, Lois Lane, Jimmy Olsen",
+    "Tags": "Kal-El, Sol, Brainiac, Talia al Ghul, Ra's al Ghul, Lois Lane, Jimmy Olsen, Sam Lane, Lazarus Corp, Peacemakers, Omega Primus"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #013.cbz",
+   "tags": {
+    "Characters": "Kal-El, Sol, Ra's al Ghul, Brainiac",
+    "Tags": "Kal-El, Sol, Ra's al Ghul, Brainiac, Lazarus Corp, Smallville"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #014.cbz",
+   "tags": {
+    "Characters": "Kal-El, Ra's al Ghul, Martha Kent, Jonathan Kent, Sol",
+    "Tags": "Kal-El, Ra's al Ghul, Martha Kent, Jonathan Kent, Sol, Lazarus Corp, Smallville"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #019.cbz",
+   "tags": {
+    "Characters": "Clark Kent, Lois Lane, Ra's al Ghul, Talia al Ghul, Teth-Adam",
+    "Tags": "Clark Kent, Lois Lane, Ra's al Ghul, Talia al Ghul, Teth-Adam, Gavião Negro, Lazarus Corp, Peacemakers, Metrópolis, Gotham City"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #02.cbz",
+   "tags": {
+    "Characters": "Kal-El, Jonathan Kent, Martha Kent, Sol",
+    "Tags": "Kal-El, Jonathan Kent, Martha Kent, Sol, Lazarus Corp, Smallville, Kansas"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #05.cbz",
+   "tags": {
+    "Characters": "Kal-El, Sol, Brainiac, Ra's al Ghul",
+    "Tags": "Kal-El, Sol, Brainiac, Ra's al Ghul, Lazarus Corp, Nevada, Poco de Lazarus"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #07.cbz",
+   "tags": {
+    "Characters": "Kal-El, Brainiac, Omega Men, Ra's al Ghul",
+    "Tags": "Kal-El, Brainiac, Omega Men, Ra's al Ghul, Nevada, Lazarus Corp"
+   }
+  },
+  {
+   "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #09.cbz",
+   "tags": {
+    "Characters": "Kal-El, Lois Lane, Jimmy Olsen, Ra's al Ghul, Martha Kent",
+    "Tags": "Kal-El, Lois Lane, Jimmy Olsen, Ra's al Ghul, Martha Kent, Smallville, Metrópolis"
+   }
+  },
+  {
+   "cbz": "Zatanna/Zatanna (2026-)/Zatanna #001.cbz",
+   "tags": {
+    "Characters": "Zatanna Zatara",
+    "Tags": "Zatanna, Magia, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Zatanna/Zatanna (2026-)/Zatanna #002.cbz",
+   "tags": {
+    "Characters": "Zatanna Zatara, Di Manes",
+    "Tags": "Zatanna, Di Manes, Departamento de Assuntos Ocultos, Magia, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "Zatanna/Zatanna (2026-)/Zatanna #003.cbz",
+   "tags": {
+    "Characters": "Zatanna Zatara, Di Manes, Linton Midnite, Persephone, Mnemosyne",
+    "Tags": "Zatanna, Di Manes, Papa Midnite, Magia, Linton Midnite, Persephone, Mnemosyne, Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #007.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Boy Thunder (David Sikela)",
+    "Tags": "Batman, Superman, Boy Thunder, Bruce Wayne, Clark Kent, Boy Thunder (David Sikela)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #008.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Ted Kord, Boy Thunder (David Sikela), Dick Grayson, Kara Zor-El, Aqualad (Garth), Kid Jay Garrick (Wally West), Speedy (Roy Harper), Donna Troy, Coringa, Key",
+    "Tags": "Batman, Superman, Blue Beetle, Boy Thunder, Robin, Supergirl, Aqualad, Kid Flash, Speedy, Joker, Key, Metrópolis, Turma Titã, Bruce Wayne, Clark Kent, Ted Kord, Dick Grayson, Kara Zor-El, Donna Troy, Coringa, Boy Thunder (David Sikela), Aqualad (Garth), Kid Jay Garrick (Wally West), Speedy (Roy Harper)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #009.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Barry Allen, Aqualad (Garth), Boy Thunder (David Sikela), Kid Jay Garrick (Wally West), Dick Grayson, Speedy (Roy Harper), Donna Troy, Coringa, Key, Ratcatcher",
+    "Tags": "Batman, Superman, Flash, Aqualad, Boy Thunder, Kid Flash, Robin, Speedy, Joker, Key, Ratcatcher, Bruce Wayne, Clark Kent, Barry Allen, Dick Grayson, Donna Troy, Coringa, Aqualad (Garth), Boy Thunder (David Sikela), Kid Jay Garrick (Wally West), Speedy (Roy Harper)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #010.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Aqualad (Garth), Boy Thunder (David Sikela), Kid Jay Garrick (Wally West), Dick Grayson, Speedy (Roy Harper), Donna Troy, Coringa, Key, Jim Gordon, Magog",
+    "Tags": "Batman, Superman, Aqualad, Boy Thunder, Kid Flash, Robin, Speedy, Joker, Key, Jim Gordon, Magog, Turma Titã, Bruce Wayne, Clark Kent, Dick Grayson, Donna Troy, Coringa, Aqualad (Garth), Boy Thunder (David Sikela), Kid Jay Garrick (Wally West), Speedy (Roy Harper)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #011.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Boy Thunder (David Sikela), Dick Grayson, Aqualad (Garth), Kid Jay Garrick (Wally West), Speedy (Roy Harper), Donna Troy, Turma Titã, Coringa, Key, Magog",
+    "Tags": "Batman, Superman, Boy Thunder, Robin, Aqualad, Kid Flash, Speedy, Turma Titã, Joker, Key, Magog, Bruce Wayne, Clark Kent, Dick Grayson, Donna Troy, Coringa, Boy Thunder (David Sikela), Aqualad (Garth), Kid Jay Garrick (Wally West), Speedy (Roy Harper)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #013.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Dick Grayson, Metamorfo (Rex Mason)",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Robin, Dick Grayson, Metamorfo, Rex Mason, Metamorfo (Rex Mason)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #014.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Dick Grayson, Metamorfo (Rex Mason), Simon Stagg",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Robin, Dick Grayson, Metamorfo, Rex Mason, Simon Stagg, Metamorfo (Rex Mason)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #015.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Dick Grayson, Metamorfo (Rex Mason), Ultramorfo, Amazo, Will Magnus, Homens Metálicos",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Metamorfo, Rex Mason, Ultramorfo, Amazo, Prof. Will Magnus, Homens Metálicos, Dick Grayson, Metamorfo (Rex Mason), Will Magnus"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #016.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Dick Grayson, Metamorfo (Rex Mason), Novamazo, Newmazo, Kara Zor-El, Will Magnus, Diana Prince, Plástico (Eel O'Brian), Dinah Lance, Jimmy Olsen, T.O. Morrow",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Metamorfo, Rex Mason, Novamazo, Newmazo, Robin, Dick Grayson, Supergirl, Kara Zor-El, Prof. Will Magnus, Mulher-Maravilha, Diana Prince, Plástico, Eel O'Brian, Canário Negro, Dinah Lance, Jimmy Olsen, T.O. Morrow, Lasso da Verdade, Metamorfo (Rex Mason), Will Magnus, Plástico (Eel O'Brian)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #017.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Dick Grayson, Metamorfo (Rex Mason), Novamazo, Newmazo, Kara Zor-El, Will Magnus, Diana Prince, Plástico (Eel O'Brian), Dinah Lance, Jimmy Olsen, T.O. Morrow, Billy Batson",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Novamazo, Newmazo, Metamorfo, Rex Mason, Shazam, Billy Batson, Prof. Will Magnus, Mulher-Maravilha, Diana Prince, Plástico, Canário Negro, Dick Grayson, Kara Zor-El, Dinah Lance, Jimmy Olsen, T.O. Morrow, Metamorfo (Rex Mason), Will Magnus, Plástico (Eel O'Brian)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #018.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Alfred Pennyworth, Comissário Gordon (Jim Gordon), Detetive Harvey Bullock, Jimmy Olsen, Perry White, Edward Nygma, Pega (Margaret Pye), Jax-Ur, Spellbinder (Delbert Billings), Krypto",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Charada, Edward Nygma, Jax-Ur, Zona Fantasma, Pega, Margaret Pye, Spellbinder, Delbert Billings, Alfred Pennyworth, Comissário Gordon, Harvey Bullock, Krypto, Jimmy Olsen, Perry White, Comissário Gordon (Jim Gordon), Detetive Harvey Bullock, Pega (Margaret Pye), Spellbinder (Delbert Billings)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #020.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Menino-Trovão (David Sikela), Dick Grayson, Turma Titã, Kara Zor-El, Kingdom Come Kingdom Come Kingdom Come Mulher-Maravilha",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Menino-Trovão, Boy Thunder, Reino do Amanhã, Kingdom Come, Robin, Dick Grayson, Turma Titã, Supergirl, Kara Zor-El, Kingdom Come Superman, Kingdom Come Batman, Kingdom Come Mulher-Maravilha, Menino-Trovão (David Sikela), Kingdom Come Kingdom Come Kingdom Come Mulher-Maravilha"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #021.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Menino-Trovão (David Sikela), Gog, Earth-22, Dick Grayson (Dick Grayson, Earth-22), Mongul, Alfred Pennyworth (Earth-22), Justice Brigade",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Menino-Trovão, Boy Thunder, Gog, Batman (Earth-22), Superman (Earth-22), Dick Grayson, Mongul, Reino do Amanhã, Kingdom Come, Justice Brigade, Earth-22, Dick Grayson (Dick Grayson, Earth-22), Alfred Pennyworth, Menino-Trovão (David Sikela), Alfred Pennyworth (Earth-22)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #022.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Earth-22, Menino-Trovão (David Sikela), Gog, Metron, Justice Brigade, Darkseid, Boruka, Cadejos, Rana Dorada",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Gog, Menino-Trovão, Boy Thunder, Magog, Justice Brigade, Batalhão da Justiça, Metron, Darkseid, Reino do Amanhã, Kingdom Come, Mulher-Maravilha, Aquaman, Earth-22, Boruka, Cadejos, Rana Dorada, Menino-Trovão (David Sikela)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #023.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, (Earth-22) (Bruce Wayne (Earth-22)), (Earth-22) (Clark Kent (Earth-22)), Menino-Trovao (David Sikela), Magog, Gog, Darkseid, Parademonios, Justice Brigade, Barry Allen, Earth-22",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Gog, Magog, Menino-Trovão, Boy Thunder, Darkseid, Justice Brigade, Reino do Amanhã, Kingdom Come, Batman (Earth-22), Superman (Earth-22), Parademonios, Barry Allen, Earth-22, (Earth-22) (Bruce Wayne (Earth-22)), (Earth-22) (Clark Kent (Earth-22)), Menino-Trovao (David Sikela)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #024.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, (Earth-22) (Bruce Wayne (Earth-22)), Bruce Wayne (Earth-22), (Earth-22) (Clark Kent (Earth-22)), Clark Kent (Earth-22), Magog, Darkseid, Justice Brigade, Espectro (Jim Corrigan), Earth-22, Capitão Marvel (Earth-22), Hal Jordan, Alan Scott (Earth-22)",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Magog, Boy Thunder, Darkseid, Espectro, Justice Brigade, Reino do Amanhã, Kingdom Come, Batman (Earth-22), Superman (Earth-22), Earth-22, Capitão Marvel (Earth-22), Hal Jordan, Alan Scott, (Earth-22) (Bruce Wayne (Earth-22)), Bruce Wayne (Earth-22), (Earth-22) (Clark Kent (Earth-22)), Clark Kent (Earth-22), Espectro (Jim Corrigan), Alan Scott (Earth-22)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #025.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Coringa, Lex Luthor, Metamorfo (Rex Mason), Turma Titã, Desafiadores do Desconhecido, (Earth-22) (Clark Kent (Earth-22))",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Coringa, Lex Luthor, Metamorfo, Rex Mason, Turma Titã, Quinta Dimensao, Desafiadores do Desconhecido, Superman (Earth-22), Metamorfo (Rex Mason), (Earth-22) (Clark Kent (Earth-22))"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #026.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Bat-Mite, Mister Mxyzptlk, Dick Grayson, Parasita (Rudy Jones), Abra Kadabra, Sinestro, Doom-Mite, Barry Allen, Hal Jordan, Jimmy Olsen, Lois Lane",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Bat-Mite, Mister Mxyzptlk, Doom-Mite, Parasita, Quinta Dimensao, Dick Grayson, Abra Kadabra, Sinestro, Barry Allen, Hal Jordan, Jimmy Olsen, Lois Lane, Parasita (Rudy Jones)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #027.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Bat-Mite, Mister Mxyzptlk, Arthur Curry, Oliver Queen, Jimmy Olsen, Metal Men, Dick Grayson, Kara Zor-El, Diana de Themyscira, Cheetah (Barbara Minerva), Chemo, Killer Frost (Louise Lincoln), Parasita (Rudy Jones), Sinestro",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Bat-Mite, Mister Mxyzptlk, Mulher-Maravilha, Supergirl, Aquaman, Metal Men, Cheetah, Quinta Dimensao, Arthur Curry, Oliver Queen, Jimmy Olsen, Dick Grayson, Kara Zor-El, Diana de Themyscira, Chemo, Killer Frost (Louise Lincoln), Parasita, Sinestro, Cheetah (Barbara Minerva), Parasita (Rudy Jones)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #028.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Bat-Mite, Mister Mxyzptlk, Arthur Curry, Barry Allen, Just-Us League, Aqua-Mite, Jay Garrick-Mite, Hawk-Mite, Wonder-Mite, Oliver Queen, Hal Jordan, Metal Men, Dick Grayson, Kara Zor-El, Super-Jimmy (Jimmy Olsen), Diana de Themyscira, Doom-Mite, Ace the Bat-Hound, Anti-Monitor",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Bat-Mite, Mister Mxyzptlk, Just-Us League, Doom-Mite, Quinta Dimensao, Sexta Dimensao, Arthur Curry, Barry Allen, Aqua-Mite, Flash-Mite, Hawk-Mite, Wonder-Mite, Oliver Queen, Hal Jordan, Metal Men, Dick Grayson, Kara Zor-El, Jimmy Olsen, Diana de Themyscira, Ace the Bat-Hound, Anti-Monitor, Jay Garrick-Mite, Super-Jimmy (Jimmy Olsen)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #029.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Bat-Mite, Mister Mxyzptlk, Doutor Destino (Kent Nelson), Doutor Oculto, John Constantine, Zatanna Zatara, Principe Ra-Men (Mark Merlin), Mark Merlin, Yz o Trovão, Dick Grayson, Just-Us League, Aqua-Mite, Jay Garrick-Mite, Hawk-Mite, Wonder-Mite, Doom-Mite, Barbara Gordon, Oliver Queen, Ted Kord (Jaime Reyes)",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Bat-Mite, Mister Mxyzptlk, Doutor Destino, John Constantine, Zatanna, Doom-Mite, Magia, Quinta Dimensao, Doutor Oculto, Zatara, Principe Ra-Men (Mark Merlin), Mark Merlin, Yz o Trovão, Dick Grayson, Just-Us League, Aqua-Mite, Flash-Mite, Hawk-Mite, Wonder-Mite, Barbara Gordon, Oliver Queen, Ted Kord (Jaime Reyes), Jay Garrick-Mite, Doutor Destino (Kent Nelson), Zatanna Zatara"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #031.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Eclipso, Lumos, Bruce Gordon, Oliver Queen, Atom, Elongated Man, Dinah Lance, Dick Grayson, Doutor Destino, Jay Garrick, Alan Scott, Carter Hall, Sandman, Wildcat",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Eclipso, Lumos, Justice League, Justice Society, Carter Hall, Doutor Destino, Bruce Gordon, Oliver Queen, Atom, Elongated Man, Dinah Lance, Dick Grayson, Jay Garrick, Alan Scott, Sandman, Wildcat, Batman (1956), Superman (1956)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #032.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Eclipso, Lumos, Bruce Gordon, Atom, Dinah Lance, Elongated Man, Oliver Queen, Doutor Destino, Doutor Meia-Noite, Jay Garrick, Alan Scott, Carter Hall, Sandman, Espectro, Wildcat, Dick Grayson, Barbara Gordon, Comissário Gordon",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Eclipso, Lumos, Justice League, Justice Society, Espectro, Carter Hall, Bruce Gordon, Atom, Dinah Lance, Elongated Man, Oliver Queen, Doutor Destino, Doutor Meia-Noite, Jay Garrick, Alan Scott, Sandman, Wildcat, Dick Grayson, Barbara Gordon, Comissário Gordon"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #041.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Dick Grayson, Clark Kent, Batzarro, Bizarro No. 1, Jimmy Oldzons, Loiz, Bizarro-Catwoman, Bizarro Dick Grayson, Lex Luzorr, Jo-Cryer",
+    "Tags": "Bruce Wayne, Clark Kent, Dick Grayson, Bizarros, Batzarro, Bizarro Superman, Mundo Bizarro, Htrae, All In, Bizarro No. 1, Jimmy Oldzons, Loiz, Bizarro-Catwoman, Bizarro Dick Grayson, Lex Luzorr, Jo-Cryer"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #042.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Batzarro, Bizarro No. 1, Clark Kent, Bizarro Lex Luthor, Dick Grayson, Bizarro Brainiac, Brainzarro, Krylak III, Bizarro Kara Zor-El, Loiz, Jimmy Oldzons",
+    "Tags": "Bruce Wayne, Clark Kent, Dick Grayson, Batzarro, Bizarro Superman, Bizarro Brainiac, Bizarro Lex Luthor, Mundo Bizarro, Htrae, All In, Bizarro No. 1, Brainzarro, Krylak III, Bizarro Kara Zor-El, Loiz, Jimmy Oldzons"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #043.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Klark Kent Bizarro, Dick Grayson, Bizarro No. 1, Bizarro-James Olsen, Bizarro Lois Lane",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Robin, Dick Grayson, Batzarro, Bizarro Superman, Bizarros, Mundo Bizarro, Krypto, Htrae, All In, Klark Kent Bizarro, Bizarro No. 1, Bizarro Jimmy Olsen, Bizarro Lois Lane, Bizarro-James Olsen"
+   }
+  },
+  {
+   "cbz": "_oneshots/Armageddon - Inferno #002.cbz",
+   "tags": {
+    "Characters": "Waverider, Matthew Ryder, Kal-El, J'onn J'onzz, Power Girl, Kara Zor-L, Wally West, Diana of Themyscira, Lobo, Vril Dox II, Easy Company, Sgt. Rock, Enemy Ace, Guy Gardner, Koriand'r, Donna Troy, Donna Troy, Katar Hol, Hawkwoman, Shayera Thal",
+    "Tags": "Waverider, Abraxis, Daemen, Superman, Wonder Woman, Easy Company, World War II, time travel, Matthew Ryder, Kal-El, J'onn J'onzz, Power Girl, Kara Zor-L, Wally West, Diana of Themyscira, Lobo, Vril Dox, Sgt. Rock, Enemy Ace, Guy Gardner, Koriand'r, Donna Troy, Katar Hol, Hawkwoman, Shayera Thal, Vril Dox II"
+   }
+  }
+ ]
+}

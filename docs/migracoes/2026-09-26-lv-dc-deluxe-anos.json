@@ -1,0 +1,25 @@
+{
+  "_descricao": "Anos conforme o colofao de cada volume (CIP + linha 'Lançamento'/'Edição brasileira' da Panini), decidido pelo usuario: vale o colofao. Renomeia tambem o sufixo do arquivo.",
+  "items": [
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Renascimento (2020).cbz",
+      "renomear": "Lanterna Verde - DC Deluxe Renascimento (2023).cbz",
+      "tags": { "Year": "2023" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe O Lado Negro do Verde (2014).cbz",
+      "renomear": "Lanterna Verde - DC Deluxe O Lado Negro do Verde (2019).cbz",
+      "tags": { "Year": "2019" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Agente Laranja (2020).cbz",
+      "renomear": "Lanterna Verde - DC Deluxe Agente Laranja (2015).cbz",
+      "tags": { "Year": "2015" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe A Noite Mais Densa (2017).cbz",
+      "renomear": "Lanterna Verde - DC Deluxe A Noite Mais Densa (2020).cbz",
+      "tags": { "Year": "2020" }
+    }
+  ]
+}

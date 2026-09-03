@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #029.cbz",
+      "substituir": {
+        "Characters": [["Ted Kord (Jaime Reyes)", "Jaime Reyes"]],
+        "Tags": [["Ted Kord (Jaime Reyes)", "Jaime Reyes"]]
+      }
+    },
+    {
+      "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #024.cbz",
+      "substituir": {
+        "Characters": [["Capitão Marvel (Earth-22)", "Billy Batson"]]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #1000000.cbz",
+      "substituir": {
+        "Characters": [["Batman (853º Século)", "Batman (DC One Million)"]],
+        "Tags": [["Batman (853º Século)", "Batman (DC One Million)"]]
+      }
+    }
+  ]
+}

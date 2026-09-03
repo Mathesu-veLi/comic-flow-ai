@@ -1,0 +1,33 @@
+{
+ "motivo": "Remove as 2 corrupcoes restantes que o manifesto anterior tinha apenas anexado a Tags (prefixo repetido e prefixo '(Earth-22) ' duplicado). So usa valores que ja existem no proprio arquivo. Dedup preserva ordem.",
+ "items": [
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #020.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Menino-Trovão (David Sikela), Dick Grayson, Turma Titã, Kara Zor-El, Kingdom Come Mulher-Maravilha",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Menino-Trovão, Boy Thunder, Reino do Amanhã, Kingdom Come, Robin, Dick Grayson, Turma Titã, Supergirl, Kara Zor-El, Kingdom Come Superman, Kingdom Come Batman, Kingdom Come Mulher-Maravilha, Menino-Trovão (David Sikela)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #023.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Bruce Wayne (Earth-22), Clark Kent (Earth-22), Menino-Trovao (David Sikela), Magog, Gog, Darkseid, Parademonios, Justice Brigade, Barry Allen, Earth-22",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Gog, Magog, Menino-Trovão, Boy Thunder, Darkseid, Justice Brigade, Reino do Amanhã, Kingdom Come, Batman (Earth-22), Superman (Earth-22), Parademonios, Barry Allen, Earth-22, Bruce Wayne (Earth-22), Clark Kent (Earth-22), Menino-Trovao (David Sikela)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #024.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Bruce Wayne (Earth-22), Clark Kent (Earth-22), Magog, Darkseid, Justice Brigade, Espectro (Jim Corrigan), Earth-22, Capitão Marvel (Earth-22), Hal Jordan, Alan Scott (Earth-22)",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Magog, Boy Thunder, Darkseid, Espectro, Justice Brigade, Reino do Amanhã, Kingdom Come, Batman (Earth-22), Superman (Earth-22), Earth-22, Capitão Marvel (Earth-22), Hal Jordan, Alan Scott, Bruce Wayne (Earth-22), Clark Kent (Earth-22), Espectro (Jim Corrigan), Alan Scott (Earth-22)"
+   }
+  },
+  {
+   "cbz": "_crossovers/Batman e Superman - Os Melhores do Mundo (2022-)/Batman e Superman - Os Melhores do Mundo #025.cbz",
+   "tags": {
+    "Characters": "Bruce Wayne, Clark Kent, Coringa, Lex Luthor, Metamorfo (Rex Mason), Turma Titã, Desafiadores do Desconhecido, Clark Kent (Earth-22)",
+    "Tags": "Batman, Bruce Wayne, Superman, Clark Kent, Coringa, Lex Luthor, Metamorfo, Rex Mason, Turma Titã, Quinta Dimensao, Desafiadores do Desconhecido, Superman (Earth-22), Metamorfo (Rex Mason), Clark Kent (Earth-22)"
+   }
+  }
+ ]
+}

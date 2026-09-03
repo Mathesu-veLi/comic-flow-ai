@@ -1,0 +1,317 @@
+{
+  "motivo": "Normalização de acentuação dos ComicInfo.xml (spylls/hunspell pt_BR): só letras idênticas com diacríticos corrigidos; caixa, pontuação e espaços preservados. Modo 'substituir' — se o valor antigo não estiver mais no CBZ, reparar_cbz.sh recusa.",
+  "data": "2026-09-26",
+  "regras": "docs/migracoes/2026-09-26-acentos-regras.txt",
+  "fonte": "/tmp/opencode/acentos-manual.tsv",
+  "items": [
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 1 (2021-2024)/A Saga do Batman - Fase 1 #027.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "O Cavaleiro das Trevas vai ao Rio de Janeiro a procura da Rainha de Copas, uma vila psicótica que coleciona corações de suas vítimas. Ao chegar ao Brasil, o Homem-Morcego se depara com um diabólico adversário conhecido como O Idiota, com poderes sobrenaturais e controle mental sobre um exercito de garotos zumbis. Como o Cruzado Encapuzado se saira em um pais tropical, tao longe de Gotham City? Falando em sua cidade natal, Gotham esta sendo aterrorizada por um misterioso bombardeiro e so o Batman pode impedi-lo.",
+            "O Cavaleiro das Trevas vai ao Rio de Janeiro a procura da Rainha de Copas, uma vila psicótica que coleciona corações de suas vítimas. Ao chegar ao Brasil, o Homem-Morcego se depara com um diabólico adversário conhecido como O Idiota, com poderes sobrenaturais e controle mental sobre um exercito de garotos zumbis. Como o Cruzado Encapuzado se sairá em um pais tropical, tao longe de Gotham City? Falando em sua cidade natal, Gotham esta sendo aterrorizada por um misterioso bombardeiro e so o Batman pode impedi-lo."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/A Saga do Batman - Fase 1 (2021-2024)/A Saga do Batman - Fase 1 #034.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Conheça as surpreendentes origens dos maiores vilões de Gotham. O Pinguim, o Charada e Duas-Caras ganham histórias de origem narradas por grandes nomes como Neil Gaiman, Alan Grant e Sam Kieth. E ainda: durante a saga Armagedom 2001, presenciamos um Batman aposentado apos um fatídico confronto final contra Ras al Ghul, e Tim Drake assumindo o manto de Cavaleiro das Trevas! Uma aventura futurística na qual os dois morcegos enfrentarão Talia, agora a herdeira do império de seu pai!",
+            "Conheça as surpreendentes origens dos maiores vilões de Gotham. O Pinguim, o Charada e Duas-Caras ganham histórias de origem narradas por grandes nomes como Neil Gaiman, Alan Grant e Sam Kieth. E ainda: durante a saga Armagedom 2001, presenciamos um Batman aposentado apos um fatídico confronto final contra Ra's al Ghul, e Tim Drake assumindo o manto de Cavaleiro das Trevas! Uma aventura futurística na qual os dois morcegos enfrentarão Talia, agora a herdeira do império de seu pai!"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/Batman - Asilo do Coringa II (2010)/Batman - Asilo do Coringa II #05.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "O Cara de Barro e idolatrado por um grupo de adolescentes que se autodenominam Filhos do Barro, que assistem ao seu antigo filme de terror em sessões de meia-noite. Quando seus fas vão longe demais, Basil Karlo mostra a verdadeira monstruosidade por trás da argila.",
+            "O Cara de Barro e idolatrado por um grupo de adolescentes que se autodenominam Filhos do Barro, que assistem ao seu antigo filme de terror em sessões de meia-noite. Quando seus fãs vão longe demais, Basil Karlo mostra a verdadeira monstruosidade por trás da argila."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/Batman - O Nascimento do Demonio (2016)/Batman - O Nascimento do Demonio #01.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Batman e obrigado a se aliar ao seu maior adversário para deter um terrorista sanguinário e insano que obtem o controle de uma maquina capaz de manipular o clima. Assim, o Cruzado Encapuzado se ve em uma difícil situação, tendo de caçar o sádico criminoso e, ao mesmo tempo, proteger Talia, a mulher que pode estar carregando em seu ventre o filho do Homem-Morcego. Em Batman: Bride of The Demon, Ras Al Ghul sente a necessidade de ter um herdeiro e assim procura uma noiva, enquanto isso ele planeja restaurar a camada de ozônio ao custo de toda a vida da humanidade, fazendo Batman e ele se enfrentarem num confronto definitivo.\n\nColeta: Batman: Son of the Demon, Batman: Bride of the Demon, Batman #232",
+            "Batman e obrigado a se aliar ao seu maior adversário para deter um terrorista sanguinário e insano que obtém o controle de uma maquina capaz de manipular o clima. Assim, o Cruzado Encapuzado se ve em uma difícil situação, tendo de caçar o sádico criminoso e, ao mesmo tempo, proteger Talia, a mulher que pode estar carregando em seu ventre o filho do Homem-Morcego. Em Batman: Bride of The Demon, Ra's al Ghul sente a necessidade de ter um herdeiro e assim procura uma noiva, enquanto isso ele planeja restaurar a camada de ozônio ao custo de toda a vida da humanidade, fazendo Batman e ele se enfrentarem num confronto definitivo.\n\nColeta: Batman: Son of the Demon, Batman: Bride of the Demon, Batman #232"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Bruce Wayne/Batman - O Nascimento do Demonio (2016)/Batman - O Nascimento do Demonio #02.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Em sua busca pela destruição dos Poços de Lazaro espalhados pelo mundo, Batman se depara entre o poco e Talia Al Ghul. Tera o herói coragem de passar por sobre seu amor proibido? A edição acompanha ainda Batman #235: Batman e interceptado por Ras Al Ghul e, a contragosto, sai a caca de um outrora funcionário do vilo, que esta em posse de um produto químico que pode disseminar uma praga mortal sobre a Terra.\n\nColeta: Batman: Birth of the Demon, Batman #235",
+            "Em sua busca pela destruição dos Poços de Lazaro espalhados pelo mundo, Batman se depara entre o poco e Talia Al Ghul. Tera o herói coragem de passar por sobre seu amor proibido? A edição acompanha ainda Batman #235: Batman e interceptado por Ra's al Ghul e, a contragosto, sai a caca de um outrora funcionário do vilo, que esta em posse de um produto químico que pode disseminar uma praga mortal sobre a Terra.\n\nColeta: Batman: Birth of the Demon, Batman #235"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #022.cbz",
+      "substituir": {
+        "Title": [
+          [
+            "Visão de Aguia",
+            "Visão de Águia"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #086.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Enquanto lida com uma gangue de motoqueiros, Asa Noturna machuca o ombro novamente. Barbara e Alfred estão preocupados com sua saude. A vizinha Yoska Graesinka se muda para o prédio de Dick, e a repórter Maxine Michaels e abordada por Rand Westbrook, capanga de Bloqueio, com uma proposta. A tensão cresce no relacionamento entre Dick e Barbara.",
+            "Enquanto lida com uma gangue de motoqueiros, Asa Noturna machuca o ombro novamente. Barbara e Alfred estão preocupados com sua saúde. A vizinha Yoska Graesinka se muda para o prédio de Dick, e a repórter Maxine Michaels e abordada por Rand Westbrook, capanga de Bloqueio, com uma proposta. A tensão cresce no relacionamento entre Dick e Barbara."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #138.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "O corpo de Ras al Ghul foi roubado do tumulo e Nightwing une forças com Batman e Robin para investigar. A busca os leva até as misteriosas montanhas de Nanda Parbat, onde enfrentam a Liga dos Assassinos e descobrem que Talia al Ghul pode estar envolvida em um plano para ressuscitar seu pai.",
+            "O corpo de Ra's al Ghul foi roubado do tumulo e Nightwing une forças com Batman e Robin para investigar. A busca os leva até as misteriosas montanhas de Nanda Parbat, onde enfrentam a Liga dos Assassinos e descobrem que Talia al Ghul pode estar envolvida em um plano para ressuscitar seu pai."
+          ]
+        ],
+        "Title": [
+          [
+            "A Ressurreição de Ras al Ghul, Parte 2: O Menor dos Dois Males",
+            "A Ressurreição de Ra's al Ghul, Parte 2: O Menor dos Dois Males"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #139.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "A conclusão do crossover A Ressurreição de Ras al Ghul. Nightwing, Batman e Robin enfrentam Ras al Ghul, que retornou em um novo corpo. O destino do Lazarus Pit e o legado da família al Ghul são decididos em um confronto final nas montanhas da Asia.",
+            "A conclusão do crossover A Ressurreição de Ra's al Ghul. Nightwing, Batman e Robin enfrentam Ra's al Ghul, que retornou em um novo corpo. O destino do Lazarus Pit e o legado da família al Ghul são decididos em um confronto final nas montanhas da Asia."
+          ]
+        ],
+        "Title": [
+          [
+            "A Ressurreição de Ras al Ghul, Parte 6: Prova Viva",
+            "A Ressurreição de Ra's al Ghul, Parte 6: Prova Viva"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #145.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Nightwing, Batman e Robin se unem para enfrentar Creighton Kendall e a Sociedade da Asa Dourada. Ras al Ghul e Talia revelam suas verdadeiras intenções, enquanto Deborah Poulos se ve no centro de uma batalha que determinara o futuro dos meta-humanos.",
+            "Nightwing, Batman e Robin se unem para enfrentar Creighton Kendall e a Sociedade da Asa Dourada. Ra's al Ghul e Talia revelam suas verdadeiras intenções, enquanto Deborah Poulos se ve no centro de uma batalha que determinara o futuro dos meta-humanos."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna #152.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Uma edição Faces of Evil! Neste epílogo de Batman R.I.P. e O Grande Salto, tanto Asa Noturna quanto Dick Grayson são forados a lidar com eventos recentes traumáticos, e as coisas jamais serão as mesmas - especialmente com Ras Al Ghul envolvido.",
+            "Uma edição Faces of Evil! Neste epílogo de Batman R.I.P. e O Grande Salto, tanto Asa Noturna quanto Dick Grayson são forados a lidar com eventos recentes traumáticos, e as coisas jamais serão as mesmas - especialmente com Ra's al Ghul envolvido."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (1996-2009)/Asa Noturna Anual #01.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Dick encontra o que parece ser uma série de assassinatos de 'viuva negra': uma jovem cujos maridos morreram todos em circunstancias misteriosas. Faz parte do evento anual Pulp Heroes da DC.",
+            "Dick encontra o que parece ser uma série de assassinatos de 'viúva negra': uma jovem cujos maridos morreram todos em circunstancias misteriosas. Faz parte do evento anual Pulp Heroes da DC."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (2011-2014)/Asa Noturna #008.cbz",
+      "substituir": {
+        "Title": [
+          [
+            "O Circo Mantem Segredos",
+            "O Circo Mantém Segredos"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Batman/Dick Grayson/Asa Noturna (2011-2014)/Asa Noturna #010.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "As consequências da Noite das Corujas continuam. Dick Grayson enfrenta as revelações sobre seu passado e sua conexão com a Corte das Corujas enquanto tenta se adaptar a nova realidade apos descobrir que seu bisavo era um Talon.",
+            "As consequências da Noite das Corujas continuam. Dick Grayson enfrenta as revelações sobre seu passado e sua conexão com a Corte das Corujas enquanto tenta se adaptar a nova realidade apos descobrir que seu bisavô era um Talon."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde (1990-2004)/Lanterna Verde #178.cbz",
+      "substituir": {
+        "Title": [
+          [
+            "Femea Fatal!",
+            "Fêmea Fatal!"
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Mulher Maravilha/Diana Prince/Mulher Maravilha Absoluta (2024-)/Mulher Maravilha Absoluta #04.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Apos derrotar a Tetracida, Diana e arrastada para o Submundo, onde Hades a forc a lutar e mantem Circe como refém. Inspirada pela parábola do Lady or the Tiger, Diana escolhe a liberdade e aceita uma prisão parcial ao Submundo.",
+            "Apos derrotar a Tetracida, Diana e arrastada para o Submundo, onde Hades a forc a lutar e mantém Circe como refém. Inspirada pela parábola do Lady or the Tiger, Diana escolhe a liberdade e aceita uma prisão parcial ao Submundo."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)/A Saga do Superman - Fase 2 #02.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Acontinuacao da saga de Blaze e o Homem dos Brinquedos! Superman continua enfrentando as ameaças sobrenaturais de Blaze enquanto lida com os planos malignos de Lex Luthor. Uma edição repleta de ação e reviravoltas que mantem o leitor na ponta da cadeira. Reúne: Superman (1987) 47-48, Adventures of Superman (1987) 469-470, Action Comics (1938) 657-658.",
+            "Acontinuacao da saga de Blaze e o Homem dos Brinquedos! Superman continua enfrentando as ameaças sobrenaturais de Blaze enquanto lida com os planos malignos de Lex Luthor. Uma edição repleta de ação e reviravoltas que mantém o leitor na ponta da cadeira. Reúne: Superman (1987) 47-48, Adventures of Superman (1987) 469-470, Action Comics (1938) 657-658."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #011.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Preso em simulações virtuais por Brainiac a mando de Ras al Ghul, Kal-El enfrenta repetidamente o massacre dos clones e o pior de si mesmo. Enquanto isso, Sam Lane invade o laboratório para libertar Lois e Jimmy. Kal desperta da simulação e Sol o tira do local.",
+            "Preso em simulações virtuais por Brainiac a mando de Ra's al Ghul, Kal-El enfrenta repetidamente o massacre dos clones e o pior de si mesmo. Enquanto isso, Sam Lane invade o laboratório para libertar Lois e Jimmy. Kal desperta da simulação e Sol o tira do local."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #012.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Sol leva Kal, Lois e Jimmy para Smallville, no Kansas. Lana Lang, uma garçonete local, revela que Superman ja protege a cidade em segredo ha anos. Enquanto Kal experimenta a vida humana ao lado de Martha Kent, Ras al Ghul e Talia descobrem seu refugio e preparam o cerco.",
+            "Sol leva Kal, Lois e Jimmy para Smallville, no Kansas. Lana Lang, uma garçonete local, revela que Superman ja protege a cidade em segredo ha anos. Enquanto Kal experimenta a vida humana ao lado de Martha Kent, Ra's al Ghul e Talia descobrem seu refugio e preparam o cerco."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #013.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Ras al Ghul cerca Smallville com tanques e mecas Peacemaker. Kal e os moradores improvisam defesas e cavam tuneis para resistir ao cerco por semanas. Brainiac invade o sistema de Sol e o corrompe, forçando a inteligencia artificial a se deletar para proteger Kal.",
+            "Ra's al Ghul cerca Smallville com tanques e mecas Peacemaker. Kal e os moradores improvisam defesas e cavam tuneis para resistir ao cerco por semanas. Brainiac invade o sistema de Sol e o corrompe, forçando a inteligencia artificial a se deletar para proteger Kal."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #014.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Ras al Ghul tortura Superman com uma espada de kryptonita, tentando despertar sua raiva e faze-lo matar. Superman resiste e, com o apoio dos moradores de Smallville, derrota Ras e o entrega as autoridades no Paquistao. Dias depois, Martha Kent morre e deixa a Kal um uniforme azul com o nome Clark Kent.",
+            "Ra's al Ghul tortura Superman com uma espada de kryptonita, tentando despertar sua raiva e faze-lo matar. Superman resiste e, com o apoio dos moradores de Smallville, derrota Ra's e o entrega as autoridades no Paquistao. Dias depois, Martha Kent morre e deixa a Kal um uniforme azul com o nome Clark Kent."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #015.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Kal-El adota o nome Clark Kent e se muda para a fazenda Kent, com sua armadura agora azul. Ele enfrenta o empresario Winslow Schott por incêndio em uma fabrica de brinquedos, visita Ras al Ghul envelhecido na prisão e encontra Lois Lane em Metropolis. Sobrecarregado pelos gritos que ouve no mundo todo, ele grita na estratosfera e e abordado por Carter Hall, o Gavião Negro. Enquanto isso, Brainiac chega a uma fazenda da família Luthor.",
+            "Kal-El adota o nome Clark Kent e se muda para a fazenda Kent, com sua armadura agora azul. Ele enfrenta o empresario Winslow Schott por incêndio em uma fabrica de brinquedos, visita Ra's al Ghul envelhecido na prisão e encontra Lois Lane em Metropolis. Sobrecarregado pelos gritos que ouve no mundo todo, ele grita na estratosfera e e abordado por Carter Hall, o Gavião Negro. Enquanto isso, Brainiac chega a uma fazenda da família Luthor."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #017.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "O Projeto Parasita consome Metropolis, prendendo milhares de pessoas em uma teia de carne, incluindo Jimmy Olsen. Superman e Gavião Negro lutam contra a criatura; Superman entra em sua mente e a convence a libertar todos. No Paquistao, Ras al Ghul, reformado pela bondade de Superman, recusa deixar a prisão com Talia. Brainiac massacra a família de Lex Luthor para motiva-lo a se juntar a sua causa.",
+            "O Projeto Parasita consome Metropolis, prendendo milhares de pessoas em uma teia de carne, incluindo Jimmy Olsen. Superman e Gavião Negro lutam contra a criatura; Superman entra em sua mente e a convence a libertar todos. No Paquistao, Ra's al Ghul, reformado pela bondade de Superman, recusa deixar a prisão com Talia. Brainiac massacra a família de Lex Luthor para motiva-lo a se juntar a sua causa."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #018.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Ha três mil anos, no Egito, o órfão Teth-Adam e levado por membros do Coletivo Brainiac e transformado por uma Father Box. No presente, Lois segue os al Ghul até uma base abandonada da Lazarus. Ras tenta destruir o poco de Lazarus, mas Talia o impede e usa a Father Box contra Superman. John Henry Irons, o novo herói conhecido como Steel, chega para ajudar. Teth-Adam desperta como o poderoso Rei Shazam.",
+            "Ha três mil anos, no Egito, o órfão Teth-Adam e levado por membros do Coletivo Brainiac e transformado por uma Father Box. No presente, Lois segue os al Ghul até uma base abandonada da Lazarus. Ra's tenta destruir o poco de Lazarus, mas Talia o impede e usa a Father Box contra Superman. John Henry Irons, o novo herói conhecido como Steel, chega para ajudar. Teth-Adam desperta como o poderoso Rei Shazam."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #019.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "John Henry Irons, um gênio esquecido que trabalha em um frigorifico apesar de ter criado o capacete Peacemaker, segue para a base da Lazarus para matar Ras al Ghul. Rei Shazam ataca Superman com forca devastadora e Ras e morto por Shazam. Superman, enfurecido, enfrenta Shazam em uma batalha que cruza o mundo. Irons se junta a luta ao lado de Gavião Negro, enquanto Batman observa de Gotham.",
+            "John Henry Irons, um gênio esquecido que trabalha em um frigorifico apesar de ter criado o capacete Peacemaker, segue para a base da Lazarus para matar Ra's al Ghul. Rei Shazam ataca Superman com forca devastadora e Ra's e morto por Shazam. Superman, enfurecido, enfrenta Shazam em uma batalha que cruza o mundo. Irons se junta a luta ao lado de Gavião Negro, enquanto Batman observa de Gotham."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #05.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Brainiac tenta se comunicar com Kal através de Sol. Em um centro de pesquisa da Lazarus em Nevada, Brainiac faz planos com o diretor da Lazarus, que e revelado como Ras al Ghul, que jura que Superman se ajoelhara diante dele.",
+            "Brainiac tenta se comunicar com Kal através de Sol. Em um centro de pesquisa da Lazarus em Nevada, Brainiac faz planos com o diretor da Lazarus, que e revelado como Ra's al Ghul, que jura que Superman se ajoelhara diante dele."
+          ]
+        ]
+      }
+    },
+    {
+      "cbz": "Superman/Clark Kent/Superman Absoluto (2024-)/Superman Absoluto #09.cbz",
+      "substituir": {
+        "Summary": [
+          [
+            "Em Metropolis, Ras al Ghul faz uma reunião com seus acionistas enquanto mata três assassinos dos Omega Men. Em Smallville, Kal visita Martha Kent no asilo, mas ela não o reconhece por causa do Alzheimer. Lois e Jimmy encontram Kal e ele e baleado no peito.",
+            "Em Metropolis, Ra's al Ghul faz uma reunião com seus acionistas enquanto mata três assassinos dos Omega Men. Em Smallville, Kal visita Martha Kent no asilo, mas ela não o reconhece por causa do Alzheimer. Lois e Jimmy encontram Kal e ele e baleado no peito."
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "_descricao": "Pasta do Lanterna Verde - DC Deluxe: anos conforme o colofao dos 17 volumes (min 2015 = Agente Laranja, max 2023 = Renascimento). Faixa antiga (2010-2024) veio de fonte US.",
+  "items": [
+    {
+      "path": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)",
+      "new_folder": "Lanterna Verde - DC Deluxe (2015-2023)",
+      "volume": "2015",
+      "publication_run": "2015-2023",
+      "status": "Ended"
+    }
+  ]
+}

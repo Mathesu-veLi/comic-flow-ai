@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "path": "Batman/Bruce Wayne/Batman - A Serie Animada - Origens (2025-)",
+      "new_folder": "Batman - A Série Animada - Origens (2025-)",
+      "name": "Batman - A Série Animada"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman - Bane do Demonio (1998)",
+      "new_folder": "Batman - Bane do Demônio (1998)",
+      "name": "Bane do Demônio"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman - O Nascimento do Demonio (2016)",
+      "new_folder": "Batman - O Nascimento do Demônio (2016)",
+      "name": "Batman - O Nascimento do Demônio"
+    },
+    {
+      "path": "Caçador de Marte/Caçador de Marte Absoluto (2025-)",
+      "name": "Caçador de Marte Absoluto"
+    },
+    {
+      "path": "Liga da Justiça/A Saga da Liga da Justica - Fase 1 (2022-2023)",
+      "new_folder": "A Saga da Liga da Justiça - Fase 1 (2022-2023)",
+      "name": "A Saga da Liga da Justiça"
+    },
+    {
+      "path": "Liga da Justiça/Liga da Justica Sem Limites (2024-)",
+      "new_folder": "Liga da Justiça Sem Limites (2024-)",
+      "name": "Liga da Justiça Sem Limites"
+    },
+    {
+      "path": "Superman/Kara Zor-El/Mulher do Amanha (2021-2022)",
+      "new_folder": "Mulher do Amanhã (2021-2022)",
+      "name": "Mulher do Amanhã"
+    }
+  ]
+}

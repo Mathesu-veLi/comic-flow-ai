@@ -1,0 +1,142 @@
+# acentos — regras de decisão (2026-09-26)
+# Revisão manual das 716 propostas distintas do dry-run de 2026-09-26.
+# Formato (uma regra por linha, sem comentário na mesma linha):
+#   -palavra          nunca alterar esta palavra (case-insensitive)
+#   origem destino    forçar (mesmas letras após tirar diacríticos; destino
+#                     tem de existir no dicionário pt_BR)
+#   # comentário em linha própria
+#
+# Uso: ACENTOS_REGRAS=docs/migracoes/2026-09-26-acentos-regras.txt \
+#        ./scripts/cli/acentos.sh --dry-run
+#      ./scripts/cli/acentos.sh --manifesto <out.json> \
+#        docs/migracoes/2026-09-26-acentos-regras.txt
+
+# --------------------------------------------------------------- whitelist ---
+# Nomes próprios, termos em inglês, códigos e títulos: o hunspell aceita uma
+# variante acentuada "inventada" — nunca mudar sentido nem nome de ninguém.
+-alexander
+-aranas
+-bones
+-bore
+-carter
+-chaos
+-crisis
+-ion
+-james
+-londres
+-lori
+-master
+-maxima
+-ojo
+-piper
+-police
+-palmer
+-roma
+-sale
+-salem
+-talia
+-tui
+-trigon
+-vesper
+-omega
+-doris
+-veronica
+-nemesis
+-morfica
+-pumice
+-repo
+-requiem
+
+# O que cada linha cobre:
+#   alexander = Alexander Nero        aranas    = grupo "Aranas"
+#   bones     = The Devil's Bones     bore      = Bore Beasts
+#   carter    = Carter Hall / Michael Jon Carter
+#   chaos     = Lord Chaos / "Chaos Coming"
+#   crisis    = Identity Crisis / Crisis on Infinite Earths
+#   ion       = Ion (Kyle Rayner)     james     = James Gordon
+#   londres   = cidade                lori      = Lori Lemaris
+#   master    = "The Master Plan"     maxima    = Maxima de Almerac
+#   ojo       = "O Retorno de Ojo"    piper     = "Piper Lance II" (avião)
+#   police    = Bludhaven/Science Police   palmer = Ray Palmer (Atom)
+#   roma      = cidade                sale      = Tim Sale (autor)
+#   salem     = cidade                talia     = Talia al Ghul
+#   tui       = Katma Tui             trigon    = Trigon
+#   vesper    = Vesper Fairchild      omega     = Omega Men / Omega Primus
+#   doris     = Doris Zuel            veronica  = Veronica Cale
+#   nemesis   = assassino / "Nemesis, Parte 1-2"
+#   morfica   = "Matriz de Ressonância Morfica"
+#   pumice    = "Pumice People"       repo      = Repo (vilão)
+#   requiem   = "Requiem por um Imortal"
+
+# ------------------------------------------------------------------ forçadas ---
+# Desempate do hunspell erra: escolhe o candidato com MENOS diacríticos e aqui
+# "estacões" ganha de "estações". Aparece 1x: Series "Superman - As Quatro
+# Estacoes" (2006).
+estacoes estações
+
+# ------------------------------------------- Pendente B: forçadas seguras ---
+# O hunspell ACEITA a forma sem acento (regra de ouro poupa), mas a forma sem
+# acento é ortograficamente errada. Forçadas porque não têm homógrafo legítimo
+# sem acento. NÃO estão aqui, de propósito: que, para, uma, dos, por, mas,
+# esta, nos, tem, era, pai, pais, sera, apos, caca, forca, porque, deu, quinta,
+# muda(rá), devem — ambíguos ou já corretos sem acento.
+academia acadêmia
+acoes ações
+agencia agência
+amanha amanhã
+ate até
+capitulo capítulo
+comissario comissário
+contagio contágio
+duvidas dúvidas
+epilogo epílogo
+episodio episódio
+evidencias evidências
+forcado forçado
+forcando forçando
+forcas forças
+historia história
+historias histórias
+inicio início
+numero número
+policia polícia
+politica política
+prodigo pródigo
+publico público
+serie série
+silencio silêncio
+simbolo símbolo
+ultimo último
+ultima última
+vitoria vitória
+vitimas vítimas
+
+# --------------------------------- Pendente A: decidida lendo o contexto ---
+# 2026-09-27: as 14 palavras ambíguas (43 ocorrências) foram decididas uma a
+# uma, lendo a frase de cada ComicInfo.xml. 33 corrigidas via manifesto
+# docs/migracoes/2026-09-27-acentos-manual.json; as 3 abaixo estão CERTAS como
+# estão e entram na whitelist para não voltarem a aparecer como pendentes.
+#
+# Corrigidas (33):
+#   Ras 22 -> Ra's        "Ra's al Ghul": 89x na biblioteca contra 19x de
+#                         "Ras"; Characters e Tags já usam Ra's al Ghul
+#   mantem 2, Mantem 1 -> mantém   3ª pessoa do singular
+#                         ("O Circo Mantém Segredos", "Hades ... mantém Circe",
+#                          "reviravoltas que mantém o leitor")
+#   saira  1 -> sairá     futuro: "Como o Cruzado Encapuzado se sairá ...?"
+#   fas    1 -> fãs       "Quando seus fãs vão longe demais"
+#   obtem  1 -> obtém     "um terrorista ... que obtém o controle"
+#   Aguia  1 -> Águia     Title "Visão de Águia"
+#   saude  1 -> saúde     "preocupados com sua saúde"
+#   viuva  1 -> viúva     "assassinatos de 'viúva negra'"
+#   bisavo 1 -> bisavô    ancestral masculino (William Cobb, o Talon)
+#   Femea  1 -> Fêmea     Title "Fêmea Fatal!"
+#
+# NÃO corrigidas (10) — a forma atual está correta:
+-tie
+-ape
+-che
+#   Tie 8x  "Tie-in com a Família do Coringa" — termo em inglês, título oficial
+#   Ape 1x  Title "Gone Ape" — título em inglês (jogo de palavras)
+#   Che 1x  Writer "Che Grayson" — roteirista real da DC (Absolute Catwoman,
+#           confirmado em dc.com), hunspell só não conhece o nome

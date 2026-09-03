@@ -1,0 +1,11 @@
+{
+  "motivo": "Batman - Terra de Ninguém (1999).cbz era o unico CBZ da biblioteca sem <Summary>. Sinopse construida sobre fontes verificaveis aceitas pelo docs (pt.wikipedia.org/wiki/Terra_de_Ninguém_(DC_Comics) e dc.fandom.com/pt-br/wiki/Gotham_Cidade). NAO foi escrita a linha 'Coleta:' exigida pelo docs para TPB porque o conteudo exato desta coletanea brasileira de 2272 paginas nao foi confirmado — inventar seria violar a regra 'Never invented'.",
+  "items": [
+    {
+      "cbz": "Batman/Bruce Wayne/_oneshots/Batman - Terra de Ninguém (1999).cbz",
+      "tags": {
+        "Summary": "Um terremoto de magnitude 7,6 devasta Gotham City. Considerando a cidade perdida, o governo dos Estados Unidos a declara uma Terra de Ninguém, isola a ilha e retira as forças federais. Sem a lei e sem Batman, que desaparece sem deixar vestígios, o que resta de Gotham é dividido entre moradores, gangues, vilões fugidos do Asilo Arkham e policiais leais ao ex-comissário James Gordon. Enquanto Oráculo mantém seus computadores operando e a nova e encapuzada Batgirl protege os que ficaram, a reconstrução da cidade vira uma disputa entre Lex Luthor e as empresas Wayne."
+      }
+    }
+  ]
+}

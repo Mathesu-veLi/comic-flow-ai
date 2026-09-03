@@ -1,0 +1,37 @@
+{
+  "_descricao": "GTIN (EAN-13) do Lanterna Verde - DC Deluxe: barcode da capa final decodificado com zbarimg, confirmado contra o ISBN impresso no colofao/CIP de cada volume. Nenhum Year alterado neste manifesto.",
+  "items": [
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Origem Secreta (2019).cbz",
+      "tags": { "GTIN": "9788573517774" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Renascimento (2020).cbz",
+      "tags": { "GTIN": "9788542629736" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Sem Medo (2019).cbz",
+      "tags": { "GTIN": "9788573516340" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Hal Jordan Procurado (2019).cbz",
+      "tags": { "GTIN": "9788565484435" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Agente Laranja (2020).cbz",
+      "tags": { "GTIN": "9788583680635" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe O Dia Mais Claro (2018).cbz",
+      "tags": { "GTIN": "9788542609837" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe A Busca (2021).cbz",
+      "tags": { "GTIN": "9786559606627" }
+    },
+    {
+      "cbz": "Lanternas/Lanterna Verde - DC Deluxe (2010-2024)/Lanterna Verde - DC Deluxe Gladiadores Esmeralda (2022).cbz",
+      "tags": { "GTIN": "9786525900131" }
+    }
+  ]
+}

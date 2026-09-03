@@ -1,0 +1,23 @@
+{
+  "motivo": "Regra nova (docs/comicinfo.md <Summary>): todo formato colecionavel nao-scan termina o <Summary> com a linha 'Coleta: <conteudo>'. Conteudo coletado ja constava da prosa da sinopse (pesquisa previa da Panini 2016) e foi promovido para a linha final; publisher Panini Comics prova que nao sao scan.",
+  "items": [
+    {
+      "cbz": "_crossovers/Lendas do Universo DC - Lanterna Verde e Arqueiro Verde (2016)/Lendas do Universo DC - Lanterna Verde e Arqueiro Verde #001.cbz",
+      "tags": {
+        "Summary": "Quando o editor Julius Schwartz convocou o roteirista Dennis O'Neil e o desenhista Neal Adams para revitalizar o título do Lanterna Verde, a revista passou a apresentar conteúdos muito mais próximos das questões sociais prementes da época. Somada à presença do rebelde Arqueiro Verde fazendo contraponto à atitude mais ordeira de Hal Jordan, essa abordagem catapultou as histórias a uma das fases mais reconhecidas dos personagens. Primeiro volume da coletânea da Panini: reúne Green Lantern (1960) #76 a #80, publicados originalmente pela DC Comics entre abril de 1970 e março de 1971.\n\nColeta: Green Lantern (1960) #76-#80"
+      }
+    },
+    {
+      "cbz": "_crossovers/Lendas do Universo DC - Lanterna Verde e Arqueiro Verde (2016)/Lendas do Universo DC - Lanterna Verde e Arqueiro Verde #002.cbz",
+      "tags": {
+        "Summary": "Nesse segundo volume, Dennis O'Neil e Neal Adams continuam a demonstrar a cada página o porquê dessa fase ter sido considerada um marco absoluto dos quadrinhos de super-heróis. Esta edição inclui a história 'Nas Veias', que causou um impacto particularmente grande quando de seu lançamento por abordar a questão das drogas e jogar os heróis bem no meio da perigosa tempestade social que o assunto causa até hoje. Reúne Green Lantern (1960) #81 a #85, publicados originalmente pela DC Comics entre junho de 1971 e fevereiro de 1972.\n\nColeta: Green Lantern (1960) #81-#85"
+      }
+    },
+    {
+      "cbz": "_crossovers/Lendas do Universo DC - Lanterna Verde e Arqueiro Verde (2016)/Lendas do Universo DC - Lanterna Verde e Arqueiro Verde #003.cbz",
+      "tags": {
+        "Summary": "Nesse último volume da coleção, Dennis O'Neil e Neal Adams concluem a lendária história do vício em drogas do jovem Ricardito e ainda presenteiam com mais contos do Lanterna Verde ao lado do Arqueiro Verde que ajudaram a moldar a face dos quadrinhos atuais. Aqui estreia John Stewart, o novo Lanterna Verde escolhido pelos Guardiões quando Guy Gardner é ferido. Reúne Green Lantern (1960) #86, #87 e #89, além das histórias secundárias de The Flash #217, #218, #219 e #226, publicadas originalmente pela DC Comics entre junho de 1971 e março de 1974.\n\nColeta: Green Lantern (1960) #86-#87, #89, The Flash (1959) #217-#219, #226"
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "motivo": "Os 8 _oneshots com <Series> ausente. Padrao da propria biblioteca (52/60 one-shots ja tem <Series>): nome do arquivo sem o sufixo (ano), com o separador '-' normalizado para ':' (ex.: 'Batman - A Piada Mortal (1999)' -> 'Batman: A Piada Mortal'). Nao ha mudanca de acentos aqui — normalizacao de acentos esta pendente de decisao.",
+  "items": [
+    {"cbz": "Batman/Bruce Wayne/_oneshots/Batman - A Ressurreição de Ra's al Ghul (2007).cbz", "tags": {"Series": "Batman: A Ressurreição de Ra's al Ghul"}},
+    {"cbz": "Batman/Bruce Wayne/_oneshots/Batman - Cacofonia (2008).cbz", "tags": {"Series": "Batman: Cacofonia"}},
+    {"cbz": "Batman/Bruce Wayne/_oneshots/Batman - Cataclysm (1998).cbz", "tags": {"Series": "Batman: Cataclysm"}},
+    {"cbz": "Batman/Bruce Wayne/_oneshots/Batman - Contágio (1996).cbz", "tags": {"Series": "Batman: Contágio"}},
+    {"cbz": "Lanternas/_oneshots/Lanterna Verde - Crepusculo Esmeralda e Novo Amanhecer (2016).cbz", "tags": {"Series": "Lanterna Verde: Crepusculo Esmeralda e Novo Amanhecer"}},
+    {"cbz": "Lanternas/_oneshots/Tropa dos Lanternas Verdes - Recarga (2006).cbz", "tags": {"Series": "Tropa dos Lanternas Verdes: Recarga"}},
+    {"cbz": "Liga da Justiça/_oneshots/Liga da Justica - Futuro Sombrio Especial (2025).cbz", "tags": {"Series": "Liga da Justica: Futuro Sombrio Especial"}},
+    {"cbz": "_oneshots/Zero Hora - Crise no Tempo (2020).cbz", "tags": {"Series": "Zero Hora: Crise no Tempo"}}
+  ]
+}

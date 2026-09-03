@@ -1,0 +1,169 @@
+{
+  "items": [
+    {
+      "path": "Batman/Bruce Wayne/Batman - Sombra do Morcego (1992)",
+      "new_folder": "Batman - Sombra do Morcego (1992-2000)",
+      "publication_run": "1992-2000"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman Amaldiçoado (2018)",
+      "new_folder": "Batman Amaldiçoado (2018-2019)",
+      "publication_run": "2018-2019"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman Chronicles (1995)",
+      "new_folder": "Batman Chronicles (1995-2001)",
+      "publication_run": "1995-2001"
+    },
+    {
+      "path": "Batman/Dick Grayson/Batman e Robin - Ano Um (2024-)",
+      "new_folder": "Batman e Robin - Ano Um (2024-2025)",
+      "publication_run": "2024-2025"
+    },
+    {
+      "path": "Batman/Selina Kyle/Mulher-Gato (1993)",
+      "new_folder": "Mulher-Gato (1993-2001)",
+      "publication_run": "1993-2001"
+    },
+    {
+      "path": "Batman/Tim Drake/Robin (1993)",
+      "new_folder": "Robin (1993-2009)",
+      "publication_run": "1993-2009"
+    },
+    {
+      "path": "Flash/Barry Allen/The Flash (1959)",
+      "new_folder": "The Flash (1959-1985)",
+      "publication_run": "1959-1985"
+    },
+    {
+      "path": "Katar Hol/Hawkworld (1990)",
+      "new_folder": "Hawkworld (1990-1993)",
+      "publication_run": "1990-1993"
+    },
+    {
+      "path": "Lanternas/Lanterna Verde (1960)",
+      "new_folder": "Lanterna Verde (1960-1988)",
+      "publication_run": "1960-1988"
+    },
+    {
+      "path": "Lanternas/Lanterna Verde (1990)",
+      "new_folder": "Lanterna Verde (1990-2004)",
+      "publication_run": "1990-2004"
+    },
+    {
+      "path": "Lanternas/Lanterna Verde - Amanhecer Esmeralda (1989-)",
+      "new_folder": "Lanterna Verde - Amanhecer Esmeralda (1989-1990)",
+      "publication_run": "1989-1990"
+    },
+    {
+      "path": "Lanternas/Lanterna Verde - Amanhecer Esmeralda II (1991-)",
+      "new_folder": "Lanterna Verde - Amanhecer Esmeralda II (1991)",
+      "publication_run": "1991"
+    },
+    {
+      "path": "Lanternas/Lanterna Verde - DC Deluxe (2019-)",
+      "new_folder": "Lanterna Verde - DC Deluxe (2019-2024)",
+      "publication_run": "2019-2024"
+    },
+    {
+      "path": "Liga da Justiça/Justice League America (1987-)",
+      "new_folder": "Justice League America (1987-1996)",
+      "publication_run": "1987-1996"
+    },
+    {
+      "path": "Titas/New Titans (1988)",
+      "new_folder": "New Titans (1988-1996)",
+      "publication_run": "1988-1996"
+    },
+    {
+      "path": "Vril Dox/L.E.G.I.O.N. '91 (1990)",
+      "new_folder": "L.E.G.I.O.N. '91 (1991)",
+      "publication_run": "1991",
+      "volume": "1991"
+    },
+    {
+      "path": "Hawk and Dove (1989-)",
+      "new_folder": "Hawk and Dove (1989-1991)"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman - Lendas do Cavaleiro das Trevas (1989-)",
+      "new_folder": "Batman - Lendas do Cavaleiro das Trevas (1989-2007)"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman - Asilo do Coringa II (2010)",
+      "publication_run": "2010"
+    },
+    {
+      "path": "Batman/Bruce Wayne/A Saga do Batman - Fase 1 (2021-2024)",
+      "publication_run": "2021-2024"
+    },
+    {
+      "path": "Batman/Bruce Wayne/A Saga do Batman - Fase 2 (2024-2025)",
+      "publication_run": "2024-2025"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman (1940-2011)",
+      "publication_run": "1940-2011"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman - A Serie Animada - Origens (2025-2026)",
+      "publication_run": "2025-2026"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Batman e os Renegados (1983-1986)",
+      "publication_run": "1983-1986"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Detective Comics (1937-2011)",
+      "publication_run": "1937-2011"
+    },
+    {
+      "path": "Batman/Bruce Wayne/Grandes Astros - Batman e Robin (2005-2008)",
+      "publication_run": "2005-2008"
+    },
+    {
+      "path": "Batman/Dick Grayson/Asa Noturna (1996-2009)",
+      "publication_run": "1996-2009"
+    },
+    {
+      "path": "Batman/Dick Grayson/Asa Noturna (2011-2014)",
+      "publication_run": "2011-2014"
+    },
+    {
+      "path": "Batman/Dick Grayson/Grayson (2014-2016)",
+      "publication_run": "2014-2016"
+    },
+    {
+      "path": "Batman/Dick Grayson/Robin e Batman (2021-2022)",
+      "publication_run": "2021-2022"
+    },
+    {
+      "path": "Batman/Jean-Paul Valley/Azrael (1995-2003)",
+      "publication_run": "1995-2003"
+    },
+    {
+      "path": "Liga da Justiça/A Saga da Liga da Justica - Fase 1 (2022-2023)",
+      "publication_run": "2022-2023"
+    },
+    {
+      "path": "Superman/Clark Kent/A Saga do Superman - Fase 1 (2021-2023)",
+      "publication_run": "2021-2023"
+    },
+    {
+      "path": "Superman/Clark Kent/A Saga do Superman - Fase 2 (2024-2026)",
+      "publication_run": "2024-2026"
+    },
+    {
+      "path": "Superman/Kara Zor-El/Mulher do Amanha (2021-2022)",
+      "publication_run": "2021-2022"
+    },
+    {
+      "path": "Titas/Lendas do Universo DC - Os Novos Titas (2021-2022)",
+      "publication_run": "2021-2022"
+    },
+    {
+      "path": "Vigilante/Vigilante (1983-1988)",
+      "publication_run": "1983-1988"
+    }
+  ]
+}
