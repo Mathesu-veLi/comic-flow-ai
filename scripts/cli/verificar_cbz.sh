@@ -15,11 +15,16 @@
 #   - <Title> is a real story title, not "Series #N"
 #   - <Series> is in Portuguese
 #   - <Writer> contains only writers (no pencillers mixed in)
-#   - <Volume> = year of series issue #1
+#   - <Volume> = year of series issue #1 (optional for collected formats:
+#     TPB / One-Shot / Graphic Novel / Hardcover / Omnibus / Absolute, per
+#     docs/comicinfo.md "Collected one-shots: leave empty.")
 #   - <Year> = year of this specific issue
 #   - <Publisher> is from the allowed list
 #   - <Format> is in English and from the allowed list
 #   - <Tags> contains all characters from <Characters>
+#   - the archive does not hold far more images than <PageCount> declares
+#     (a CBZ that suddenly carries hundreds of extra images has absorbed
+#     foreign pages)
 #
 # Example:
 #   ./scripts/cli/verificar_cbz.sh "/mnt/HDD/Document/comics/DC Comics/Batman/Bruce Wayne/Batman (2025-)/Batman #001.cbz"
@@ -42,19 +47,18 @@ fi
 source .venv/bin/activate 2>/dev/null || true
 
 python3 - "$CBZ" << 'PYEOF'
+import os
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
 
+# Single source of truth: the same enums the research validator uses.
+sys.path.insert(0, os.getcwd())
+from scripts.constants import VALID_FORMATS, VALID_PUBLISHERS
+
 cbz_path = sys.argv[1]
 errors = []
-
-VALID_PUBLISHERS = {"DC Comics", "Panini Comics", "Eaglemoss Collections"}
-VALID_FORMATS = {
-    "Single Issue", "Annual", "Trade Paperback", "Hardcover",
-    "Absolute Edition", "Omnibus", "Graphic Novel", "Digital",
-    "Mini-Series", "One-Shot", "Print",
-}
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
 
 try:
     with zipfile.ZipFile(cbz_path) as zf:
@@ -108,15 +112,50 @@ try:
                 if not series:
                     errors.append("<Series> is empty")
 
-                # Writer must not contain obvious penciller credits
-                PENCIL_KEYWORDS = {"pencil", "art", "draw", "artist"}
-                # (simple heuristic — only flag if the writer field duplicates the penciller)
-                if writer and penciller and writer == penciller:
-                    errors.append(f"<Writer> and <Penciller> are identical ('{writer}') — credits may be miscategorized")
+                # <Writer> must hold writer credits only (docs/comicinfo.md:
+                # "Writers only. No pencillers, no artists.").
+                #
+                # The previous rule compared <Writer> against <Penciller> as two
+                # whole strings. Writer-artists legitimately appear in BOTH
+                # fields — Sophie Campbell, Jamal Campbell, Frank Miller,
+                # Darwyn Cooke, John Byrne, Dan Jurgens, Sean Gordon Murphy,
+                # Daniel Warren Johnson… — so that comparison flagged ~20 files
+                # whose data was perfectly correct. It has been dropped.
+                #
+                # What remains is a check on the names themselves, which is what
+                # this block always claimed to do:
+                #   * an art-role credit pasted into <Writer> ("Penciller: …");
+                #   * the same name listed twice.
+                ART_ROLE = re.compile(
+                    r"\b(?:pencillers?|pencils?|pencill?ed|pencilling|"
+                    r"inkers?|inks?|inked|"
+                    r"colorists?|colors?|coloured?|"
+                    r"letterers?|letters?|lettered|"
+                    r"artists?|illustrated by|art by|drawn by)\b", re.I)
+                if writer:
+                    credits = [w.strip() for w in writer.split(",") if w.strip()]
+                    for cred in credits:
+                        if ART_ROLE.search(cred):
+                            errors.append(
+                                f"<Writer> contains an art-role credit: '{cred}' "
+                                "(writers only, per docs/comicinfo.md)")
+                    seen = set()
+                    for cred in credits:
+                        if cred in seen:
+                            errors.append(f"<Writer> repeats the name: '{cred}'")
+                        seen.add(cred)
 
-                # Volume = year of issue #1
+                # Volume = year of issue #1.
+                # docs/comicinfo.md: "Collected one-shots: leave empty." — and the
+                # same file says Number is empty for "TPBs, Omnibus, One-Shots".
+                # So a collected format is allowed to carry no <Volume> at all;
+                # only periodical formats must pin the series' start year. When a
+                # value IS present it still has to look like a year.
+                COLLECTED_FORMATS = {"TPB", "One-Shot", "Graphic Novel",
+                                     "Hardcover", "Omnibus", "Absolute"}
                 if not volume:
-                    errors.append("<Volume> is empty (should be year of series first issue)")
+                    if fmt not in COLLECTED_FORMATS:
+                        errors.append("<Volume> is empty (should be year of series first issue)")
                 elif not volume.isdigit():
                     errors.append(f"<Volume> is not a 4-digit year: '{volume}'")
 
@@ -145,6 +184,25 @@ try:
                     missing = [c for c in char_list if c not in tag_list]
                     if missing:
                         errors.append(f"<Tags> missing characters from <Characters>: {missing}")
+
+                # PageCount vs the images actually packed in the archive.
+                #
+                # <PageCount> comes from research and the images from the scan,
+                # so a few pages of slack in EITHER direction is normal (67
+                # files legitimately differ by 1-7 pages: covers, ads, dropped
+                # pages). What must never look normal is a book that swallowed
+                # ANOTHER book — four CBZs were found carrying +210 to +1119
+                # extra images while still passing every other check here. So
+                # only a large SURPLUS is an error; a deficit stays a
+                # research-vs-scan difference.
+                page_count = get("PageCount")
+                if page_count.isdigit():
+                    n_imgs = sum(1 for n in names
+                                 if os.path.splitext(n.lower())[1] in IMAGE_EXTS)
+                    if n_imgs > int(page_count) + 10 and n_imgs > int(page_count) * 2:
+                        errors.append(
+                            f"<PageCount> is {page_count} but the archive packs {n_imgs} images "
+                            "(far more than declared — foreign pages?)")
 
             except ET.ParseError as e:
                 errors.append(f"ComicInfo.xml parse error: {e}")
