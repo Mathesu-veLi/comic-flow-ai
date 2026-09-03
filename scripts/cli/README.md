@@ -22,6 +22,7 @@ Run once at the start of each agent session. Safe to call repeatedly.
 
 | Script | Purpose |
 |--------|---------|
+| `vision_check.sh` | **Orchestrator, once per session.** Does the agents' LLM accept images? Prints `VISION_MODE=native\|none\|unknown` (+ model, source); exit 0/2/3. `unknown` → `vision_check.sh probe-make` → `read` the image once → `vision_check.sh probe-verify <CODE>`. Result is cached 12 h per model (`--refresh` to bypass). The value is passed to every subagent as the first line of its prompt (`VISION_MODE=…`) — subagents never detect vision themselves. |
 | `cover_lookup.sh preflight` | Check if any lookup strategy is available. Run ONCE per batch. If `"any": false`, skip all cover_lookup calls. |
 | `verificar.sh <raw_file>` | Check if already processed. Exit 2 = skip. |
 | `extrair_capa.sh <raw_file>` | Extract cover JPEG. Prints path or `ERRO:`. |
@@ -61,10 +62,10 @@ Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** 
    so pass only `top:0.17` (or similar) there, never a second `--recorte`.
    Because a single crop cannot strip ≥50% of a side, isolating a thin band (e.g. a cover's bottom title strip)
    needs a pre-crop: inline `python3 -c "…PIL.Image.crop((0,int(h*0.76),w,h))…"` → then `--montagem` the bands.
-3. **`read` can return the wrong image** (two competing vision plugins, SHA-256 byte cache, intermittent failures).
+3. **`read` can return the wrong image** (historically: two competing vision plugins and a SHA-256 byte cache, plus intermittent failures; the plugin was removed in favour of the model's native vision — see `vision_check.sh` — so re-measure how often this still happens before keeping every workaround below).
    Mitigate: ONE `read` per message; unique label + border color per image; verify the label **and** border colour
    before trusting the content; keep montages ≤ ~1400 px wide JPEG; on a suspected stale read, wait and retry with a
-   **newly written file name**. Never inspect a cover with `describe_image` (see `.opencode/agents/batch-processor.md`).
+   **newly written file name**. `describe_image` is denied for every agent (see `.opencode/agents/batch-processor.md`, *Vision mode*).
    Single-image mode writes `<LABEL>.png` (not `.jpg`) — downscale for the read by re-saving under a **different**
    filename (e.g. `<LABEL>.jpg`): that changes both the name and the bytes, which is what breaks a stale `read`
    (re-marking the same source to the same path/label can keep returning the old image).

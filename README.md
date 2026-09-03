@@ -9,7 +9,7 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 1. **Você** joga arquivos brutos em `input/`
 2. **O orquestrador** escaneia a fila e despacha lotes de até 10 arquivos para o `@batch-processor`
 3. **O batch-processor** executa o pipeline completo para cada arquivo:
-   - Extrai a capa e classifica com **Mimo V2.5 Free** (detecção de anúncio e logo de grupo de scan)
+   - Extrai a capa e classifica com a visão nativa do modelo (**MiMo V2.6 Flash Free**) — detecção de anúncio e logo de grupo de scan; o orquestrador verifica a capacidade visual uma vez por sessão (`VISION_MODE`)
    - Faz busca reversa da capa (SerpApi Google Lens → Stealth → OCR)
    - Pesquisa individualmente em `dc.fandom.com`, `guiadosquadrinhos.com`, etc.
    - Gera e valida o JSON de pesquisa
@@ -29,7 +29,8 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 ├── scripts/
 │   ├── router.py                ← roteamento determinístico de destino
 │   ├── pesquisar.py             ← gerenciamento de JSONs de pesquisa
-│   ├── extrair_capa.py          ← extração de capa + classificação Mimo
+│   ├── extrair_capa.py          ← extração de capa (classificação via `read`)
+│   ├── vision_check.py          ← detecta se o LLM aceita imagem (VISION_MODE)
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
@@ -90,18 +91,21 @@ sudo pacman -S unrar poppler   # CBR e PDF
 
 O agente cria e ativa o venv automaticamente na primeira execução.
 
-### 3. Plugin de visão (opencode-vision)
+### 3. Visão (sem plugin)
 
-A classificação de capas (capa vs. anúncio, logo de grupo de scan) usa o plugin `@gitawego/opencode-vision`, que expõe a ferramenta `describe_image` para o agente analisar imagens por path absoluto via `opencode/mimo-v2.6-flash-free` (OpenCode Zen gratuito; fallback `openrouter/google/gemma-4-31b-it:free`).
+O modelo configurado (`opencode/mimo-v2.6-flash-free`) aceita imagem nativamente, então o agente usa a ferramenta `read` do próprio OpenCode — **nenhum plugin de visão é necessário** e `describe_image` fica negado nas permissões dos agentes.
 
-**Instalar uma vez:**
+No início de cada sessão o orquestrador roda:
+
 ```bash
-opencode plugin github:gitawego/opencode-vision --global
+./scripts/cli/vision_check.sh
 ```
 
-Depois reinicie o OpenCode. O plugin é detectado automaticamente pelo `opencode.json` do projeto.
+O resultado (`VISION_MODE=native|none`) vai na primeira linha do prompt de cada `@batch-processor`, que então usa `read` (native) ou pula todas as etapas de imagem (none), sem tentar contornar a falta de visão. Se o catálogo do OpenCode não souber classificar o modelo (`unknown`), o orquestrador faz um teste único com uma imagem gerada (`probe-make` / `probe-verify`). O resultado fica em cache por 12 h em `.data/cache/vision.json`; `--refresh` força nova checagem.
 
-**Pré-requisito:** estar conectado ao OpenCode Zen (`/connect` → opencode → colar chave de [opencode.ai/auth](https://opencode.ai/auth)).
+**Se você instalou o plugin antes** (`opencode plugin github:gitawego/opencode-vision --global`), remova `"github:gitawego/opencode-vision"` do array `plugin` em `~/.config/opencode/opencode.json` e reinicie o OpenCode.
+
+**Trocar de modelo:** altere o `model:` em `.opencode/agents/*.md` e `opencode.json`; a próxima sessão revalida a visão sozinha (cache por modelo).
 
 ### 4. Watcher autônomo (opcional)
 
