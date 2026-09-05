@@ -12,7 +12,7 @@ On error:
 
 This script only extracts and caches the first image as a JPEG.
 Classification (cover vs. ad, scan group logo detection) is done by the
-batch-processor agent with OpenCode's built-in `read` tool (the model's
+cover-reader agent with OpenCode's built-in `read` tool (the model's
 native vision), only when the orchestrator's `VISION_MODE=native`
 (see scripts/vision_check.py).
 

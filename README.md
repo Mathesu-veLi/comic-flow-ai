@@ -7,15 +7,19 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 ## Como funciona
 
 1. **Você** joga arquivos brutos em `input/`
-2. **O orquestrador** escaneia a fila e despacha lotes de até 10 arquivos para o `@batch-processor`
-3. **O batch-processor** executa o pipeline completo para cada arquivo:
-   - Extrai a capa e classifica com a visão nativa do modelo (**MiMo V2.6 Flash Free**) — detecção de anúncio e logo de grupo de scan; o orquestrador verifica a capacidade visual uma vez por sessão (`VISION_MODE`)
-   - Faz busca reversa da capa (SerpApi Google Lens → Stealth → OCR)
-   - Pesquisa individualmente em `dc.fandom.com`, `guiadosquadrinhos.com`, etc.
-   - Gera e valida o JSON de pesquisa
-   - Converte para CBZ com `ComicInfo.xml`
-   - Move para a pasta correta da biblioteca
-4. **O Komga** é notificado para rescanear a biblioteca
+2. **O orquestrador** escaneia a fila e processa lotes de até 10 arquivos do mesmo grupo
+3. Para cada lote, **scripts fazem o trabalho mecânico** e **subagentes só o que exige julgamento**:
+   - `preparar_lote.sh` — pula o que já foi processado, extrai as capas, baixa e interpreta o wikitext do fandom (em paralelo), monta as montagens de capa/código de barras e gera um *brief* por arquivo
+   - `@cover-reader` — **1 despacho por lote**, só visão: 2–3 `read`s nas montagens → `covers.json` → `gravar_sidecars.sh`
+   - `@issue-researcher` — **1 por arquivo, 3 em paralelo**: pesquisa e preenche o `pesquisa.json` e valida
+   - `converter_lote.sh` — valida o lote inteiro (bloqueia se houver erro) e converte em paralelo (2 jobs) com `ComicInfo.xml`
+4. **O orquestrador** limpa o `input/`, audita pastas e `series.json` e dispara o rescan do **Komga**
+
+```
+orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─┬─ @issue-researcher #1 ─┐
+                                                                         ├─ @issue-researcher #2 ─┼─ converter_lote.sh ─ limpar_input ─ Komga
+                                                                         └─ @issue-researcher #3 ─┘
+```
 
 ---
 
@@ -31,6 +35,8 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 │   ├── pesquisar.py             ← gerenciamento de JSONs de pesquisa
 │   ├── extrair_capa.py          ← extração de capa (classificação via `read`)
 │   ├── vision_check.py          ← detecta se o LLM aceita imagem (VISION_MODE)
+│   ├── lote.py                  ← preparar / wikitext / sidecars / converter (em lote)
+│   ├── trocar_modelo.py         ← troca o modelo dos agentes num lugar só
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
@@ -40,11 +46,12 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 │   └── research-workflow.md     ← protocolo de pesquisa do agente
 └── .opencode/
     ├── agents/
-    │   ├── orchestrator.md
-    │   └── batch-processor.md
+    │   ├── orchestrator.md      ← primário: fila, lote, limpeza
+    │   ├── cover-reader.md      ← subagente de visão (1 por lote)
+    │   └── issue-researcher.md  ← subagente de pesquisa (1 por arquivo)
     └── skills/
-        └── batch-processor/
-            └── SKILL.md
+        ├── cover-reading/       ← carregada sob demanda pelo cover-reader
+        └── issue-research/      ← carregada sob demanda pelo issue-researcher
 ```
 
 ```
@@ -101,11 +108,13 @@ No início de cada sessão o orquestrador roda:
 ./scripts/cli/vision_check.sh
 ```
 
-O resultado (`VISION_MODE=native|none`) vai na primeira linha do prompt de cada `@batch-processor`, que então usa `read` (native) ou pula todas as etapas de imagem (none), sem tentar contornar a falta de visão. Se o catálogo do OpenCode não souber classificar o modelo (`unknown`), o orquestrador faz um teste único com uma imagem gerada (`probe-make` / `probe-verify`). O resultado fica em cache por 12 h em `.data/cache/vision.json`; `--refresh` força nova checagem.
+O resultado (`VISION_MODE=native|none`) decide o fluxo do lote: `native` → o orquestrador despacha o `@cover-reader` (o único agente que olha imagens, via `read`); `none` → pula `@cover-reader` e as montagens, e os pesquisadores recebem `COVER_MODE=none` (título vem do `StoryTitle1`, sem contornos). Se o catálogo do OpenCode não souber classificar o modelo (`unknown`), o orquestrador faz um teste único com uma imagem gerada (`probe-make` / `probe-verify`). O resultado fica em cache por 12 h em `.data/cache/vision.json`; `--refresh` força nova checagem.
 
 **Se você instalou o plugin antes** (`opencode plugin github:gitawego/opencode-vision --global`), remova `"github:gitawego/opencode-vision"` do array `plugin` em `~/.config/opencode/opencode.json` e reinicie o OpenCode.
 
-**Trocar de modelo:** altere o `model:` em `.opencode/agents/*.md` e `opencode.json`; a próxima sessão revalida a visão sozinha (cache por modelo).
+**Trocar de modelo (somente gratuitos):** `./scripts/cli/trocar_modelo.sh <provider/model> [agente ...]` atualiza `.opencode/agents/*.md` e `opencode.json` e revalida a visão. Só aceita ids `*-free` (OpenCode Zen) ou `*:free` (OpenRouter); `--permitir-pago` força outro. Dá para usar modelos diferentes por agente (ex.: só o `cover-reader` precisa de visão). Fallbacks gratuitos sugeridos: `opencode/mimo-v2.5-free` (OpenCode Zen) e um modelo `:free` com visão no OpenRouter — confirme a modalidade de imagem com `./scripts/cli/vision_check.sh` depois de trocar.
+
+**Segurança:** os agentes têm `read` e `bash` negados para `config.py` (chaves de API). Isso reduz o risco, mas não é um sandbox.
 
 ### 4. SerpApi (opcional, mas recomendado)
 

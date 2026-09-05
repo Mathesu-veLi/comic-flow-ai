@@ -1,6 +1,6 @@
 # Research Workflow
 
-This document defines the step-by-step research protocol the `batch-processor` agent follows for every file. Each file is researched individually — never copy fields from one file to another in the same batch.
+This document defines the step-by-step research protocol the `@issue-researcher` agent follows for every file (cover reading is done by `@cover-reader`; field rules live in `.opencode/skills/issue-research/SKILL.md`). Each file is researched individually — never copy fields from one file to another in the same batch.
 
 ---
 
@@ -320,7 +320,7 @@ Before calling `pesquisar.py validar`, verify:
 - [ ] At least one URL in `fontes`
 - [ ] `nucleo` and `personagem` match the folder structure rules
 
-After batch validation passes, the **batch-processor** (Phase D) converts each file in the batch:
+After batch validation passes, the **orchestrator** converts the batch with `converter_lote.sh` (which runs, per file, the equivalent of):
 
 ```bash
 ./scripts/cli/converter_cbz.sh "<raw_file>" "<pesquisa.json>"

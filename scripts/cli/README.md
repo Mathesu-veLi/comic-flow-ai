@@ -18,7 +18,19 @@ Run once at the start of each agent session. Safe to call repeatedly.
 
 ---
 
-## Research phase (batch-processor subagent)
+## Batch pipeline (orchestrator + subagents — one script call per step)
+
+| Script | Purpose |
+|--------|---------|
+| `preparar_lote.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--sem-montagem]` | **Orchestrator, step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, one brief per file. Prints `MANIFEST=`, a per-file table, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/opencode/lotes/<id>/`. Exit 2 = some files `ERROR`. |
+| `wikitext_resumo.sh --prefix P N… [--title N=Title] [--out DIR]` | The wikitext step alone: readable per-issue cheat sheets (`StoryTitle1`, `Synopsis1` present/empty + text, credits, cover date, `Event`, parsed `Appearing1`). |
+| `gravar_sidecars.sh <manifest.json> <covers.json>` | **@cover-reader.** Validates the covers it transcribed (badge vs filename number, GTIN check digit, no barcode on scans) and writes `CACHE_CAPAS/<slug>.meta.json`. Prints `OK` / `MISMATCH` / `REEXTRACT` / `MISSING` per file. |
+| `converter_lote.sh <pesquisa.json>… [--jobs 2]` | **Orchestrator, last step.** `validar_json.sh` over exactly the batch (incl. cross-file consistency) → blocks on any error → converts in parallel (`--jobs 1` = serial). Prints `OK`/`SKIP`/`FAIL` per file and `TIMING:`. |
+| `trocar_modelo.sh [--permitir-pago] <provider/model> [agent…]` | Switch the agents' LLM in one place (free ids only by default) and re-check vision. |
+
+The per-file scripts below remain available for manual runs and for the `@cover-reader` fallback.
+
+## Research phase (per-file scripts)
 
 | Script | Purpose |
 |--------|---------|
@@ -65,7 +77,7 @@ Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** 
 3. **`read` can return the wrong image** (historically: two competing vision plugins and a SHA-256 byte cache, plus intermittent failures; the plugin was removed in favour of the model's native vision — see `vision_check.sh` — so re-measure how often this still happens before keeping every workaround below).
    Mitigate: ONE `read` per message; unique label + border color per image; verify the label **and** border colour
    before trusting the content; keep montages ≤ ~1400 px wide JPEG; on a suspected stale read, wait and retry with a
-   **newly written file name**. `describe_image` is denied for every agent (see `.opencode/agents/batch-processor.md`, *Vision mode*).
+   **newly written file name**. `describe_image` is denied for every agent (see `.opencode/skills/cover-reading/SKILL.md`).
    Single-image mode writes `<LABEL>.png` (not `.jpg`) — downscale for the read by re-saving under a **different**
    filename (e.g. `<LABEL>.jpg`): that changes both the name and the bytes, which is what breaks a stale `read`
    (re-marking the same source to the same path/label can keep returning the old image).
@@ -124,7 +136,7 @@ Phase D (after batch validation exits 0):
 
 ---
 
-## Conversion phase (end of each research batch — batch-processor Phase D)
+## Conversion phase (end of each batch — `converter_lote.sh` does this for the whole batch)
 
 | Script | Purpose |
 |--------|---------|
