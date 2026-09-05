@@ -37,13 +37,14 @@ Run this once before anything else. It creates the venv if missing and activates
    - `VISION_MODE=none` (exit 2) → the model cannot see images: never dispatch `@cover-reader`, run `preparar_lote.sh` with `--sem-montagem`, and give researchers `COVER_MODE=none`.
    - `VISION_MODE=unknown` (exit 3) → probe once: `vision_check.sh probe-make` (prints an image path) → `read` it once → `vision_check.sh probe-verify <the 5 characters>`; use the verified result.
    Never call `describe_image`.
-3. Scan `INPUT_DIR` for processable files. Ignore: `.tmp`, `.json`, `.log`, and any extension not in `.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`.
-4. Group files by series (subfolder or common filename prefix); files that don't fit a group go alone.
-5. Report the queue: total files, groups, estimated batches, `VISION_MODE`.
+3. **Queue status:** `./scripts/cli/fila.sh status`. The queue is derived from disk (nothing to sync): each raw is `novo` / `capa_lida` / `pesquisa_parcial` / `pesquisado` / `convertido`, so an interrupted session resumes exactly where it stopped. Files already `convertido` only need `limpar_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retentar`.
+4. Report the queue: pending files, groups, estimated batches, `VISION_MODE`.
 
 ## Batch pipeline (each batch = at most 10 files of one group; one batch at a time)
 
-Stamp each step: `echo "[t] $(date +%T) <step> start|end"`.
+**0. Next batch.** `./scripts/cli/fila.sh proximo` prints the group (the one furthest along first, then the biggest), up to 10 files sorted by issue number, and an `ARQUIVOS:` line to paste into step 1. Never build a batch by hand.
+
+Stamp each step: `echo "[t] $(date +%T) <step> start|end"`. After steps 3 and 4 also record the elapsed seconds so the history stays honest: `./scripts/cli/fila.sh tempo <lote id> capas|pesquisa <seconds>` (`preparar_lote.sh` and `converter_lote.sh` record theirs).
 
 **1. Prepare — one script call.**
 ```bash
@@ -62,7 +63,7 @@ Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`,
 ```
 MANIFEST=/tmp/opencode/lotes/<id>/manifest.json
 ```
-Wait for `COVERS DONE`. Any file it lists under `ERROR` leaves the batch and goes to `Items needing attention`.
+Wait for `COVERS DONE`. Any file it lists under `ERROR` leaves the batch: `./scripts/cli/fila.sh erro "<file>" "<reason>"` and add it to `Items needing attention`.
 
 **4. Research — `@issue-researcher`, one per file, in parallel.**
 Dispatch up to **3 at a time**, all `task` calls **in the same message** so they run concurrently; wait for all, then the next group. Each prompt is exactly:
@@ -70,14 +71,14 @@ Dispatch up to **3 at a time**, all `task` calls **in the same message** so they
 COVER_MODE=<sidecar|none>
 BRIEF=/tmp/opencode/lotes/<id>/brief_NN.md
 ```
-Each returns a short `RESULT` block. A file whose result is `ERROR` leaves the batch.
+Each returns a short `RESULT` block. A file whose result is `ERROR` leaves the batch (`fila.sh erro "<file>" "<reason>"`).
 If the first group's timestamps show the 3 researchers ran **one after another** (this OpenCode build serializes `task`), there is no loss versus a single subagent — keep going, and note it in the summary.
 
 **5. Validate + convert — one script call, for exactly this batch's JSONs.**
 ```bash
 ./scripts/cli/converter_lote.sh <json1> <json2> … [--jobs 2]
 ```
-It validates the whole batch (including the `--- consistência do lote ---` cross-file section), **blocks** on any error (`[ERRO]` → nothing is converted) and converts in parallel. `[AVISO]` lines must each be answered: fix them (re-dispatch the owning `@issue-researcher` with the exact validator text, **one retry per file**) or justify them in the summary. After a fix, re-run the same command. Never run `--batch <CACHE_PESQUISAS_DIR>` — that directory holds legacy JSONs that are not yours to fix. A convert `FAIL` goes to `Items needing attention` with its error line; `SKIP` (`Já processado`) is not a failure.
+It validates the whole batch (including the `--- consistência do lote ---` cross-file section), **blocks** on any error (`[ERRO]` → nothing is converted) and converts in parallel. `[AVISO]` lines must each be answered: fix them (re-dispatch the owning `@issue-researcher` with the exact validator text, **one retry per file**) or justify them in the summary. After a fix, re-run the same command. Never run `--batch <CACHE_PESQUISAS_DIR>` — that directory holds legacy JSONs that are not yours to fix. A convert `FAIL` is logged with `fila.sh erro` and goes to `Items needing attention` with its error line; `SKIP` (`Já processado`) is not a failure.
 
 **6. Batch report** (compact):
 ```
@@ -134,9 +135,14 @@ Run in this order; do not skip steps:
 2. [ ] `./scripts/cli/gerar_series_json.sh --audit` — must exit 0 (`sem arquivo: 0`). Every folder holding a CBZ needs a `series.json`; without it the folder is invisible to the router and to `migrar_pastas.sh`. Read-only, seconds.
 3. [ ] `./scripts/cli/migrar_pastas.sh --audit` — must exit 0 (`divergentes: 0`). The folder suffix must agree with `series.json` `volume`/`status`/`publication_run`. When research changes `year_end`, fix the **folder** with `migrar_pastas.sh`; never bend the JSON to a stale folder (`docs/research-workflow.md`, `year_end`).
 4. [ ] `./scripts/cli/komga_scan.sh`
-5. [ ] Full session summary:
+5. [ ] Informational audits — **never block the session**, never edit or delete anything because of them:
+   - `./scripts/cli/auditar_lacunas.sh` — report only holes in series touched this session (the user records accepted holes with `--ignorar`).
+   - `./scripts/cli/auditar_duplicatas.sh --rapido` — report any EXATO/NOME group that involves a file converted this session.
+   - `./scripts/cli/fila.sh historico` — one line with the median seconds per phase.
+6. [ ] Full session summary:
    - Total files processed / skipped / errored
    - New series/character/nucleus folders created
+   - Gaps / duplicates found in step 5 (or none)
    - Any items needing user attention
 
 If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention` — never omit them from the summary. Same for a non-zero exit on steps 2 or 3: run the matching `--apply`/`--dry-run` flow, re-audit, and report what changed.
