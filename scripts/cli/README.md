@@ -26,6 +26,10 @@ Run once at the start of each agent session. Safe to call repeatedly.
 | `wikitext_resumo.sh --prefix P N… [--title N=Title] [--out DIR]` | The wikitext step alone: readable per-issue cheat sheets (`StoryTitle1`, `Synopsis1` present/empty + text, credits, cover date, `Event`, parsed `Appearing1`). |
 | `gravar_sidecars.sh <manifest.json> <covers.json>` | **@cover-reader.** Validates the covers it transcribed (badge vs filename number, GTIN check digit, no barcode on scans) and writes `CACHE_CAPAS/<slug>.meta.json`. Prints `OK` / `MISMATCH` / `REEXTRACT` / `MISSING` per file. |
 | `converter_lote.sh <pesquisa.json>… [--jobs 2]` | **Orchestrator, last step.** `validar_json.sh` over exactly the batch (incl. cross-file consistency) → blocks on any error → converts in parallel (`--jobs 1` = serial). Prints `OK`/`SKIP`/`FAIL` per file and `TIMING:`. |
+| `fila.sh status\|proximo [--n 10] [--retentar]\|erro "<arq>" "<motivo>"\|tempo <lote> <fase> <s>\|historico\|limpar-erros` | **Orchestrator, start of each batch.** Resumable queue of `input/`; phase of each file is derived from disk. `proximo` picks the group furthest along (then the biggest), ≤10 files by issue number. Failures block a file after 2 tries; `historico` shows median seconds per phase. |
+| `auditar_lacunas.sh [--lib DIR] [--min 5] [--strict] \| --ignorar "<relpath>" 29-31,34` | Read-only: holes in numbered runs, mixed/narrow number padding, odd numbers, folders without `series.json`, stray files. Informational. |
+| `auditar_duplicatas.sh [--lib DIR] [--rapido] [--dist 10] [--limite 40]` | Read-only: exact (sha256), same-number (`#01` vs `#001`) and cover look-alike (dHash) duplicates, with a keep-suggestion. Never deletes. |
+| `testar.sh [-k expr]` | pytest regression suite (validator rules + helpers) on a fake config. |
 | `trocar_modelo.sh [--permitir-pago] <provider/model> [agent…]` | Switch the agents' LLM in one place (free ids only by default) and re-check vision. |
 
 The per-file scripts below remain available for manual runs and for the `@cover-reader` fallback.

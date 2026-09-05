@@ -36,6 +36,10 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── extrair_capa.py          ← extração de capa (classificação via `read`)
 │   ├── vision_check.py          ← detecta se o LLM aceita imagem (VISION_MODE)
 │   ├── lote.py                  ← preparar / wikitext / sidecars / converter (em lote)
+│   ├── fila.py                  ← fila retomável (fase derivada do disco) + histórico de tempos
+│   ├── biblioteca.py            ← helpers somente-leitura sobre a biblioteca em disco
+│   ├── auditar_lacunas.py       ← edições faltando, padding misto, nomes estranhos
+│   ├── auditar_duplicatas.py    ← duplicatas por bytes, por nome e por capa
 │   ├── trocar_modelo.py         ← troca o modelo dos agentes num lugar só
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
@@ -113,6 +117,15 @@ O resultado (`VISION_MODE=native|none`) decide o fluxo do lote: `native` → o o
 **Se você instalou o plugin antes** (`opencode plugin github:gitawego/opencode-vision --global`), remova `"github:gitawego/opencode-vision"` do array `plugin` em `~/.config/opencode/opencode.json` e reinicie o OpenCode.
 
 **Trocar de modelo (somente gratuitos):** `./scripts/cli/trocar_modelo.sh <provider/model> [agente ...]` atualiza `.opencode/agents/*.md` e `opencode.json` e revalida a visão. Só aceita ids `*-free` (OpenCode Zen) ou `*:free` (OpenRouter); `--permitir-pago` força outro. Dá para usar modelos diferentes por agente (ex.: só o `cover-reader` precisa de visão). Fallbacks gratuitos sugeridos: `opencode/mimo-v2.5-free` (OpenCode Zen) e um modelo `:free` com visão no OpenRouter — confirme a modalidade de imagem com `./scripts/cli/vision_check.sh` depois de trocar.
+
+### Fila, auditorias e testes
+
+O disco é a fonte de verdade: nada abaixo mantém um banco paralelo.
+
+- `./scripts/cli/fila.sh status|proximo` — a fase de cada arquivo do `input/` (`novo` → `capa_lida` → `pesquisa_parcial` → `pesquisado` → `convertido`) é **derivada** de sidecars, `pesquisa.json` e do CBZ já existente; só falhas (`fila_erros.json`, bloqueia após 2) e tempos por fase (`logs/lotes.jsonl`, `fila.sh historico`) são gravados. Sessão interrompida retoma de onde parou.
+- `./scripts/cli/auditar_lacunas.sh` — buracos em séries numeradas (≥5 edições; `Volume N` conta como edição N), padding de dígitos misto (o validador exige 3) e nomes estranhos. Buracos aceitos: `--ignorar "<pasta relativa>" 29-31,34` (gravado em `.data/lacunas_ignoradas.json`).
+- `./scripts/cli/auditar_duplicatas.sh [--rapido]` — mesmos bytes, mesmo número na mesma série (`#01` × `#001`) ou capa parecida (dHash); sugere qual manter, **nunca apaga**. Heurística: edição brasileira (Panini/Abril/Eaglemoss) > `DC Comics`, depois mais páginas, depois maior arquivo.
+- `pip install -r requirements-dev.txt && ./scripts/cli/testar.sh` — testes de regressão do validador (uma regra de negócio por teste) e dos helpers; usam um `config` falso e nunca tocam a biblioteca real. Rode após qualquer mudança em `pesquisar.py`/`constants.py`.
 
 **Segurança:** os agentes têm `read` e `bash` negados para `config.py` (chaves de API). Isso reduz o risco, mas não é um sandbox.
 
