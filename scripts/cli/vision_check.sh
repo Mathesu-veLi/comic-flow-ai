@@ -13,7 +13,7 @@
 #   VISION_SOURCE=cache|opencode-json|opencode-models|probe
 #
 # Exit: 0 native, 2 none, 3 unknown (run the probe), 1 error.
-# The orchestrator passes VISION_MODE to every @batch-processor; subagents never
+# The orchestrator passes VISION_MODE to every subagent that needs it; subagents never
 # re-detect it (no describe_image attempts, no OCR workarounds).
 
 set -uo pipefail

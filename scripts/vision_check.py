@@ -59,24 +59,25 @@ def _read_json(path: str) -> dict:
 
 
 def resolve_model(cli_model: str | None) -> str | None:
-    """The model that batch-processor really runs on."""
+    """The model that cover-reader (the only agent that looks at images) really runs on."""
     if cli_model:
         return cli_model
     if os.environ.get("OPENCODE_MODEL"):
         return os.environ["OPENCODE_MODEL"]
 
-    md = os.path.join(ROOT, ".opencode", "agents", "batch-processor.md")
-    try:
-        with open(md, encoding="utf-8") as f:
-            head = f.read(2000)
-        m = re.search(r"^model:\s*(\S+)\s*$", head, re.M)
-        if m:
-            return m.group(1)
-    except OSError:
-        pass
+    for name in ("cover-reader", "orchestrator"):
+        md = os.path.join(ROOT, ".opencode", "agents", f"{name}.md")
+        try:
+            with open(md, encoding="utf-8") as f:
+                head = f.read(2000)
+            m = re.search(r"^model:\s*(\S+)\s*$", head, re.M)
+            if m:
+                return m.group(1)
+        except OSError:
+            pass
 
     cfg = _read_json(os.path.join(ROOT, "opencode.json"))
-    agent = (cfg.get("agent") or {}).get("batch-processor") or {}
+    agent = (cfg.get("agent") or {}).get("cover-reader") or {}
     return agent.get("model") or cfg.get("model")
 
 

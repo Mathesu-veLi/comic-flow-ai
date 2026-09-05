@@ -11,34 +11,19 @@
   },
   "agent": {
     "orchestrator": {
-      "description": "Primary agent that scans the input folder, dispatches research+conversion batches of up to 10 files to batch-processor subagents, then runs post-conversion verify/cleanup and final summary.",
+      "description": "Primary agent: runs each batch (script prep → @cover-reader → parallel @issue-researcher → script convert), then post-conversion cleanup and summary.",
       "mode": "primary",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "permission": {
-        "read": "allow",
-        "edit": "allow",
-        "bash": "allow",
-        "webfetch": "allow",
-        "websearch": "allow",
-        "task": {
-          "*": "deny",
-          "batch-processor": "allow"
-        },
-        "describe_image": "deny"
-      }
+      "model": "opencode/mimo-v2.6-flash-free"
     },
-    "batch-processor": {
-      "description": "Subagent that researches up to 10 raw comic files and produces one validated pesquisa.json per file, then converts each to CBZ at the end of the batch.",
+    "cover-reader": {
+      "description": "Vision-only subagent: reads a prepared batch's cover/barcode montages and writes the cover sidecars.",
       "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "permission": {
-        "read": "allow",
-        "edit": "allow",
-        "bash": "allow",
-        "webfetch": "allow",
-        "websearch": "allow",
-        "describe_image": "deny"
-      }
+      "model": "opencode/mimo-v2.6-flash-free"
+    },
+    "issue-researcher": {
+      "description": "Researches ONE comic issue and produces one validated pesquisa.json; runs in parallel, one per file.",
+      "mode": "subagent",
+      "model": "opencode/mimo-v2.6-flash-free"
     }
   }
 }
