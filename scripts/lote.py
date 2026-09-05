@@ -40,6 +40,15 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
+def _record(lote: str, fase: str, seconds: float, **extra) -> None:
+    """Append a phase timing to LOGS_DIR/lotes.jsonl (best effort)."""
+    try:
+        from scripts.fila import registrar_tempo
+        registrar_tempo(lote, fase, seconds, extra)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _cfg():
     import config  # noqa: WPS433  (late: tests build their own config)
     return config
@@ -377,6 +386,7 @@ def cmd_preparar(args) -> int:
     else:
         log("READ_MONTAGES: none (every cover already has a sidecar)" if ready else "READ_MONTAGES: none")
     log(f"TIMING: extract+wikitext {t_extract:.1f}s · montages {t_montage:.1f}s · total {time.time() - t_all:.1f}s")
+    _record(lote_id, "preparar", time.time() - t_all, files=len(ready))
     return 0 if n["ERROR"] == 0 else 2
 
 
@@ -500,6 +510,9 @@ def cmd_converter(args) -> int:
     n = {s: sum(1 for r in results if r[1] == s) for s in ("OK", "SKIP", "FAIL")}
     log(f"CONVERTED={n['OK']} SKIPPED={n['SKIP']} FAILED={n['FAIL']} "
         f"TIMING: validate {t1 - t0:.1f}s · convert {time.time() - t1:.1f}s")
+    lote_id = time.strftime("%Y%m%d-%H%M%S")
+    _record(lote_id, "validar", t1 - t0, files=len(jsons))
+    _record(lote_id, "converter", time.time() - t1, files=len(pairs), jobs=args.jobs)
     return 0 if n["FAIL"] == 0 else 2
 
 
