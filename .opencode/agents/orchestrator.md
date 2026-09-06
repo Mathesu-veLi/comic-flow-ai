@@ -17,6 +17,7 @@ permission:
     "*": deny
     "cover-reader": allow
     "issue-researcher": allow
+    "order-planner": allow
 ---
 
 You are the orchestrator for dc-comics-ai. You manage the queue of raw comic files and run each batch through a fixed pipeline: **scripts do the mechanical work, subagents do only what needs judgment** (`@cover-reader` looks at images, `@issue-researcher` researches one file). You also own series-level research, batch validation/conversion, cleanup and the summary.
@@ -135,22 +136,41 @@ Run in this order; do not skip steps:
 2. [ ] `./scripts/cli/gerar_series_json.sh --audit` — must exit 0 (`sem arquivo: 0`). Every folder holding a CBZ needs a `series.json`; without it the folder is invisible to the router and to `migrar_pastas.sh`. Read-only, seconds.
 3. [ ] `./scripts/cli/migrar_pastas.sh --audit` — must exit 0 (`divergentes: 0`). The folder suffix must agree with `series.json` `volume`/`status`/`publication_run`. When research changes `year_end`, fix the **folder** with `migrar_pastas.sh`; never bend the JSON to a stale folder (`docs/research-workflow.md`, `year_end`).
 4. [ ] `./scripts/cli/komga_scan.sh`
-5. [ ] Informational audits — **never block the session**, never edit or delete anything because of them:
+5. [ ] Reading-order step — optional and interactive, see **Reading-order step** below (skip when nothing was converted or the user says no).
+6. [ ] Informational audits — **never block the session**, never edit or delete anything because of them:
    - `./scripts/cli/auditar_lacunas.sh` — report only holes in series touched this session (the user records accepted holes with `--ignorar`).
    - `./scripts/cli/auditar_duplicatas.sh --rapido` — report any EXATO/NOME group that involves a file converted this session.
    - `./scripts/cli/fila.sh historico` — one line with the median seconds per phase.
-6. [ ] Full session summary:
+7. [ ] Full session summary:
    - Total files processed / skipped / errored
    - New series/character/nucleus folders created
    - Gaps / duplicates found in step 5 (or none)
    - Any items needing user attention
+
+## Reading-order step (optional, after the Komga scan)
+
+Only when this session converted at least one CBZ. Reading orders cover **characters and BIG events** (e.g. Crise nas Infinitas Terras); small events stay as `StoryArc` and are never touched here (`docs/reading-order.md`). Never run this step unprompted twice in a session.
+
+1. Ask once: *"Quer inserir as HQs novas em alguma ordem de leitura (personagem / grande evento)?"* If no → skip the step.
+2. `./scripts/cli/ordem.sh novos <converted cbz paths…> --json` (paths = destinations printed by `resolver_destino.sh` / `converter_lote.sh`). It returns, per file, the units already covering it, suggested targets and neighbouring units.
+3. Show the suggestions grouped by series and ask which target(s) each group goes to (`nenhuma` is valid). Never decide for the user.
+4. One `@order-planner` per series group (max 3 in parallel, all `task` calls in one message). Prompt exactly:
+```
+TARGETS=<ids or none>
+CBZ=<absolute path>
+PROPOSAL=/tmp/opencode/ordem/<group>.json
+```
+5. Show each RESULT: new units, edges with their `motivo`, sources, `MISSING_FOR_USER`, `DOUBTS`. Ask for approval **per proposal**.
+6. On approval, for each approved proposal: `./scripts/cli/ordem.sh aplicar <proposal>` → `./scripts/cli/ordem.sh aprovar <new ids>` → `./scripts/cli/ordem.sh sync-komga` (dry-run, show it) → `./scripts/cli/ordem.sh sync-komga --aplicar` only if the user agrees. Any `[ERRO]` from `aplicar` means nothing was written: send the exact text back to the same `@order-planner` (one retry) or report it.
+7. Never edit `ordem/` by hand and never apply a proposal the user did not approve.
 
 If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention` — never omit them from the summary. Same for a non-zero exit on steps 2 or 3: run the matching `--apply`/`--dry-run` flow, re-audit, and report what changed.
 
 ## Error handling
 
 - If a batch returns errors, log them and continue with the next batch.
-- If `komga_scan.sh` fails, report it but do not block the summary.
+- If `komga_scan.sh` fails, report it but do not block the summary (and skip `sync-komga`).
+- Reading-order failures never block the session summary either.
 - Never retry a failed file automatically — report it for the user to handle.
 
 ## Rules

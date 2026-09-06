@@ -40,22 +40,27 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── biblioteca.py            ← helpers somente-leitura sobre a biblioteca em disco
 │   ├── auditar_lacunas.py       ← edições faltando, padding misto, nomes estranhos
 │   ├── auditar_duplicatas.py    ← duplicatas por bytes, por nome e por capa
+│   ├── ordem.py                 ← ordens de leitura (CLI); módulos ordem_grafo/disco/saidas/komga
 │   ├── trocar_modelo.py         ← troca o modelo dos agentes num lugar só
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
+├── ordem/                       ← grafo da ordem de leitura (JSON versionado)
 ├── docs/
 │   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
 │   ├── estrutura-pastas.md      ← regras de estrutura de pastas
+│   ├── reading-order.md         ← ordens de leitura (personagens e grandes eventos)
 │   └── research-workflow.md     ← protocolo de pesquisa do agente
 └── .opencode/
     ├── agents/
     │   ├── orchestrator.md      ← primário: fila, lote, limpeza
     │   ├── cover-reader.md      ← subagente de visão (1 por lote)
-    │   └── issue-researcher.md  ← subagente de pesquisa (1 por arquivo)
+    │   ├── issue-researcher.md  ← subagente de pesquisa (1 por arquivo)
+    │   └── order-planner.md     ← subagente de ordem de leitura (1 por série, opcional)
     └── skills/
         ├── cover-reading/       ← carregada sob demanda pelo cover-reader
-        └── issue-research/      ← carregada sob demanda pelo issue-researcher
+        ├── issue-research/      ← carregada sob demanda pelo issue-researcher
+        └── order-research/      ← carregada sob demanda pelo order-planner
 ```
 
 ```
@@ -172,6 +177,19 @@ python3 scripts/trigger_komga_scan.py
 ```
 
 ---
+
+### Ordens de leitura
+
+Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infinitas Terras); eventos pequenos continuam só como `StoryArc`. O grafo fica em `ordem/` (JSON) e vira listas `Ordem · <nome>` no Komga via API, sem mexer nos CBZs.
+
+```bash
+./scripts/cli/ordem.sh comecar "Lanterna Verde"   # o que ler/baixar primeiro (TEM / PARCIAL / FALTA)
+./scripts/cli/ordem.sh baixar  "Batman"           # só o que falta, na ordem
+./scripts/cli/ordem.sh gerar                      # .md, Mermaid, .cbl e vault do Obsidian em .data/ordem/
+./scripts/cli/ordem.sh sync-komga --aplicar       # cria/atualiza as listas no Komga
+```
+
+Detalhes, formato dos dados e fluxo pós-pipeline: `docs/reading-order.md`.
 
 ## Estrutura de pastas da biblioteca
 
