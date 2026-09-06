@@ -1,0 +1,108 @@
+{
+  "unidades": [
+    {
+      "id": "lv-amanhecer-esmeralda",
+      "titulo": "Lanterna Verde - Amanhecer Esmeralda",
+      "refs": [
+        {
+          "serie": "Lanterna Verde - Amanhecer Esmeralda",
+          "numeros": "1-6"
+        }
+      ],
+      "alvos": [
+        "hal-jordan"
+      ],
+      "requer": [],
+      "recomenda": [],
+      "data": "1989",
+      "motivo": "",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "lv-amanhecer-esmeralda-ii",
+      "titulo": "Lanterna Verde - Amanhecer Esmeralda II",
+      "refs": [
+        {
+          "serie": "Lanterna Verde - Amanhecer Esmeralda II",
+          "numeros": "1-6"
+        }
+      ],
+      "alvos": [
+        "hal-jordan"
+      ],
+      "requer": [
+        "lv-amanhecer-esmeralda"
+      ],
+      "recomenda": [],
+      "data": "1991",
+      "motivo": "Continuação direta da origem de Hal Jordan",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "lv-crepusculo-esmeralda",
+      "titulo": "Lanterna Verde - Crepúsculo Esmeralda",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "48-50"
+        }
+      ],
+      "alvos": [
+        "hal-jordan"
+      ],
+      "requer": [
+        "lv-amanhecer-esmeralda-ii",
+        "superman-reino-e-retorno"
+      ],
+      "recomenda": [],
+      "data": "1994",
+      "motivo": "Coast City é destruída pelo Cyborg Superman e Hal cai",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "lv-a-noite-final",
+      "titulo": "A Noite Final",
+      "refs": [
+        {
+          "serie": "The Final Night",
+          "numeros": "1-4"
+        }
+      ],
+      "alvos": [
+        "hal-jordan"
+      ],
+      "requer": [
+        "lv-crepusculo-esmeralda"
+      ],
+      "recomenda": [],
+      "data": "1996",
+      "motivo": "Hal já é Parallax; o evento resolve esse arco",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "lv-renascimento",
+      "titulo": "Lanterna Verde - Renascimento",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Renascimento"
+        }
+      ],
+      "alvos": [
+        "hal-jordan"
+      ],
+      "requer": [
+        "lv-a-noite-final"
+      ],
+      "recomenda": [],
+      "data": "2004",
+      "motivo": "Renascimento explica Parallax e devolve Hal",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    }
+  ]
+}

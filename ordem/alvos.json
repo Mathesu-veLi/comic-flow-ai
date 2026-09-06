@@ -1,0 +1,61 @@
+{
+  "alvos": [
+    {
+      "id": "batman",
+      "tipo": "personagem",
+      "nome": "Batman (Bruce Wayne)",
+      "personagens": [
+        "Bruce Wayne"
+      ],
+      "aliases": [
+        "batman",
+        "bruce wayne"
+      ]
+    },
+    {
+      "id": "hal-jordan",
+      "tipo": "personagem",
+      "nome": "Lanterna Verde (Hal Jordan)",
+      "personagens": [
+        "Hal Jordan"
+      ],
+      "aliases": [
+        "lanterna verde",
+        "hal jordan"
+      ]
+    },
+    {
+      "id": "oliver-queen",
+      "tipo": "personagem",
+      "nome": "Arqueiro Verde (Oliver Queen)",
+      "personagens": [
+        "Oliver Queen"
+      ],
+      "aliases": [
+        "arqueiro verde",
+        "oliver queen"
+      ]
+    },
+    {
+      "id": "clark-kent",
+      "tipo": "personagem",
+      "nome": "Superman (Clark Kent)",
+      "personagens": [
+        "Clark Kent"
+      ],
+      "aliases": [
+        "superman",
+        "clark kent"
+      ]
+    },
+    {
+      "id": "crise-nas-infinitas-terras",
+      "tipo": "evento",
+      "escopo": "grande",
+      "nome": "Crise nas Infinitas Terras",
+      "aliases": [
+        "crisis on infinite earths"
+      ]
+    }
+  ]
+}

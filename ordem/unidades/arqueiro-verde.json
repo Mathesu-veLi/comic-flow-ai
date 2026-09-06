@@ -1,0 +1,46 @@
+{
+  "unidades": [
+    {
+      "id": "arqueiro-verde-morte-de-oliver",
+      "titulo": "Arqueiro Verde - A morte de Oliver Queen",
+      "refs": [
+        {
+          "serie": "Arqueiro Verde",
+          "volume": "1988",
+          "numeros": "101"
+        }
+      ],
+      "alvos": [
+        "oliver-queen"
+      ],
+      "requer": [],
+      "recomenda": [],
+      "data": "1995",
+      "motivo": "",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "arqueiro-verde-quiver",
+      "titulo": "Arqueiro Verde - Aljava (Quiver)",
+      "refs": [
+        {
+          "serie": "Arqueiro Verde",
+          "volume": "2001",
+          "numeros": "1-10"
+        }
+      ],
+      "alvos": [
+        "oliver-queen"
+      ],
+      "requer": [
+        "arqueiro-verde-morte-de-oliver"
+      ],
+      "recomenda": [],
+      "data": "2001",
+      "motivo": "Retorno de Oliver Queen depois da morte",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "unidades": [
+    {
+      "id": "batman-ano-um",
+      "titulo": "Batman - Ano Um",
+      "refs": [
+        {
+          "obra": "Batman - Ano Um"
+        }
+      ],
+      "alvos": [
+        "batman"
+      ],
+      "requer": [],
+      "recomenda": [],
+      "data": "1987",
+      "motivo": "",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "batman-morte-em-familia",
+      "titulo": "Batman - Morte em Família",
+      "refs": [
+        {
+          "obra": "Batman - Morte em Familia"
+        }
+      ],
+      "alvos": [
+        "batman"
+      ],
+      "requer": [],
+      "recomenda": [
+        "batman-ano-um"
+      ],
+      "data": "1988",
+      "motivo": "",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "batman-hush",
+      "titulo": "Batman - Silêncio (Hush)",
+      "refs": [
+        {
+          "serie": "Batman",
+          "volume": "1940",
+          "numeros": "608-619"
+        }
+      ],
+      "alvos": [
+        "batman"
+      ],
+      "requer": [],
+      "recomenda": [],
+      "data": "2002",
+      "motivo": "",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "batman-sob-o-capuz",
+      "titulo": "Batman - Sob o Capuz",
+      "refs": [
+        {
+          "serie": "Batman",
+          "volume": "1940",
+          "numeros": "635-641,645-650"
+        },
+        {
+          "serie": "Batman",
+          "volume": "1940",
+          "anuais": "25"
+        }
+      ],
+      "alvos": [
+        "batman"
+      ],
+      "requer": [
+        "batman-morte-em-familia",
+        "arqueiro-verde-quiver",
+        "superman-reino-e-retorno"
+      ],
+      "recomenda": [
+        "batman-hush"
+      ],
+      "data": "2005-12",
+      "motivo": "Bruce conversa com Oliver Queen e Clark Kent sobre como morreram e voltaram; Jason Todd morreu em Morte em Família",
+      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    }
+  ]
+}
