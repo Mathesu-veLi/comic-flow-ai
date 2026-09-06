@@ -10,6 +10,7 @@ import pytest
 
 from scripts import ordem_disco as disco
 from scripts import ordem_grafo as g
+from scripts import ordem_komga as kg
 from scripts import ordem_saidas as out
 
 FONTE = "teste"
@@ -166,3 +167,37 @@ def test_saidas(lib, tmp_path):
     escritos = out.gerar_tudo(d, [c], res, str(tmp_path / "saida"))
     assert "a.md" in escritos and os.path.isfile(tmp_path / "saida" / "vault" / "fim.md")
     assert "[[raiz]]" in (tmp_path / "saida" / "vault" / "fim.md").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- Komga
+class FakeKomga:
+    def __init__(self, livros, listas=None):
+        self.livros, self.listas, self.escritas = livros, listas or [], []
+
+    def __call__(self, metodo, url, corpo):
+        if "/api/v1/books" in url:
+            pg = int(url.split("page=")[1].split("&")[0])
+            return {"content": self.livros[pg * 2:(pg + 1) * 2], "last": (pg + 1) * 2 >= len(self.livros)}
+        if metodo == "GET" and "/api/v1/readlists" in url:
+            return {"content": self.listas}
+        self.escritas.append((metodo, url, json.loads(corpo)))
+        return {}
+
+
+def test_komga_sync(lib):
+    d, res, c = consulta_exemplo(lib)
+    c["linhas"][0]["itens"][0]["rel"] = "Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz"
+    livros = [{"id": f"b{i}", "url": f"/mnt/x/DC Comics/pasta{i}/f.cbz"} for i in range(4)]
+    livros.append({"id": "B", "url": "/mnt/x/DC Comics/Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz"})
+    fake = FakeKomga(livros)
+    cli_ = kg.Cliente("http://k", "key", fake)
+    mapa = kg.mapear_livros(cli_, "lib", "DC Comics")
+    assert mapa["Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz"] == "B"
+    assert kg.sincronizar(cli_, [c], mapa)[0].startswith("CRIAR") and not fake.escritas
+    assert kg.sincronizar(cli_, [c], mapa, aplicar=True) and fake.escritas[0][0] == "POST"
+    assert fake.escritas[0][2]["name"] == "Ordem · Alvo A" and fake.escritas[0][2]["bookIds"] == ["B"]
+    fake.listas = [{"id": "L1", "name": "Ordem · Alvo A", "bookIds": ["B"], "ordered": True}]
+    assert kg.sincronizar(cli_, [c], mapa, aplicar=True)[0].startswith("IGUAL")
+    fake.listas[0]["bookIds"] = ["Z"]
+    kg.sincronizar(cli_, [c], mapa, aplicar=True)
+    assert fake.escritas[-1][0] == "PATCH" and fake.escritas[-1][1].endswith("/L1")
