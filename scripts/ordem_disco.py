@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts import biblioteca as bib  # noqa: E402
-from scripts.ordem_grafo import itens_da_unidade, norm  # noqa: E402
+from scripts.ordem_grafo import edicoes_da_unidade, itens_de_refs, norm  # noqa: E402
 
 YEAR_SUFFIX = re.compile(r"\s*\((\d{4})(?:-\d{0,4})?\)\s*$")
 NUM_OK = re.compile(r"^\d+(?:\.\d+)?$")
@@ -108,14 +108,30 @@ def indexar(root: str) -> Indice:
     return Indice(entradas)
 
 
-def resolver_unidade(unit: dict, indice: Indice) -> dict:
-    """{'estado': tem|parcial|falta, 'faltam': [labels], 'itens': [{... 'path'|None}]}."""
+def _resolver_edicao(refs: list, indice: Indice) -> dict:
     itens, faltam = [], []
-    for item in itens_da_unidade(unit):
+    for item in itens_de_refs(refs):
         e = indice.casar(item)
         itens.append({**item, "path": e["path"] if e else None, "rel": e["rel"] if e else None})
         if not e:
             faltam.append(item["rotulo"])
     tem = len(itens) - len(faltam)
     estado = "tem" if itens and not faltam else ("falta" if tem == 0 else "parcial")
-    return {"estado": estado, "faltam": faltam, "itens": itens}
+    return {"estado": estado, "faltam": faltam, "itens": itens, "_tem": tem}
+
+
+def resolver_unidade(unit: dict, indice: Indice) -> dict:
+    """{'estado','faltam','itens','edicao'} — picks the first COMPLETE edition (main, then `alternativas`);
+    when none is complete, the one with most items on disk (ties: the main edition)."""
+    melhor, rotulo = None, "principal"
+    for nome, refs in edicoes_da_unidade(unit):
+        res = _resolver_edicao(refs, indice)
+        if res["estado"] == "tem":
+            melhor, rotulo = res, nome
+            break
+        if melhor is None or res["_tem"] > melhor["_tem"]:
+            melhor, rotulo = res, nome
+    melhor = dict(melhor)
+    melhor.pop("_tem", None)
+    melhor["edicao"] = rotulo
+    return melhor
