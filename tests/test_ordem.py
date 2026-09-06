@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 
+from scripts import ordem_disco as disco
 from scripts import ordem_grafo as g
 
 FONTE = "teste"
@@ -105,3 +106,38 @@ def test_resolver_alvo_por_apelido():
     d = dados_de([unit("x")])
     d["alvos"]["a"]["aliases"] = ["Lanterna Verde"]
     assert g.resolver_alvo(d, "lanterna  VERDE") == "a" and g.resolver_alvo(d, "nada") is None
+
+
+# ---------------------------------------------------------------- disk matching
+@pytest.fixture
+def lib(tmp_path):
+    root = str(tmp_path / "DC Comics")
+    make_cbz(root, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz",
+             {"Series": "Batman", "Volume": "1940", "Number": "635", "Characters": "Bruce Wayne, Jason Todd"})
+    make_cbz(root, "Batman/Bruce Wayne/Batman (1940-2011)/Batman Annual #25.cbz",
+             {"Series": "Batman", "Volume": "1940", "Number": "25", "Format": "Annual"})
+    make_cbz(root, "Batman/Bruce Wayne/_oneshots/Batman - Ano Um (2005).cbz", {"Series": "Batman - Ano Um", "Year": "2005"})
+    make_cbz(root, "Arqueiro Verde/Arqueiro Verde (1988-1998)/Arqueiro Verde #114.cbz")  # no ComicInfo: names only
+    make_cbz(root, "_oneshots/The Final Night #002.cbz")  # numbered one-shot, series only in the file name
+    return root
+
+
+def test_indexar_e_casar(lib):
+    idx = disco.indexar(lib)
+    assert idx.casar({"tipo": "issue", "serie": "Batman", "volume": "1940", "numero": "635", "anual": False})
+    assert not idx.casar({"tipo": "issue", "serie": "Batman", "volume": "2025", "numero": "635", "anual": False})
+    assert idx.casar({"tipo": "issue", "serie": "Batman", "volume": None, "numero": "25", "anual": True})
+    assert not idx.casar({"tipo": "issue", "serie": "Batman", "volume": None, "numero": "25", "anual": False})
+    assert idx.casar({"tipo": "obra", "obra": "batman ano um", "ano": 2005})
+    assert not idx.casar({"tipo": "obra", "obra": "Batman - Ano Um", "ano": 1987})
+    assert idx.casar({"tipo": "issue", "serie": "Arqueiro Verde", "volume": "1988", "numero": "114", "anual": False})
+    assert idx.casar({"tipo": "issue", "serie": "The Final Night", "volume": None, "numero": "2", "anual": False})
+
+
+def test_resolver_unidade_estados(lib):
+    idx = disco.indexar(lib)
+    u = unit("x", refs=[{"serie": "Batman", "volume": "1940", "numeros": "635-636"}])
+    r = disco.resolver_unidade(u, idx)
+    assert r["estado"] == "parcial" and r["faltam"] == ["Batman (1940) #636"]
+    assert disco.resolver_unidade(unit("y", refs=[{"serie": "Batman", "numeros": "635"}]), idx)["estado"] == "tem"
+    assert disco.resolver_unidade(unit("z", refs=[{"serie": "Nada", "numeros": "1"}]), idx)["estado"] == "falta"
