@@ -10,6 +10,7 @@ import pytest
 
 from scripts import ordem_disco as disco
 from scripts import ordem_grafo as g
+from scripts import ordem_saidas as out
 
 FONTE = "teste"
 
@@ -141,3 +142,27 @@ def test_resolver_unidade_estados(lib):
     assert r["estado"] == "parcial" and r["faltam"] == ["Batman (1940) #636"]
     assert disco.resolver_unidade(unit("y", refs=[{"serie": "Batman", "numeros": "635"}]), idx)["estado"] == "tem"
     assert disco.resolver_unidade(unit("z", refs=[{"serie": "Nada", "numeros": "1"}]), idx)["estado"] == "falta"
+
+
+# ---------------------------------------------------------------- views
+def consulta_exemplo(lib):
+    d = dados_de([unit("raiz", titulo="Raiz", refs=[{"serie": "Batman", "volume": "1940", "numeros": "635"}], data="1990"),
+                  unit("fim", titulo="Fim", refs=[{"serie": "Batman", "numeros": "700"}], requer=["raiz"], motivo="m")])
+    idx = disco.indexar(lib)
+    res = lambda u: disco.resolver_unidade(u, idx)  # noqa: E731
+    return d, res, g.montar_consulta(d, "a", res)
+
+
+def test_saidas(lib, tmp_path):
+    d, res, c = consulta_exemplo(lib)
+    txt = out.render_texto(c)
+    assert "TEM" in txt and "FALTA" in txt and "Primeiro a baixar: Fim" in txt
+    assert "Batman #700" in out.render_baixar(c) and "Raiz" not in out.render_baixar(c)
+    md = out.render_checklist_md(c)
+    assert "1. [x] **Raiz**" in md and "2. [ ] **Fim**" in md
+    assert "raiz --> fim" in out.render_mermaid(c)
+    cbl = out.render_cbl(c)
+    assert '<Book Series="Batman" Number="635" Volume="1940" />' in cbl and "<Name>Ordem · Alvo A</Name>" in cbl
+    escritos = out.gerar_tudo(d, [c], res, str(tmp_path / "saida"))
+    assert "a.md" in escritos and os.path.isfile(tmp_path / "saida" / "vault" / "fim.md")
+    assert "[[raiz]]" in (tmp_path / "saida" / "vault" / "fim.md").read_text(encoding="utf-8")
