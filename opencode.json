@@ -24,6 +24,11 @@
       "description": "Researches ONE comic issue and produces one validated pesquisa.json; runs in parallel, one per file.",
       "mode": "subagent",
       "model": "opencode/mimo-v2.6-flash-free"
+    },
+    "order-planner": {
+      "description": "Places new comics in the reading-order graph (characters and big events): researches chronology and prerequisites and writes ONE proposal; never edits ordem/.",
+      "mode": "subagent",
+      "model": "opencode/mimo-v2.6-flash-free"
     }
   }
 }

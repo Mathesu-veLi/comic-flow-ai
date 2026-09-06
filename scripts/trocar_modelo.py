@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AGENTS = ("orchestrator", "cover-reader", "issue-researcher")
+AGENTS = ("orchestrator", "cover-reader", "issue-researcher", "order-planner")
 
 
 def is_free(model: str) -> bool:
