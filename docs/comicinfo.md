@@ -89,6 +89,8 @@ Brazilian collected editions (Sagas, DC Deluxe, Lendas) use the era of the **ori
 Used for crossover events where the issue has a number in the event numbering as well as the series numbering.
 Example: an issue with `Series: "Batman"`, `Number: "497"` might have `AlternateSeries: "Knightfall"`, `AlternateNumber: "11"`.
 
+> Komga turns **every** `AlternateSeries` value into a read list too (same mechanism as `StoryArc`). The pipeline leaves the field empty; do not fill it for reading orders — those live in `ordem/` (`docs/reading-order.md`).
+
 ### `StoryArc` / `StoryArcNumber`
 Filled **only when the issue is a verified part of a multi-series event/crossover** — this field is
 what generates Komga reading lists, and reading lists are only useful for events that span several
