@@ -1,0 +1,107 @@
+"""Tests for the reading-order graph (model, disk matching, views, Komga sync, CLI)."""
+
+import copy
+import io
+import json
+import os
+import zipfile
+
+import pytest
+
+from scripts import ordem_grafo as g
+
+FONTE = "teste"
+
+
+def unit(uid, titulo=None, refs=None, alvos=("a",), requer=(), recomenda=(), data="", motivo="", status="proposto"):
+    return {"id": uid, "titulo": titulo or uid, "refs": refs or [{"serie": "S", "numeros": "1"}],
+            "alvos": list(alvos), "requer": list(requer), "recomenda": list(recomenda), "data": data,
+            "motivo": motivo, "fonte": FONTE, "status": status}
+
+
+def dados_de(units, alvos=None):
+    alvos = alvos or {"a": {"id": "a", "tipo": "personagem", "nome": "Alvo A", "personagens": ["Alvo A"]}}
+    return {"alvos": copy.deepcopy(alvos), "unidades": {u["id"]: {**u, "_arquivo": "t"} for u in units}, "erros": []}
+
+
+def write_json(path, payload):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False)
+
+
+def make_cbz(root, rel, info=None):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("001.jpg", b"x")
+        if info:
+            body = "".join(f"<{k}>{v}</{k}>" for k, v in info.items())
+            zf.writestr("ComicInfo.xml", f"<ComicInfo>{body}</ComicInfo>")
+    return path
+
+
+# ---------------------------------------------------------------- graph model
+def test_expandir_numeros():
+    assert g.expandir_numeros("635-637, 645") == ["635", "636", "637", "645"]
+    assert g.expandir_numeros("007") == ["7"]
+    assert g.expandir_numeros("0.5") == ["0.5"]
+    for bad in ("a", "5-3", "1-2000", "0.5-3", ""):
+        with pytest.raises(ValueError):
+            g.expandir_numeros(bad)
+
+
+def test_validar_ok_and_errors():
+    ok = dados_de([unit("x"), unit("y", requer=["x"], motivo="porque")])
+    assert g.validar(ok) == ([], [])
+    cases = {
+        "sem motivo": unit("y", requer=["x"]),
+        "requer inexistente": unit("y", requer=["zzz"], motivo="m"),
+        "alvo inexistente": unit("y", alvos=["nope"]),
+        "ref ruim": unit("y", refs=[{"serie": "S"}]),
+        "sem fonte": {**unit("y"), "fonte": ""},
+        "status ruim": unit("y", status="talvez"),
+        "data ruim": unit("y", data="87"),
+        "id ruim": unit("Y Z"),
+        "ambos": unit("y", requer=["x"], recomenda=["x"], motivo="m"),
+    }
+    for nome, bad in cases.items():
+        erros, _ = g.validar(dados_de([unit("x"), bad]))
+        assert erros, nome
+
+
+def test_validar_ciclo_e_evento_pequeno():
+    ciclo = dados_de([unit("x", requer=["y"], motivo="m"), unit("y", requer=["x"], motivo="m")])
+    assert any("ciclo" in e for e in g.validar(ciclo)[0])
+    alvos = {"e": {"id": "e", "tipo": "evento", "nome": "Evento"}}
+    erros, _ = g.validar(dados_de([unit("x", alvos=["e"])], alvos))
+    assert any("escopo" in e for e in erros)
+
+
+def test_fecho_ordem_e_bloqueadores():
+    d = dados_de([
+        unit("raiz", alvos=(), data="1990"),
+        unit("meio", alvos=(), requer=["raiz"], motivo="m", data="1995"),
+        unit("fim", requer=["meio"], motivo="m", data="2000"),
+        unit("solta", alvos=(), data="1980"),
+        unit("extra", alvos=(), recomenda=["solta"], data="1999"),
+    ])
+    assert g.fecho(d, "a") == {"fim": 0, "meio": 1, "raiz": 2}
+    assert g.fecho(d, "a", profundidade=1) == {"fim": 0, "meio": 1}
+    assert g.ordenar(d, ["fim", "meio", "raiz"]) == ["raiz", "meio", "fim"]
+    fake = lambda u: {"estado": "falta" if u["id"] != "raiz" else "tem", "faltam": ["x"], "itens": []}  # noqa: E731
+    c = g.montar_consulta(d, "a", fake)
+    assert [ln["id"] for ln in c["linhas"]] == ["raiz", "meio", "fim"]
+    assert c["bloqueadores"] == ["meio"] and c["resumo"]["falta"] == 2
+    assert [ln["papel"] for ln in c["linhas"]] == ["pré-requisito", "pré-requisito", "alvo"]
+
+
+def test_ordenar_desempata_por_data_e_id():
+    d = dados_de([unit("b", data="2000"), unit("a", data="2000"), unit("c", data="1999")])
+    assert g.ordenar(d, ["a", "b", "c"]) == ["c", "a", "b"]
+
+
+def test_resolver_alvo_por_apelido():
+    d = dados_de([unit("x")])
+    d["alvos"]["a"]["aliases"] = ["Lanterna Verde"]
+    assert g.resolver_alvo(d, "lanterna  VERDE") == "a" and g.resolver_alvo(d, "nada") is None
