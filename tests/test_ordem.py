@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 
+from scripts import ordem as cli
 from scripts import ordem_disco as disco
 from scripts import ordem_grafo as g
 from scripts import ordem_komga as kg
@@ -201,3 +202,83 @@ def test_komga_sync(lib):
     fake.listas[0]["bookIds"] = ["Z"]
     kg.sincronizar(cli_, [c], mapa, aplicar=True)
     assert fake.escritas[-1][0] == "PATCH" and fake.escritas[-1][1].endswith("/L1")
+
+
+# ---------------------------------------------------------------- CLI
+@pytest.fixture
+def ordem_dir(tmp_path):
+    base = str(tmp_path / "ordem")
+    write_json(os.path.join(base, "alvos.json"), {"alvos": [
+        {"id": "a", "tipo": "personagem", "nome": "Alvo A", "personagens": ["Jason Todd"]}]})
+    write_json(os.path.join(base, "unidades", "t.json"), {"unidades": [unit("raiz")]})
+    return base
+
+
+def run(argv, capsys):
+    import sys
+    old = sys.argv
+    sys.argv = ["ordem.py", *argv]
+    try:
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+    finally:
+        sys.argv = old
+    cap = capsys.readouterr()
+    return exc.value.code, cap.out, cap.err
+
+
+def proposta(tmp_path, units, destino="novo"):
+    p = tmp_path / "prop.json"
+    p.write_text(json.dumps({"destino": destino, "unidades": units}), encoding="utf-8")
+    return str(p)
+
+
+def test_cli_aplicar_e_aprovar(ordem_dir, tmp_path, capsys):
+    novo = {**unit("filha", requer=["raiz"], motivo="m"), "status": "aprovado"}
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, [novo]), "--dry-run"], capsys)
+    assert code == 0 and not os.path.exists(os.path.join(ordem_dir, "unidades", "novo.json"))
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, [novo])], capsys)
+    saved = json.load(open(os.path.join(ordem_dir, "unidades", "novo.json"), encoding="utf-8"))
+    assert code == 0 and saved["unidades"][0]["status"] == "proposto"  # status is forced to proposto
+    code, *_ = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, [novo])], capsys)
+    assert code == 0  # identical re-apply is idempotent
+    code, _, err = run(["--ordem-dir", ordem_dir, "aprovar", "filha"], capsys)
+    saved = json.load(open(os.path.join(ordem_dir, "unidades", "novo.json"), encoding="utf-8"))
+    assert code == 0 and saved["unidades"][0]["status"] == "aprovado"
+
+
+def test_cli_aplicar_rejeita_sem_gravar(ordem_dir, tmp_path, capsys):
+    dup = unit("raiz", titulo="outra coisa")
+    ciclo = [unit("p", requer=["q"], motivo="m"), unit("q", requer=["p"], motivo="m")]
+    for ruim in ([dup], ciclo, [unit("z", alvos=["nada"])]):
+        code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, ruim)], capsys)
+        assert code == 1 and "Nada foi gravado" in err
+    assert not os.path.exists(os.path.join(ordem_dir, "unidades", "novo.json"))
+
+
+def test_cli_comecar_e_novos(ordem_dir, lib, capsys):
+    code, so, _ = run(["--ordem-dir", ordem_dir, "--lib", lib, "comecar", "alvo a"], capsys)
+    assert code == 0 and "Para começar: Alvo A" in so
+    code, so, _ = run(["--ordem-dir", ordem_dir, "--lib", lib, "comecar", "inexistente"], capsys)
+    assert code == 1
+    cbz = os.path.join(lib, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz")
+    code, so, _ = run(["--ordem-dir", ordem_dir, "--lib", lib, "novos", cbz, "--json"], capsys)
+    r = json.loads(so)[0]
+    assert r["sugestoes"] == [{"alvo": "a", "motivo": "personagem Jason Todd"}]
+
+
+def test_cli_aplicar_edicoes(ordem_dir, tmp_path, capsys):
+    novo = unit("antes", alvos=["a"])
+    prop = tmp_path / "prop.json"
+    edit = {"id": "raiz", "add_requer": ["antes"], "motivo": "antes vem primeiro"}
+    prop.write_text(json.dumps({"destino": "novo", "unidades": [novo], "edicoes": [edit]}), encoding="utf-8")
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", str(prop)], capsys)
+    assert code == 0 and "1 editada(s)" in so
+    raiz = json.load(open(os.path.join(ordem_dir, "unidades", "t.json"), encoding="utf-8"))["unidades"][0]
+    assert raiz["requer"] == ["antes"] and raiz["motivo"] == "antes vem primeiro"
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", str(prop)], capsys)  # idempotent
+    assert code == 0 and "0 editada(s)" in so
+    bad = {"destino": "novo", "unidades": [], "edicoes": [{"id": "raiz", "titulo": "x"}, {"id": "nada"}]}
+    prop.write_text(json.dumps(bad), encoding="utf-8")
+    code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", str(prop)], capsys)
+    assert code == 1 and "não permitidos" in err and "não existe" in err
