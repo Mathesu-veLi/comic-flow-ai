@@ -1,7 +1,6 @@
-"""Tests for the reading-order graph (model, disk matching, views, Komga sync, CLI)."""
+"""Tests for the reading-order model v2 (tracks + checkpoints), disk matching, views, Komga sync and CLI."""
 
 import copy
-import io
 import json
 import os
 import zipfile
@@ -15,17 +14,32 @@ from scripts import ordem_komga as kg
 from scripts import ordem_saidas as out
 
 FONTE = "teste"
+ALVO_A = {"id": "a", "tipo": "personagem", "nome": "Alvo A", "personagens": ["Jason Todd"]}
+ALVO_B = {"id": "b", "tipo": "personagem", "nome": "Alvo B", "personagens": ["Bruce Wayne"]}
 
 
-def unit(uid, titulo=None, refs=None, alvos=("a",), requer=(), recomenda=(), data="", motivo="", status="proposto"):
+def unit(uid, titulo=None, refs=None, precisa=(), data="", motivo="", status="proposto", fonte=FONTE, **extra):
     return {"id": uid, "titulo": titulo or uid, "refs": refs or [{"serie": "S", "numeros": "1"}],
-            "alvos": list(alvos), "requer": list(requer), "recomenda": list(recomenda), "data": data,
-            "motivo": motivo, "fonte": FONTE, "status": status}
+            "precisa": list(precisa), "data": data, "motivo": motivo, "fonte": fonte, "status": status, **extra}
 
 
-def dados_de(units, alvos=None):
-    alvos = alvos or {"a": {"id": "a", "tipo": "personagem", "nome": "Alvo A", "personagens": ["Alvo A"]}}
-    return {"alvos": copy.deepcopy(alvos), "unidades": {u["id"]: {**u, "_arquivo": "t"} for u in units}, "erros": []}
+def pre(trilha, ate, tipo="contexto", motivo="m", **kw):
+    return {"trilha": trilha, "ate": ate, "tipo": tipo, "motivo": motivo, **kw}
+
+
+def dados_de(units, trilhas, alvos=None):
+    alvos = alvos or {"a": ALVO_A, "b": ALVO_B}
+    return {"alvos": copy.deepcopy(alvos), "unidades": {u["id"]: {**u, "_arquivo": "t"} for u in units},
+            "trilhas": {k: list(v) for k, v in trilhas.items()}, "erros": []}
+
+
+def mundo():
+    """B: b1 b2 b3.  A: a1, a2 (needs B up to b2), a3."""
+    return dados_de(
+        [unit("b1", titulo="B um"), unit("b2", titulo="B dois"), unit("b3", titulo="B três"),
+         unit("a1", titulo="A um"), unit("a2", titulo="A dois", precisa=[pre("b", "b2", "gatilho")]),
+         unit("a3", titulo="A três")],
+        {"a": ["a1", "a2", "a3"], "b": ["b1", "b2", "b3"]})
 
 
 def write_json(path, payload):
@@ -55,58 +69,94 @@ def test_expandir_numeros():
             g.expandir_numeros(bad)
 
 
-def test_validar_ok_and_errors():
-    ok = dados_de([unit("x"), unit("y", requer=["x"], motivo="porque")])
-    assert g.validar(ok) == ([], [])
-    cases = {
-        "sem motivo": unit("y", requer=["x"]),
-        "requer inexistente": unit("y", requer=["zzz"], motivo="m"),
-        "alvo inexistente": unit("y", alvos=["nope"]),
-        "ref ruim": unit("y", refs=[{"serie": "S"}]),
-        "sem fonte": {**unit("y"), "fonte": ""},
-        "status ruim": unit("y", status="talvez"),
-        "data ruim": unit("y", data="87"),
-        "id ruim": unit("Y Z"),
-        "ambos": unit("y", requer=["x"], recomenda=["x"], motivo="m"),
+def test_validar_ok_e_erros():
+    assert g.validar(mundo())[0] == []
+    def com(**mud):
+        d = mundo()
+        d["unidades"]["a1"].update(mud)
+        return d
+    casos = {
+        "sem fonte": com(fonte=""), "status ruim": com(status="talvez"), "data ruim": com(data="87"),
+        "ref ruim": com(refs=[{"serie": "S"}]),
+        "precisa sem motivo": com(precisa=[pre("b", "b1", motivo="")]),
+        "precisa tipo ruim": com(precisa=[pre("b", "b1", tipo="x")]),
+        "precisa trilha inexistente": com(precisa=[pre("zzz", "b1")]),
+        "precisa ate fora da trilha": com(precisa=[pre("b", "a3")]),
+        "precisa campo extra": com(precisa=[{**pre("b", "b1"), "x": 1}]),
+        "alternativa sem refs": com(alternativas=[{"rotulo": "x"}]),
     }
-    for nome, bad in cases.items():
-        erros, _ = g.validar(dados_de([unit("x"), bad]))
-        assert erros, nome
+    for nome, d in casos.items():
+        assert g.validar(d)[0], nome
+    d = mundo()
+    d["trilhas"]["a"].append("a1")
+    assert any("repetida" in e for e in g.validar(d)[0])
+    d = mundo()
+    d["trilhas"]["a"].append("fantasma")
+    assert any("não existe" in e for e in g.validar(d)[0])
+    d = mundo()
+    d["alvos"]["e"] = {"id": "e", "tipo": "evento", "nome": "Evento"}
+    d["trilhas"]["e"] = []
+    assert any("escopo" in e for e in g.validar(d)[0])
 
 
-def test_validar_ciclo_e_evento_pequeno():
-    ciclo = dados_de([unit("x", requer=["y"], motivo="m"), unit("y", requer=["x"], motivo="m")])
-    assert any("ciclo" in e for e in g.validar(ciclo)[0])
-    alvos = {"e": {"id": "e", "tipo": "evento", "nome": "Evento"}}
-    erros, _ = g.validar(dados_de([unit("x", alvos=["e"])], alvos))
-    assert any("escopo" in e for e in erros)
+def test_validar_avisos():
+    d = mundo()
+    d["unidades"]["solta"] = {**unit("solta"), "_arquivo": "t"}
+    d["unidades"]["a1"]["status"] = "aprovado"
+    d["unidades"]["a1"]["fonte"] = "conhecimento geral — verificar"
+    _, avisos = g.validar(d)
+    assert any("solta" in a and "nenhuma trilha" in a for a in avisos)
+    assert any("trilha 'b'" in a and "completa" in a for a in avisos)
+    assert any("a1" in a and "conhecimento geral" in a for a in avisos)
+    d["alvos"]["b"]["completa"] = True
+    assert not any("trilha 'b'" in a for a in g.validar(d)[1])
 
 
-def test_fecho_ordem_e_bloqueadores():
-    d = dados_de([
-        unit("raiz", alvos=(), data="1990"),
-        unit("meio", alvos=(), requer=["raiz"], motivo="m", data="1995"),
-        unit("fim", requer=["meio"], motivo="m", data="2000"),
-        unit("solta", alvos=(), data="1980"),
-        unit("extra", alvos=(), recomenda=["solta"], data="1999"),
-    ])
-    assert g.fecho(d, "a") == {"fim": 0, "meio": 1, "raiz": 2}
-    assert g.fecho(d, "a", profundidade=1) == {"fim": 0, "meio": 1}
-    assert g.ordenar(d, ["fim", "meio", "raiz"]) == ["raiz", "meio", "fim"]
-    fake = lambda u: {"estado": "falta" if u["id"] != "raiz" else "tem", "faltam": ["x"], "itens": []}  # noqa: E731
-    c = g.montar_consulta(d, "a", fake)
-    assert [ln["id"] for ln in c["linhas"]] == ["raiz", "meio", "fim"]
-    assert c["bloqueadores"] == ["meio"] and c["resumo"]["falta"] == 2
-    assert [ln["papel"] for ln in c["linhas"]] == ["pré-requisito", "pré-requisito", "alvo"]
+def test_expandir_checkpoint_traz_prefixo_da_outra_trilha():
+    d = mundo()
+    ids = [x["id"] for x in g.expandir(d, "a")]
+    assert ids == ["a1", "b1", "b2", "a2", "a3"]  # b3 is NOT needed: only the prefix up to the checkpoint
+    linhas = {x["id"]: x for x in g.expandir(d, "a")}
+    assert linhas["b1"]["proprio"] is False and linhas["b1"]["raiz"] == "a2" and linhas["b1"]["via"]["ate"] == "b2"
+    assert linhas["a1"]["proprio"] is True and linhas["a1"]["via"] is None
+    assert [x["id"] for x in g.expandir(d, "a", completa=False)] == ["a1", "a2", "a3"]
+    assert [x["id"] for x in g.expandir(d, "a", ate="a2")] == ["a1", "b1", "b2", "a2"]
 
 
-def test_ordenar_desempata_por_data_e_id():
-    d = dados_de([unit("b", data="2000"), unit("a", data="2000"), unit("c", data="1999")])
-    assert g.ordenar(d, ["a", "b", "c"]) == ["c", "a", "b"]
+def test_expandir_transitivo_dedup_e_opcional():
+    d = dados_de(
+        [unit("c1"), unit("c2"), unit("b1", precisa=[pre("c", "c1")]), unit("b2"),
+         unit("a1", precisa=[pre("b", "b2"), pre("c", "c2", opcional=True)]), unit("a2", precisa=[pre("c", "c1")])],
+        {"a": ["a1", "a2"], "b": ["b1", "b2"], "c": ["c1", "c2"]},
+        {"a": ALVO_A, "b": ALVO_B, "c": {**ALVO_B, "id": "c", "nome": "Alvo C", "aliases": []}})
+    assert [x["id"] for x in g.expandir(d, "a")] == ["c1", "b1", "b2", "a1", "a2"]  # c1 once, c2 optional skipped
+    assert [x["id"] for x in g.expandir(d, "a", opcional=True)] == ["c1", "b1", "b2", "c2", "a1", "a2"]
+    assert [x["id"] for x in g.expandir_unidade(d, "b2")] == ["c1", "b1", "b2"]
+
+
+def test_expandir_detecta_ciclo():
+    d = dados_de([unit("a1", precisa=[pre("b", "b1")]), unit("b1", precisa=[pre("a", "a1")])],
+                 {"a": ["a1"], "b": ["b1"]})
+    with pytest.raises(ValueError, match="ciclo"):
+        g.expandir(d, "a")
+    assert any("ciclo" in e for e in g.validar(d)[0])
+
+
+def test_inserir_na_trilha():
+    seq = ["x", "y"]
+    assert g.inserir_na_trilha(seq, "n", depois_de="x") == ["x", "n", "y"]
+    assert g.inserir_na_trilha(seq, "n", antes_de="x") == ["n", "x", "y"]
+    assert g.inserir_na_trilha(seq, "n", inicio=True) == ["n", "x", "y"]
+    assert g.inserir_na_trilha(seq, "n") == ["x", "y", "n"] and seq == ["x", "y"]
+    for kw in ({"depois_de": "?"}, {"antes_de": "?"}):
+        with pytest.raises(ValueError):
+            g.inserir_na_trilha(seq, "n", **kw)
+    with pytest.raises(ValueError):
+        g.inserir_na_trilha(seq, "x")
 
 
 def test_resolver_alvo_por_apelido():
-    d = dados_de([unit("x")])
+    d = mundo()
     d["alvos"]["a"]["aliases"] = ["Lanterna Verde"]
     assert g.resolver_alvo(d, "lanterna  VERDE") == "a" and g.resolver_alvo(d, "nada") is None
 
@@ -146,28 +196,71 @@ def test_resolver_unidade_estados(lib):
     assert disco.resolver_unidade(unit("z", refs=[{"serie": "Nada", "numeros": "1"}]), idx)["estado"] == "falta"
 
 
+# ---------------------------------------------------------------- alternative editions
+def test_edicoes_alternativas(lib):
+    idx = disco.indexar(lib)
+    u = unit("x", refs=[{"obra": "Livro que não existe"}],
+             alternativas=[{"rotulo": "issues soltas", "refs": [{"serie": "Batman", "volume": "1940", "numeros": "635"}]}])
+    r = disco.resolver_unidade(u, idx)
+    assert r["estado"] == "tem" and r["edicao"] == "issues soltas" and r["faltam"] == []
+    parcial = unit("y", refs=[{"obra": "Livro que não existe"}],
+                   alternativas=[{"rotulo": "alt", "refs": [{"serie": "Batman", "numeros": "635-636"}]}])
+    r = disco.resolver_unidade(parcial, idx)
+    assert r["estado"] == "parcial" and r["edicao"] == "alt"  # most items on disk wins when none is complete
+    principal = unit("z", refs=[{"serie": "Batman", "numeros": "635"}], alternativas=[
+        {"rotulo": "alt", "refs": [{"serie": "Batman", "numeros": "635"}]}])
+    assert disco.resolver_unidade(principal, idx)["edicao"] == "principal"
+
+
 # ---------------------------------------------------------------- views
-def consulta_exemplo(lib):
-    d = dados_de([unit("raiz", titulo="Raiz", refs=[{"serie": "Batman", "volume": "1940", "numeros": "635"}], data="1990"),
-                  unit("fim", titulo="Fim", refs=[{"serie": "Batman", "numeros": "700"}], requer=["raiz"], motivo="m")])
+def consulta_mundo(lib, completa=True):
+    d = mundo()
+    d["unidades"]["b1"]["refs"] = [{"serie": "Batman", "volume": "1940", "numeros": "635"}]
+    d["unidades"]["b2"]["refs"] = [{"serie": "Batman", "numeros": "700"}]
+    d["unidades"]["a2"]["motivo"] = "SEGREDO DO ENREDO"
     idx = disco.indexar(lib)
     res = lambda u: disco.resolver_unidade(u, idx)  # noqa: E731
-    return d, res, g.montar_consulta(d, "a", res)
+    return d, res, g.montar_consulta(d, "a", res, completa=completa)
 
 
-def test_saidas(lib, tmp_path):
-    d, res, c = consulta_exemplo(lib)
+def test_saidas_sem_spoiler_e_agrupadas(lib, tmp_path):
+    d, res, c = consulta_mundo(lib)
+    assert c["resumo"]["externas"] == 2 and c["resumo"]["total"] == 5
     txt = out.render_texto(c)
-    assert "TEM" in txt and "FALTA" in txt and "Primeiro a baixar: Fim" in txt
-    assert "Batman #700" in out.render_baixar(c) and "Raiz" not in out.render_baixar(c)
+    assert "↪ antes de «A dois»" in txt and "[Alvo B] B um" in txt and "gatilho da história" in txt
+    assert "SEGREDO" not in txt and "SEGREDO" in out.render_texto(c, motivos=True)
+    assert "SEGREDO" not in out.render_checklist_md(c)
+    baixar = out.render_baixar(c)
+    assert "B dois" in baixar and "B um" not in baixar
     md = out.render_checklist_md(c)
-    assert "1. [x] **Raiz**" in md and "2. [ ] **Fim**" in md
-    assert "raiz --> fim" in out.render_mermaid(c)
+    assert "[x] **B um**" in md and "exigido por: Alvo B até «B dois» — gatilho da história" in md
+    solo = g.montar_consulta(d, "a", res, completa=False)
+    assert solo["resumo"]["total"] == 3 and "↪" not in out.render_texto(solo)
+    assert g.montar_consulta(d, "a", res, desde="a2")["linhas"][0]["id"] == "a2"
+    with pytest.raises(ValueError):
+        g.montar_consulta(d, "a", res, desde="zzz")
+
+
+def test_cbl_sem_livro_repetido(lib):
+    d, res, c = consulta_mundo(lib)
+    d["unidades"]["a1"]["refs"] = [{"serie": "Batman", "volume": "1940", "numeros": "635"}]  # same book as b1
+    c = g.montar_consulta(d, "a", res)
     cbl = out.render_cbl(c)
-    assert '<Book Series="Batman" Number="635" Volume="1940" />' in cbl and "<Name>Ordem · Alvo A</Name>" in cbl
-    escritos = out.gerar_tudo(d, [c], res, str(tmp_path / "saida"))
-    assert "a.md" in escritos and os.path.isfile(tmp_path / "saida" / "vault" / "fim.md")
-    assert "[[raiz]]" in (tmp_path / "saida" / "vault" / "fim.md").read_text(encoding="utf-8")
+    assert cbl.count('Number="635"') == 1 and "<n>Ordem · Alvo A</n>" in cbl
+
+
+def test_html_e_gerar_tudo(lib, tmp_path):
+    d, res, c = consulta_mundo(lib)
+    solo = g.montar_consulta(d, "a", res, completa=False)
+    cb = g.montar_consulta(d, "b", res)
+    cbs = g.montar_consulta(d, "b", res, completa=False)
+    escritos = out.gerar_tudo([(c, solo), (cb, cbs)], str(tmp_path / "saida"))
+    assert {"a.md", "a.cbl", "b.md", "b.cbl", "index.html"} <= set(escritos)
+    html = (tmp_path / "saida" / "index.html").read_text(encoding="utf-8")
+    assert "Alvo A" in html and "B dois" in html and "/*DADOS*/" not in html and "</script><" not in html.split("<script>")[1][:-20]
+    payload = out.payload_html([(c, solo)])
+    assert payload["alvos"][0]["rc"]["externas"] == 2 and payload["alvos"][0]["rs"]["externas"] == 0
+    assert payload["tipos"]["gatilho"] == "gatilho da história"
 
 
 # ---------------------------------------------------------------- Komga
@@ -185,32 +278,58 @@ class FakeKomga:
         return {}
 
 
-def test_komga_sync(lib):
-    d, res, c = consulta_exemplo(lib)
-    c["linhas"][0]["itens"][0]["rel"] = "Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz"
-    livros = [{"id": f"b{i}", "url": f"/mnt/x/DC Comics/pasta{i}/f.cbz"} for i in range(4)]
-    livros.append({"id": "B", "url": "/mnt/x/DC Comics/Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz"})
+def test_komga_sync_duas_listas(lib):
+    d, res, c = consulta_mundo(lib)
+    solo = g.montar_consulta(d, "a", res, completa=False)
+    c["linhas"][0]["itens"] = [{"rel": "A/a1.cbz"}]
+    c["linhas"][1]["itens"] = [{"rel": "B/b1.cbz"}]
+    solo["linhas"][0]["itens"] = [{"rel": "A/a1.cbz"}]
+    livros = [{"id": "ID-A1", "url": "/mnt/x/DC Comics/A/a1.cbz"}, {"id": "ID-B1", "url": "/mnt/x/DC Comics/B/b1.cbz"}]
     fake = FakeKomga(livros)
     cli_ = kg.Cliente("http://k", "key", fake)
     mapa = kg.mapear_livros(cli_, "lib", "DC Comics")
-    assert mapa["Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz"] == "B"
-    assert kg.sincronizar(cli_, [c], mapa)[0].startswith("CRIAR") and not fake.escritas
-    assert kg.sincronizar(cli_, [c], mapa, aplicar=True) and fake.escritas[0][0] == "POST"
-    assert fake.escritas[0][2]["name"] == "Ordem · Alvo A" and fake.escritas[0][2]["bookIds"] == ["B"]
-    fake.listas = [{"id": "L1", "name": "Ordem · Alvo A", "bookIds": ["B"], "ordered": True}]
-    assert kg.sincronizar(cli_, [c], mapa, aplicar=True)[0].startswith("IGUAL")
+    rel = kg.sincronizar(cli_, [(c, solo)], mapa)
+    assert [r.split(":")[0].split()[0] for r in rel] == ["CRIAR", "CRIAR"] and not fake.escritas
+    kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)
+    corpos = {e[2]["name"]: e[2] for e in fake.escritas}
+    assert corpos["Ordem · Alvo A"]["bookIds"] == ["ID-A1", "ID-B1"]  # prerequisites expanded in place
+    assert corpos["Ordem · Alvo A — só a trilha"]["bookIds"] == ["ID-A1"]
+    resumo = corpos["Ordem · Alvo A"]["summary"]
+    assert "Ordem · Alvo B até «B dois»" in resumo and "gatilho" in resumo and "SEGREDO" not in resumo
+    assert "NÃO inclui" in corpos["Ordem · Alvo A — só a trilha"]["summary"]
+    solo_corpo = corpos["Ordem · Alvo A — só a trilha"]
+    fake.listas = [{"id": "L1", "name": "Ordem · Alvo A", "bookIds": ["ID-A1", "ID-B1"], "ordered": True,
+                    "summary": resumo},
+                   {"id": "L2", "name": "Ordem · Alvo A — só a trilha", "bookIds": ["ID-A1"], "ordered": True,
+                    "summary": solo_corpo["summary"]}]
+    fake.escritas.clear()
+    assert [r[:5] for r in kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)] == ["IGUAL", "IGUAL"]
+    assert not fake.escritas
     fake.listas[0]["bookIds"] = ["Z"]
-    kg.sincronizar(cli_, [c], mapa, aplicar=True)
-    assert fake.escritas[-1][0] == "PATCH" and fake.escritas[-1][1].endswith("/L1")
+    kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)
+    assert [e[0] for e in fake.escritas] == ["PATCH"] and fake.escritas[0][1].endswith("/L1")
+
+
+def test_komga_sem_externas_uma_lista_so(lib):
+    d, res, _ = consulta_mundo(lib)
+    c = g.montar_consulta(d, "b", res)
+    c["linhas"][0]["itens"] = [{"rel": "B/b1.cbz"}]
+    fake = FakeKomga([{"id": "ID-B1", "url": "/mnt/x/DC Comics/B/b1.cbz"}])
+    cli_ = kg.Cliente("http://k", "key", fake)
+    rel = kg.sincronizar(cli_, [(c, c)], kg.mapear_livros(cli_, "lib", "DC Comics"))
+    assert len(rel) == 1
 
 
 # ---------------------------------------------------------------- CLI
 @pytest.fixture
 def ordem_dir(tmp_path):
     base = str(tmp_path / "ordem")
-    write_json(os.path.join(base, "alvos.json"), {"alvos": [
-        {"id": "a", "tipo": "personagem", "nome": "Alvo A", "personagens": ["Jason Todd"]}]})
-    write_json(os.path.join(base, "unidades", "t.json"), {"unidades": [unit("raiz")]})
+    write_json(os.path.join(base, "alvos.json"), {"alvos": [ALVO_A, ALVO_B]})
+    write_json(os.path.join(base, "unidades", "t.json"), {"unidades": [
+        {k: v for k, v in unit(u, refs=[{"serie": "Batman", "volume": "1940", "numeros": n}]).items()} for u, n in
+        (("b1", "635"), ("a1", "700"))]})
+    write_json(os.path.join(base, "trilhas", "a.json"), {"sequencia": ["a1"]})
+    write_json(os.path.join(base, "trilhas", "b.json"), {"sequencia": ["b1"]})
     return base
 
 
@@ -227,58 +346,104 @@ def run(argv, capsys):
     return exc.value.code, cap.out, cap.err
 
 
-def proposta(tmp_path, units, destino="novo"):
+def proposta(tmp_path, **corpo):
     p = tmp_path / "prop.json"
-    p.write_text(json.dumps({"destino": destino, "unidades": units}), encoding="utf-8")
+    p.write_text(json.dumps({"destino": "novo", **corpo}), encoding="utf-8")
     return str(p)
 
 
-def test_cli_aplicar_e_aprovar(ordem_dir, tmp_path, capsys):
-    novo = {**unit("filha", requer=["raiz"], motivo="m"), "status": "aprovado"}
-    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, [novo]), "--dry-run"], capsys)
+def ler(ordem_dir, *partes):
+    return json.load(open(os.path.join(ordem_dir, *partes), encoding="utf-8"))
+
+
+def test_cli_aplicar_insere_na_trilha_e_aprova(ordem_dir, tmp_path, capsys):
+    nova = unit("a0", titulo="Antes de tudo")
+    prop = proposta(tmp_path, unidades=[nova], inserir=[{"trilha": "a", "unidade": "a0", "inicio": True}])
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop, "--dry-run"], capsys)
     assert code == 0 and not os.path.exists(os.path.join(ordem_dir, "unidades", "novo.json"))
-    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, [novo])], capsys)
-    saved = json.load(open(os.path.join(ordem_dir, "unidades", "novo.json"), encoding="utf-8"))
-    assert code == 0 and saved["unidades"][0]["status"] == "proposto"  # status is forced to proposto
-    code, *_ = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, [novo])], capsys)
-    assert code == 0  # identical re-apply is idempotent
-    code, _, err = run(["--ordem-dir", ordem_dir, "aprovar", "filha"], capsys)
-    saved = json.load(open(os.path.join(ordem_dir, "unidades", "novo.json"), encoding="utf-8"))
-    assert code == 0 and saved["unidades"][0]["status"] == "aprovado"
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)
+    assert code == 0 and ler(ordem_dir, "trilhas", "a.json")["sequencia"] == ["a0", "a1"]
+    assert ler(ordem_dir, "unidades", "novo.json")["unidades"][0]["status"] == "proposto"
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)  # idempotent
+    assert code == 0 and ler(ordem_dir, "trilhas", "a.json")["sequencia"] == ["a0", "a1"]
+    code, _, err = run(["--ordem-dir", ordem_dir, "aprovar", "a0"], capsys)
+    assert code == 0 and ler(ordem_dir, "unidades", "novo.json")["unidades"][0]["status"] == "aprovado"
 
 
 def test_cli_aplicar_rejeita_sem_gravar(ordem_dir, tmp_path, capsys):
-    dup = unit("raiz", titulo="outra coisa")
-    ciclo = [unit("p", requer=["q"], motivo="m"), unit("q", requer=["p"], motivo="m")]
-    for ruim in ([dup], ciclo, [unit("z", alvos=["nada"])]):
-        code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, ruim)], capsys)
-        assert code == 1 and "Nada foi gravado" in err
+    ruins = [
+        {"unidades": [unit("x")]},  # new unit without "inserir"
+        {"unidades": [unit("x")], "inserir": [{"trilha": "zzz", "unidade": "x"}]},
+        {"unidades": [unit("x")], "inserir": [{"trilha": "a", "unidade": "x", "depois_de": "nao"}]},
+        {"unidades": [unit("a1", titulo="outra coisa")], "inserir": []},
+        {"unidades": [unit("x", precisa=[pre("b", "a1")])], "inserir": [{"trilha": "a", "unidade": "x"}]},
+        {"unidades": [unit("x", precisa=[pre("b", "y")]), unit("y", precisa=[pre("a", "x")])],
+         "inserir": [{"trilha": "a", "unidade": "x"}, {"trilha": "b", "unidade": "y", "inicio": True}]},
+    ]
+    for ruim in ruins:
+        code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, **ruim)], capsys)
+        assert code == 1 and "Nada foi gravado" in err, ruim
     assert not os.path.exists(os.path.join(ordem_dir, "unidades", "novo.json"))
+    assert ler(ordem_dir, "trilhas", "a.json")["sequencia"] == ["a1"]
 
 
-def test_cli_comecar_e_novos(ordem_dir, lib, capsys):
-    code, so, _ = run(["--ordem-dir", ordem_dir, "--lib", lib, "comecar", "alvo a"], capsys)
-    assert code == 0 and "Para começar: Alvo A" in so
-    code, so, _ = run(["--ordem-dir", ordem_dir, "--lib", lib, "comecar", "inexistente"], capsys)
+def test_cli_aplicar_edicoes_add_precisa(ordem_dir, tmp_path, capsys):
+    prop = proposta(tmp_path, unidades=[], edicoes=[{"id": "a1", "add_precisa": [pre("b", "b1", "tie-in")]}])
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)
+    assert code == 0 and "1 editada(s)" in so
+    assert ler(ordem_dir, "unidades", "t.json")["unidades"][1]["precisa"][0]["tipo"] == "tie-in"
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)  # idempotent
+    assert code == 0 and "0 editada(s)" in so
+    bad = proposta(tmp_path, unidades=[], edicoes=[{"id": "a1", "titulo": "x"}, {"id": "nada"}])
+    code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", bad], capsys)
+    assert code == 1 and "não permitidos" in err and "não existe" in err
+
+
+def test_cli_aprovar_exige_fonte_verificavel(ordem_dir, tmp_path, capsys):
+    fraca = unit("f", fonte="conhecimento geral — verificar")
+    run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, unidades=[fraca], inserir=[{"trilha": "a", "unidade": "f"}])], capsys)
+    code, _, err = run(["--ordem-dir", ordem_dir, "aprovar", "f"], capsys)
+    assert code == 1 and "fonte" in err
+    code, *_ = run(["--ordem-dir", ordem_dir, "aprovar", "f", "--forcar"], capsys)
+    assert code == 0
+
+
+def test_cli_comecar_ate_novos(ordem_dir, lib, capsys):
+    base = ["--ordem-dir", ordem_dir, "--lib", lib]
+    run([*base, "aplicar", proposta(__import__("pathlib").Path(ordem_dir).parent, unidades=[], edicoes=[
+        {"id": "a1", "add_precisa": [pre("b", "b1")]}])], capsys)
+    code, so, _ = run([*base, "comecar", "alvo a"], capsys)
+    assert code == 0 and "Para começar: Alvo A" in so and "↪ antes de" in so
+    code, so, _ = run([*base, "comecar", "alvo a", "--solo"], capsys)
+    assert "↪" not in so
+    code, so, _ = run([*base, "ate", "a1"], capsys)
+    assert code == 0 and "[Alvo B]" in so
+    code, *_ = run([*base, "ate", "nada"], capsys)
+    assert code == 1
+    code, *_ = run([*base, "comecar", "inexistente"], capsys)
     assert code == 1
     cbz = os.path.join(lib, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz")
-    code, so, _ = run(["--ordem-dir", ordem_dir, "--lib", lib, "novos", cbz, "--json"], capsys)
+    code, so, _ = run([*base, "novos", cbz, "--json"], capsys)
     r = json.loads(so)[0]
-    assert r["sugestoes"] == [{"alvo": "a", "motivo": "personagem Jason Todd"}]
+    assert {"alvo": "a", "motivo": "personagem Jason Todd"} in r["sugestoes"] and r["ja_em_unidades"] == ["b1"]
+    assert {"alvo": "b", "motivo": "personagem Bruce Wayne"} in r["sugestoes"]
+    assert r["vizinhos"][0] == {"unidade": "b1", "trilhas": ["b"]}
 
 
-def test_cli_aplicar_edicoes(ordem_dir, tmp_path, capsys):
-    novo = unit("antes", alvos=["a"])
-    prop = tmp_path / "prop.json"
-    edit = {"id": "raiz", "add_requer": ["antes"], "motivo": "antes vem primeiro"}
-    prop.write_text(json.dumps({"destino": "novo", "unidades": [novo], "edicoes": [edit]}), encoding="utf-8")
-    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", str(prop)], capsys)
-    assert code == 0 and "1 editada(s)" in so
-    raiz = json.load(open(os.path.join(ordem_dir, "unidades", "t.json"), encoding="utf-8"))["unidades"][0]
-    assert raiz["requer"] == ["antes"] and raiz["motivo"] == "antes vem primeiro"
-    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", str(prop)], capsys)  # idempotent
-    assert code == 0 and "0 editada(s)" in so
-    bad = {"destino": "novo", "unidades": [], "edicoes": [{"id": "raiz", "titulo": "x"}, {"id": "nada"}]}
-    prop.write_text(json.dumps(bad), encoding="utf-8")
-    code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", str(prop)], capsys)
-    assert code == 1 and "não permitidos" in err and "não existe" in err
+def test_cli_completa_lacunas_cobertura(ordem_dir, lib, capsys):
+    base = ["--ordem-dir", ordem_dir, "--lib", lib]
+    code, so, _ = run([*base, "lacunas"], capsys)
+    assert code == 0 and "[INCOMPLETA] b" in so
+    code, *_ = run([*base, "completa", "b"], capsys)
+    assert code == 0 and ler(ordem_dir, "alvos.json")["alvos"][1]["completa"] is True
+    code, so, _ = run([*base, "lacunas"], capsys)
+    assert "[INCOMPLETA] b" not in so
+    code, *_ = run([*base, "completa", "b", "--desmarcar"], capsys)
+    assert "completa" not in ler(ordem_dir, "alvos.json")["alvos"][1]
+    # Batman #635 (Jason Todd in Characters) is covered by b1 -> nothing outside any unit for Alvo A
+    code, so, _ = run([*base, "cobertura", "alvo a"], capsys)
+    assert code == 0 and "0 livro(s)" in so
+    make_cbz(lib, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #636.cbz",
+             {"Series": "Batman", "Volume": "1940", "Number": "636", "Characters": "Jason Todd"})
+    code, so, _ = run([*base, "cobertura", "alvo a"], capsys)
+    assert "1 livro(s)" in so and "Batman (1940-2011)" in so
