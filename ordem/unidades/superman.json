@@ -1,41 +1,18 @@
 {
   "unidades": [
     {
-      "id": "superman-morte",
-      "titulo": "Superman - A Morte do Superman",
+      "id": "superman-morte-e-retorno",
+      "titulo": "Superman - A Morte e o Retorno do Superman",
       "refs": [
         {
           "obra": "A Morte e o Retorno do Superman (Omnibus)"
         }
       ],
-      "alvos": [
-        "clark-kent"
-      ],
-      "requer": [],
-      "recomenda": [],
       "data": "1992",
-      "motivo": "",
-      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
-      "status": "proposto"
-    },
-    {
-      "id": "superman-reino-e-retorno",
-      "titulo": "Superman - Reino dos Supermen e Retorno do Superman",
-      "refs": [
-        {
-          "obra": "A Morte e o Retorno do Superman (Omnibus)"
-        }
-      ],
-      "alvos": [
-        "clark-kent"
-      ],
-      "requer": [
-        "superman-morte"
-      ],
-      "recomenda": [],
-      "data": "1993",
       "motivo": "Os quatro Supermen e a volta de Clark depois da morte",
-      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "fonte": [
+        "conhecimento geral — verificar com @order-planner antes de aprovar"
+      ],
       "status": "proposto"
     }
   ]

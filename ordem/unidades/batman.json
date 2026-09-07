@@ -8,11 +8,6 @@
           "obra": "Batman - Ano Um"
         }
       ],
-      "alvos": [
-        "batman"
-      ],
-      "requer": [],
-      "recomenda": [],
       "data": "1987",
       "motivo": "",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
@@ -25,13 +20,6 @@
         {
           "obra": "Batman - Morte em Familia"
         }
-      ],
-      "alvos": [
-        "batman"
-      ],
-      "requer": [],
-      "recomenda": [
-        "batman-ano-um"
       ],
       "data": "1988",
       "motivo": "",
@@ -48,11 +36,6 @@
           "numeros": "608-619"
         }
       ],
-      "alvos": [
-        "batman"
-      ],
-      "requer": [],
-      "recomenda": [],
       "data": "2002",
       "motivo": "",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
@@ -73,16 +56,19 @@
           "anuais": "25"
         }
       ],
-      "alvos": [
-        "batman"
-      ],
-      "requer": [
-        "batman-morte-em-familia",
-        "arqueiro-verde-quiver",
-        "superman-reino-e-retorno"
-      ],
-      "recomenda": [
-        "batman-hush"
+      "precisa": [
+        {
+          "trilha": "oliver-queen",
+          "ate": "arqueiro-verde-quiver",
+          "tipo": "contexto",
+          "motivo": "Bruce conversa com Oliver Queen e Clark Kent sobre como morreram e voltaram; Jason Todd morreu em Morte em Família"
+        },
+        {
+          "trilha": "clark-kent",
+          "ate": "superman-morte-e-retorno",
+          "tipo": "contexto",
+          "motivo": "Bruce conversa com Oliver Queen e Clark Kent sobre como morreram e voltaram; Jason Todd morreu em Morte em Família"
+        }
       ],
       "data": "2005-12",
       "motivo": "Bruce conversa com Oliver Queen e Clark Kent sobre como morreram e voltaram; Jason Todd morreu em Morte em Família",

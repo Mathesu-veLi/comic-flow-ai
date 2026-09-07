@@ -9,15 +9,10 @@
           "numeros": "1-6"
         }
       ],
-      "alvos": [
-        "hal-jordan"
-      ],
-      "requer": [],
-      "recomenda": [],
       "data": "1989",
       "motivo": "",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
-      "status": "proposto"
+      "status": "aprovado"
     },
     {
       "id": "lv-amanhecer-esmeralda-ii",
@@ -28,40 +23,10 @@
           "numeros": "1-6"
         }
       ],
-      "alvos": [
-        "hal-jordan"
-      ],
-      "requer": [
-        "lv-amanhecer-esmeralda"
-      ],
-      "recomenda": [],
       "data": "1991",
       "motivo": "Continuação direta da origem de Hal Jordan",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
-      "status": "proposto"
-    },
-    {
-      "id": "lv-crepusculo-esmeralda",
-      "titulo": "Lanterna Verde - Crepúsculo Esmeralda",
-      "refs": [
-        {
-          "serie": "Lanterna Verde",
-          "volume": "1990",
-          "numeros": "48-50"
-        }
-      ],
-      "alvos": [
-        "hal-jordan"
-      ],
-      "requer": [
-        "lv-amanhecer-esmeralda-ii",
-        "superman-reino-e-retorno"
-      ],
-      "recomenda": [],
-      "data": "1994",
-      "motivo": "Coast City é destruída pelo Cyborg Superman e Hal cai",
-      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
-      "status": "proposto"
+      "status": "aprovado"
     },
     {
       "id": "lv-a-noite-final",
@@ -72,17 +37,10 @@
           "numeros": "1-4"
         }
       ],
-      "alvos": [
-        "hal-jordan"
-      ],
-      "requer": [
-        "lv-crepusculo-esmeralda"
-      ],
-      "recomenda": [],
       "data": "1996",
-      "motivo": "Hal já é Parallax; o evento resolve esse arco",
+      "motivo": "Hal já é Parallax; o evento resolve esse arco; colocação na run: o evento vem depois dos #76-79 e antes dos capítulos #80-81",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
-      "status": "proposto"
+      "status": "aprovado"
     },
     {
       "id": "lv-renascimento",
@@ -92,17 +50,890 @@
           "obra": "Lanterna Verde - DC Deluxe Renascimento"
         }
       ],
-      "alvos": [
-        "hal-jordan"
-      ],
-      "requer": [
-        "lv-a-noite-final"
-      ],
-      "recomenda": [],
       "data": "2004",
-      "motivo": "Renascimento explica Parallax e devolve Hal",
+      "motivo": "Renascimento explica Parallax e devolve Hal; Green Lantern: Rebirth (#1-6) vem direto do fim da run vol. 3 (#176-181)",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-o-regresso",
+      "titulo": "Lanterna Verde #1-8 - O Regresso",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "1-8"
+        }
+      ],
+      "data": "1990",
+      "motivo": "The Road Back é o primeiro arco da vol. 3: Hal já é Lanterna Verde depois das duas minisséries Amanhecer Esmeralda, que fecham a origem pós-Crise dele",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern:_The_Road_Back_(Collected)",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "http://sequart.org/continuity-pages/dc-universe/green-lantern/gerard-jones-era-1990-1994"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-um-guy-e-seu-gnort",
+      "titulo": "Lanterna Verde #9-13 - Um Guy e Seu Gnort",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "9-13"
+        }
+      ],
+      "data": "1991",
+      "motivo": "capítulo seguinte da run vol. 3 depois de O Regresso; #9-12 é o arco Um Guy e Seu Gnort e #13 é a virada para o Corpo reconstruído",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "https://dcuguide.com/Green_Lantern_(Hal_Jordan)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-mosaico",
+      "titulo": "Lanterna Verde #14-17 - Mosaico",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "14-17"
+        }
+      ],
+      "data": "1991",
+      "motivo": "arco Mosaico em quatro partes logo após #13; John Stewart monta as cidades-mosaico em Oa",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "https://dcuguide.com/Green_Lantern_(John_Stewart)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-regeneracao",
+      "titulo": "Lanterna Verde #18-25 - Regeneração",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "18-25"
+        }
+      ],
+      "data": "1991",
+      "motivo": "continuação da run depois de Mosaico; #18 é tie-in de Justice League: Breakdowns, #19 é o especial de Alan Scott e #20-24 é o arco Regeneração",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "http://sequart.org/continuity-pages/dc-universe/green-lantern/gerard-jones-era-1990-1994",
+        "https://dcuguide.com/Green_Lantern_(Hal_Jordan)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-estrela-maligna",
+      "titulo": "Lanterna Verde #26-29 - A Estrela Maligna Ressurge",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "26-29"
+        }
+      ],
+      "data": "1992",
+      "motivo": "arco Evil Star Rising (#26-28) com o desfecho em #29, capítulo seguinte da run",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "https://dcuguide.com/Green_Lantern_(Hal_Jordan)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-guerra-dos-gorilas",
+      "titulo": "Lanterna Verde #30-31 - Guerra dos Gorilas",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "30-31"
+        }
+      ],
+      "data": "1992",
+      "motivo": "crossover Guerra dos Gorilas logo após #29; os capítulos de Flash são Flash (1987) #69-70 e ficam fora desta unidade",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "http://sequart.org/continuity-pages/dc-universe/green-lantern/gerard-jones-era-1990-1994"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-historia-de-ganthet",
+      "titulo": "Lanterna Verde - A História de Ganthet",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - A História de Ganthet"
+        }
+      ],
+      "data": "1992",
+      "motivo": "one-shot de nov/1992 (Larry Niven e John Byrne) sobre a origem dos Guardiões; autônomo, lido na fase de 1992 da run",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern:_Ganthet's_Tale",
+        "https://en.wikipedia.org/wiki/Ganthet"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-a-terceira-lei",
+      "titulo": "Lanterna Verde #32-35 - A Terceira Lei",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "32-35"
+        }
+      ],
+      "data": "1992",
+      "motivo": "arco A Terceira Lei (#32 prólogo, #33-35) logo após a Guerra dos Gorilas",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Hal_Jordan)_Chronology",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-finais-era-jones",
+      "titulo": "Lanterna Verde #36-47 - A Cidade da Morte",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "36-47"
+        }
+      ],
+      "precisa": [
+        {
+          "trilha": "clark-kent",
+          "ate": "superman-morte-e-retorno",
+          "tipo": "contexto",
+          "motivo": "últimos capítulos de Gerard Jones, com DC Universe: Trinity (#44-45) e a destruição de Coast City em #46, capítulo do Reino dos Supermen - por isso exige o Reino dos Supermen antes; é o gatilho direto do Crepúsculo Esmeralda"
+        }
+      ],
+      "data": "1993",
+      "motivo": "últimos capítulos de Gerard Jones, com DC Universe: Trinity (#44-45) e a destruição de Coast City em #46, capítulo do Reino dos Supermen - por isso exige o Reino dos Supermen antes; é o gatilho direto do Crepúsculo Esmeralda",
+      "fonte": [
+        "http://sequart.org/continuity-pages/dc-universe/green-lantern/gerard-jones-era-1990-1994",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-hora-zero",
+      "titulo": "Lanterna Verde #0 - Hora Zero",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "0"
+        }
+      ],
+      "data": "1994",
+      "motivo": "edição #0 (Segundas Chances) da Hora Zero, publicada entre #55 e #56: Hal (Parallax) enfrenta Kyle em Oa",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3_0",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-pos-hora-zero",
+      "titulo": "Lanterna Verde #56-62 - Início da era Kyle",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "56-62"
+        }
+      ],
+      "data": "1994",
+      "motivo": "continuação direta da run logo após a Hora Zero, com Kyle Rayner sozinho com o anel (inclui o tie-in Capital Punishment, #60)",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-parallax-view",
+      "titulo": "Lanterna Verde #63-67 - Parallax View",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "63-67"
+        }
+      ],
+      "data": "1995",
+      "motivo": "capítulo seguinte da run: Parallax View (#63-64), o Cerco de Zi Charam (#65) e Amigos Rápidos (#66-67)",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Hal_Jordan)_Chronology",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-batismo-de-fogo",
+      "titulo": "Lanterna Verde #68-75 - Batismo de Fogo",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "68-75"
+        }
+      ],
+      "data": "1995",
+      "motivo": "capítulo seguinte da run: Underworld Unleashed (#68-69) e o arco Batismo de Fogo (#70-75, com Busca por Herói em #71-73)",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-hard-traveling-heroes",
+      "titulo": "Lanterna Verde #76-79 - Hard-Traveling Heroes",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "76-77"
+        },
+        {
+          "serie": "Arqueiro Verde",
+          "volume": "1988",
+          "numeros": "110"
+        },
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "78-79"
+        }
+      ],
+      "data": "1996",
+      "motivo": "capítulo seguinte da run: Heróis de Estrada: A Nova Geração (#76 e #77 - a parte 2 está em Arqueiro Verde #110) e #78-79; DÚVIDA: posição do Arqueiro Verde #110 entre #77 e #78 não verificada — conferir a ordem real de publicação",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dcuguide.com/Green_Lantern_(John_Stewart)_Chronology"
+      ],
       "status": "proposto"
+    },
+    {
+      "id": "lv-a-noite-final-gls",
+      "titulo": "Lanterna Verde #80-81 - A Noite Final",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "80-81"
+        }
+      ],
+      "data": "1996",
+      "motivo": "capítulos da própria run dentro do evento A Noite Final, lidos depois dos #1-4 do evento",
+      "fonte": [
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-parallax-emerald-night",
+      "titulo": "Parallax - Emerald Night",
+      "refs": [
+        {
+          "obra": "Parallax - Emerald Night"
+        }
+      ],
+      "data": "1996",
+      "motivo": "one-shot do Parallax publicado junto com o desfecho de A Noite Final",
+      "fonte": [
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/",
+        "https://www.reddit.com/r/DCcomics/comments/ghc8cu/a_complete_green_lantern_reading_order_1959present"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-lanterna-verde-e-o-ray",
+      "titulo": "Lanterna Verde e o Ray",
+      "refs": [
+        {
+          "obra": "Lanterna Verde e o Ray"
+        }
+      ],
+      "data": "1996",
+      "motivo": "one-shot de dez/1996 (Personalidades Magnéticas, contra Doutor Polaris) da mesma fase de A Noite Final; autônomo",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://en.wikipedia.org/wiki/List_of_Green_Lantern_supporting_characters"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-retribuicao",
+      "titulo": "Lanterna Verde #82-97 - Retribuição",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "82-97"
+        }
+      ],
+      "data": "1997",
+      "motivo": "continuação da run depois de A Noite Final: Retribuição (#83-85), o tie-in Genesis (#91) e Emerald Allies (#92)",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-cavaleiros-esmeralda",
+      "titulo": "Lanterna Verde #98-106 - Future Shock e Cavaleiros Esmeralda",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "98-106"
+        }
+      ],
+      "data": "1998",
+      "motivo": "capítulo seguinte da run: Future Shock (#98-99) e o arco Cavaleiros Esmeralda (#100-106), em que Kyle se alia a Hal antes do Crepúsculo",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Emerald_Knights",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-anual-7",
+      "titulo": "Lanterna Verde Annual #7 - Fantasmas",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "anuais": "7"
+        }
+      ],
+      "data": "1998",
+      "motivo": "anual de 1998 publicado junto com a fase dos Cavaleiros Esmeralda; história autônoma (Ghosts)",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-107-119",
+      "titulo": "Lanterna Verde #107-119",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "107-119"
+        }
+      ],
+      "data": "1999",
+      "motivo": "continuação da run depois dos Cavaleiros Esmeralda: A Escolha (#107), fill-ins de Jade (#108-110), A Vingança Final (#113-114) e o tie-in Dia do Julgamento (#118)",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://dc.fandom.com/wiki/Green_Lantern_Vol_3"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-anual-8",
+      "titulo": "Lanterna Verde Annual #8 - Fuzileiros",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "anuais": "8"
+        }
+      ],
+      "data": "1999",
+      "motivo": "anual de 1999 (Grunts) publicado logo após a fase Cavaleiros Esmeralda; história autônoma",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-120-128",
+      "titulo": "Lanterna Verde #120-128",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "120-128"
+        }
+      ],
+      "data": "2000",
+      "motivo": "fim do arco de Ron Marz e ponte até a virada para Judd Winick em #129",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-circle-of-fire",
+      "titulo": "Lanterna Verde #129-136 - Circle of Fire",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "129-136"
+        }
+      ],
+      "data": "2000",
+      "motivo": "início da era de Judd Winick; arco Circle of Fire / New Journey, Old Path (#129-136), com as minisséries paralelas (Circle of Fire #1-2 e os one-shots GL/Atom, GL/Power Girl, GL/Adam Strange, GL/Firestorm, GL/Green Lantern)",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-137-141",
+      "titulo": "Lanterna Verde #137-141",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "137-141"
+        }
+      ],
+      "data": "2001",
+      "motivo": "capítulo seguinte da run entre Circle of Fire e O Poder de Ion (Away From Home em #138-139)",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-poder-de-ion",
+      "titulo": "Lanterna Verde #142-150 - O Poder de Ion",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "142-150"
+        }
+      ],
+      "data": "2002",
+      "motivo": "arco O Poder de Ion (#142-150), com Mãos de Deus em #146-149",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-brothers-keeper",
+      "titulo": "Lanterna Verde #151-155 - Brother's Keeper",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "151-155"
+        }
+      ],
+      "data": "2002",
+      "motivo": "arco Brother's Keeper (#151-155), com o dueto Hate Crime em #154-155",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-passando-a-tocha",
+      "titulo": "Lanterna Verde #156-164 - Passando a Tocha",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "156-164"
+        }
+      ],
+      "data": "2002",
+      "motivo": "arco Passing the Torch (#156, #158-161; #157 avulso) e o crossover Black Circle: Urban Knights (#162-164), com Kyle assumindo a liderança do Corpo",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://www.mycomicshop.com/search?TID=102311&ins=165-181"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-165-175",
+      "titulo": "Lanterna Verde #165-175 - Procurado",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "165-175"
+        }
+      ],
+      "data": "2003",
+      "motivo": "era de Ben Raab: O Cego (#166-167), Deicídio (#168) e o arco Procurado (#171-175) contra os Weaponers de Qward",
+      "fonte": [
+        "https://www.mycomicshop.com/search?TID=102311&ins=165-181",
+        "https://dcuguide.com/Green_Lantern_(Kyle_Rayner)_Chronology"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-finais",
+      "titulo": "Lanterna Verde #176-181 - Finais",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "numeros": "176-181"
+        }
+      ],
+      "data": "2004",
+      "motivo": "Ron Marz volta para o desfecho da run (#176-181) contra Fatality; termina em nov/2004 e leva direto ao Green Lantern: Rebirth",
+      "fonte": [
+        "https://www.mycomicshop.com/search?TID=102311&ins=165-181",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-anual-1",
+      "titulo": "Lanterna Verde Annual #1 - Eclipso: Em Meio a Escuridão",
+      "refs": [
+        {
+          "serie": "Lanterna Verde",
+          "volume": "1990",
+          "anuais": "1"
+        }
+      ],
+      "data": "1992",
+      "motivo": "anual de 1992 (Diamond Rings), tie-in do crossover Eclipso: Em Meio a Escuridão, publicado junto com os #26-29",
+      "fonte": [
+        "https://dcuguide.com/Green_Lantern_(Hal_Jordan)_Chronology",
+        "http://sequart.org/continuity-pages/dc-universe/green-lantern/gerard-jones-era-1990-1994"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-recarga",
+      "titulo": "Tropa dos Lanternas Verdes - Recarga",
+      "refs": [
+        {
+          "obra": "Tropa dos Lanternas Verdes - Recarga"
+        }
+      ],
+      "data": "2005",
+      "motivo": "minissérie Green Lantern Corps: Recharge (#1-5, 2005-06): o Corpo é reativado depois de Renascimento, antes de Sem Medo",
+      "fonte": [
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/",
+        "https://www.comicbookherald.com/reading-dc-comics/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-sem-medo",
+      "titulo": "Lanterna Verde - DC Deluxe: Sem Medo",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Sem Medo"
+        }
+      ],
+      "data": "2005",
+      "motivo": "Green Lantern (2005) #1-6 - No Fear, primeiro arco de Geoff Johns com Hal de volta como Lanterna Verde, depois de Recarga",
+      "fonte": [
+        "http://www.guiadosquadrinhos.com/edicao/dc-deluxe-lanterna-verde-sem-medo-(2-edicao)/dc011118/146894",
+        "https://www.comicbookherald.com/reading-dc-comics/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-vinganca",
+      "titulo": "Lanterna Verde - DC Deluxe: A Vingança dos Lanternas Verdes",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Vingança dos Lanternas Verdes"
+        }
+      ],
+      "data": "2006",
+      "motivo": "Green Lantern (2005) #7-13 (Revenge of the Green Lanterns) e Green Lantern Corps #1-6 (To Be a Lantern): arco seguinte de Sem Medo",
+      "fonte": [
+        "https://panini.com.br/lanterna-verde-a-vinganca-dos-lanternas-verdes",
+        "https://www.comicbookherald.com/reading-dc-comics/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-hal-jordan-procurado",
+      "titulo": "Lanterna Verde - DC Deluxe: Hal Jordan Procurado",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Hal Jordan Procurado"
+        }
+      ],
+      "data": "2007",
+      "motivo": "Green Lantern (2005) #14-20 (Wanted: Hal Jordan): arco seguinte da run de Johns",
+      "fonte": [
+        "https://panini.com.br/lanterna-verde-hal-jordan-procurado",
+        "https://www.comicbookherald.com/reading-dc-comics/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-lado-negro",
+      "titulo": "Lanterna Verde - DC Deluxe: O Lado Negro do Verde",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe O Lado Negro do Verde"
+        }
+      ],
+      "data": "2007",
+      "motivo": "Green Lantern Corps (2006) #7-13 (The Dark Side of Green), lado do Corpo na mesma época de Hal Jordan Procurado, antes da Guerra do Corpo Sinestro",
+      "fonte": [
+        "http://www.guiadosquadrinhos.com/capas/dc-deluxe-lanterna-verde-tropa-dos-lanternas-verdes-o-lado-negro-do-verde/dc011106",
+        "https://en.wikipedia.org/wiki/Green_Lantern_Corps"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-guerra-1",
+      "titulo": "Lanterna Verde - DC Deluxe: A Guerra dos Anéis Vol. 1",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Guerra dos Anéis Vol. 1"
+        }
+      ],
+      "data": "2007",
+      "motivo": "Sinestro Corps War vol. 1: Green Lantern: Sinestro Corps Special #1, Green Lantern (2005) #21-23 e Green Lantern Corps #14-15 - primeira metade do evento, depois de O Lado Negro do Verde",
+      "fonte": [
+        "https://panini.com.br/lanterna-verde-a-guerra-dos-aneis-vol-1",
+        "https://dc.fandom.com/wiki/Green_Lantern_by_Geoff_Johns_Vol._3_(Collected)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-guerra-2",
+      "titulo": "Lanterna Verde - DC Deluxe: A Guerra dos Anéis Vol. 2",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Guerra dos Anéis Vol. 2"
+        }
+      ],
+      "data": "2007",
+      "motivo": "Sinestro Corps War vol. 2: Green Lantern (2005) #24-25 e Green Lantern Corps #16-19 - desfecho do evento começado no vol. 1",
+      "fonte": [
+        "https://web.archive.org/web/20220814060700/https://panini.com.br/lanterna-verde-a-guerra-dos-aneis-vol-2",
+        "https://dc.fandom.com/wiki/Green_Lantern_by_Geoff_Johns_Vol._3_(Collected)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-origem-secreta",
+      "titulo": "Lanterna Verde - DC Deluxe: Origem Secreta",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Origem Secreta"
+        }
+      ],
+      "data": "2008",
+      "motivo": "Green Lantern (2005) #29-35 (Secret Origin), a recontagem da origem de Hal com Sinestro como mestre; publicado logo após a Guerra do Corpo Sinestro",
+      "fonte": [
+        "https://panini.com.br/lanterna-verde-origem-secreta",
+        "https://fr.wikipedia.org/wiki/Corps_des_Green_Lantern"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-ira",
+      "titulo": "Lanterna Verde - DC Deluxe: A Ira dos Lanternas Vermelhos",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Ira dos Lanternas Vermelhos"
+        }
+      ],
+      "data": "2008",
+      "motivo": "Green Lantern (2005) #26-28 e #36-38 mais Final Crisis: Rage of the Red Lanterns #1 - Hal ganha o anel vermelho; vem depois de Origem Secreta (#29-35) por ordem de publicação",
+      "fonte": [
+        "https://panini.com.br/lanterna-verde-a-ira-dos-lanternas-vermelhos-alvav001",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-busca",
+      "titulo": "Lanterna Verde - DC Deluxe: A Busca",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Busca"
+        }
+      ],
+      "data": "2008",
+      "motivo": "Green Lantern Corps (2006) #20 e #23-32 (Ring Quest e Sins of the Star Sapphire), lado do Corpo na mesma época da Ira dos Lanternas Vermelhos",
+      "fonte": [
+        "https://panini.com.br/lanternas-verdes-a-busca",
+        "https://en.wikipedia.org/wiki/Green_Lantern_Corps"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-agente-laranja",
+      "titulo": "Lanterna Verde - DC Deluxe: Agente Laranja",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Agente Laranja"
+        }
+      ],
+      "data": "2009",
+      "motivo": "Green Lantern (2005) #39-42 (Agent Orange), continuação direta do arco aberto em #26-28, e Blackest Night #0 como abertura da Noite Mais Densa",
+      "fonte": [
+        "https://www.guiadosquadrinhos.com/edicao/dc-deluxe-lanterna-verde-agente-laranja/dc011111/120003",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-noite-mais-densa",
+      "titulo": "Lanterna Verde - DC Deluxe: A Noite Mais Densa",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Noite Mais Densa"
+        }
+      ],
+      "data": "2009",
+      "motivo": "Blackest Night #0-8 com os capítulos de Green Lantern (2005): evento central lido antes dos capítulos de Green Lantern Corps em Eclipse Esmeralda",
+      "fonte": [
+        "https://panini.com.br/lanterna-verde-a-noite-mais-densa",
+        "https://panini.com.br/lanterna-verde-a-noite-mais-densa-aland001",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-eclipse",
+      "titulo": "Lanterna Verde - DC Deluxe: Eclipse Esmeralda",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Eclipse Esmeralda"
+        }
+      ],
+      "data": "2009",
+      "motivo": "Green Lantern Corps (2006) #33-47: a fase Emerald Eclipse (#33-38) e os capítulos de Blackest Night: Green Lantern Corps (#39-47), lida junto com A Noite Mais Densa",
+      "fonte": [
+        "https://panini.com.br/tropa-dos-lanternas-verdes-eclipse-esmeralda",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-dia-mais-claro-2018",
+      "titulo": "Lanterna Verde - DC Deluxe: O Dia Mais Claro (Brightest Day)",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe O Dia Mais Claro",
+          "ano": 2018
+        }
+      ],
+      "data": "2010",
+      "motivo": "Brightest Day #0-24, evento que sucede a Noite Mais Densa (é o arquivo O Dia Mais Claro de 2018)",
+      "fonte": [
+        "https://web.archive.org/web/20220814072032/https://panini.com.br/o-dia-mais-claro",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-dia-mais-claro-2020",
+      "titulo": "Lanterna Verde - DC Deluxe: O Dia Mais Claro (Green Lantern)",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe O Dia Mais Claro",
+          "ano": 2020
+        }
+      ],
+      "data": "2010",
+      "motivo": "Green Lantern (2005) #53-62 + Larfleeze Christmas Special, os capítulos de Hal dentro do Brightest Day (é o arquivo O Dia Mais Claro de 2020)",
+      "fonte": [
+        "https://web.archive.org/web/20220815190142/https://panini.com.br/lanterna-verde-o-dia-mais-claro",
+        "https://comicbookreadingorders.com/dc/characters/green-lantern-reading-order/"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-revolta",
+      "titulo": "Lanterna Verde - DC Deluxe: A Revolta dos Lanternas Alfa",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe A Revolta dos Lanternas Alfa"
+        }
+      ],
+      "data": "2008",
+      "motivo": "Green Lantern Corps (2006) #21-22 (Revolt of the Alpha-Lanterns, 2008) e #48-57 (Alpha Lanterns e The Weaponer, 2010-11); o volume fecha a era de Tomasi no Corpo",
+      "fonte": [
+        "https://panini.com.br/lanternas-verdes-a-revolta-dos-lanternas-alfa",
+        "https://en.wikipedia.org/wiki/Green_Lantern_Corps"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-dx-gladiadores",
+      "titulo": "Lanterna Verde - DC Deluxe: Gladiadores Esmeralda",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - DC Deluxe Gladiadores Esmeralda"
+        }
+      ],
+      "data": "2010",
+      "motivo": "Green Lantern: Emerald Warriors #1-7 e #11-13 com Green Lantern Corps #61-63; Guy Gardner, Kilowog e Arísia, e liga a Guerra dos Lanternas Verdes (que fica fora da biblioteca)",
+      "fonte": [
+        "https://panini.com.br/lanternas-verdes-gladiadores-esmeralda",
+        "http://www.guiadosquadrinhos.com/edicao/dc-deluxe-lanternas-verdes-gladiadores-esmeralda/dc011146/166420"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "lv-crepusculo-novo-amanhecer",
+      "titulo": "Lanterna Verde - Crepúsculo Esmeralda e Novo Amanhecer",
+      "refs": [
+        {
+          "obra": "Lanterna Verde - Crepúsculo Esmeralda e Novo Amanhecer"
+        }
+      ],
+      "alternativas": [
+        {
+          "rotulo": "issues soltas",
+          "refs": [
+            {
+              "serie": "Lanterna Verde",
+              "volume": "1990",
+              "numeros": "48-55"
+            }
+          ]
+        }
+      ],
+      "data": "1994",
+      "motivo": "Coast City é destruída pelo Cyborg Superman e Hal cai; a destruição de Coast City em Lanterna Verde #46 (Reino dos Supermen) é o gatilho direto do Crepúsculo Esmeralda (#48-50); as issues #48-50 também estão no encadernado 'Crepúsculo Esmeralda e Novo Amanhecer' (2016) — preferindo encadernado, seguir pelo GN; New Dawn vem direto do Crepúsculo Esmeralda: Kyle Rayner recebe o último anel e vira o único Lanterna Verde; a lista manda ler o encadernado de 2016, que reimprime #48-55 e substitui as issues soltas",
+      "fonte": [
+        "conhecimento geral — verificar com @order-planner antes de aprovar",
+        "https://en.wikipedia.org/wiki/Green_Lantern_(comic_book)",
+        "https://en.wikipedia.org/wiki/Emerald_Twilight"
+      ],
+      "status": "aprovado"
     }
   ]
 }

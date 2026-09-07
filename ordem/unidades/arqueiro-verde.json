@@ -10,11 +10,6 @@
           "numeros": "101"
         }
       ],
-      "alvos": [
-        "oliver-queen"
-      ],
-      "requer": [],
-      "recomenda": [],
       "data": "1995",
       "motivo": "",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
@@ -30,16 +25,27 @@
           "numeros": "1-10"
         }
       ],
-      "alvos": [
-        "oliver-queen"
-      ],
-      "requer": [
-        "arqueiro-verde-morte-de-oliver"
-      ],
-      "recomenda": [],
       "data": "2001",
       "motivo": "Retorno de Oliver Queen depois da morte",
       "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
+      "status": "proposto"
+    },
+    {
+      "id": "lendas-lv-av",
+      "titulo": "Lendas do Universo DC - Lanterna Verde e Arqueiro Verde",
+      "refs": [
+        {
+          "serie": "Lendas do Universo DC - Lanterna Verde e Arqueiro Verde",
+          "numeros": "1-3"
+        }
+      ],
+      "data": "1970",
+      "motivo": "Reimpressão Panini da fase Dennis O'Neil/Neal Adams (Green Lantern #76-89), origem da dupla Hal Jordan e Oliver Queen; a sequência dos anos 90 (Heróis de Estrada) retoma essa parceria",
+      "fonte": [
+        "https://www.comicbooks.com/series/lendas-do-universo-dc-lanterna-verde-arqueiro-verde-2016",
+        "https://ovicio.com.br/?p=77153",
+        "https://mycomicscollection.com/pt/blog/green-lantern-collection-complete-guide/"
+      ],
       "status": "proposto"
     }
   ]
