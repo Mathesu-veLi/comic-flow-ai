@@ -105,30 +105,59 @@ def _lista_existente(cliente: Cliente, nome: str):
     return None
 
 
-def sincronizar(cliente: Cliente, consultas: list, mapa: dict, aplicar: bool = False) -> list:
-    """One action line per target: criar | atualizar | igual (+ counts). Writes only with aplicar."""
+SUFIXO_SOLO = " — só a trilha"
+
+
+def resumo_lista(consulta: dict, solo: bool) -> str:
+    """Spoiler-free summary: where the prerequisites live (no plot, only titles and relation kinds)."""
+    linhas = [RESUMO]
+    pres = {}
+    for ln in consulta["linhas"]:
+        if ln["via"]:
+            pres[(ln["via"]["trilha_id"], ln["via"]["ate_id"])] = ln["via"]
+    if pres:
+        cab = "Pré-requisitos em outras ordens (já expandidos nesta lista):" if not solo else \
+            "Esta lista NÃO inclui os pré-requisitos de outras ordens. Leia antes:"
+        linhas.append(cab)
+        for via in pres.values():
+            linhas.append(f"- {PREFIXO}{via['trilha_nome']} até «{via['ate_titulo']}» ({via['rotulo']})")
+    return "\n".join(linhas)
+
+
+def listas_do_alvo(completa: dict, solo: dict) -> list:
+    """[(list name, consulta, summary)] — 'Ordem · X' expanded (prerequisites inline) and 'Ordem · X — só a trilha'."""
+    nome = PREFIXO + completa["alvo"]["nome"]
+    out = [(nome, completa, resumo_lista(completa, solo=False))]
+    if completa["resumo"]["externas"]:
+        out.append((nome + SUFIXO_SOLO, solo, resumo_lista(completa, solo=True)))
+    return out
+
+
+def sincronizar(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False) -> list:
+    """One action line per list: criar | atualizar | igual (+ counts). Writes only with aplicar.
+    `itens` = [(consulta completa, consulta só da trilha)] per target."""
     relatorio = []
-    for c in consultas:
-        nome = PREFIXO + c["alvo"]["nome"]
-        ids, ausentes = ids_da_consulta(c, mapa)
-        nota = f"{len(ids)} livros" + (f", {len(ausentes)} no disco mas ainda fora do Komga (rode o scan)" if ausentes else "")
-        if not ids:
-            relatorio.append(f"PULAR     {nome}: nenhum livro da ordem está no Komga")
-            continue
-        atual = _lista_existente(cliente, nome)
-        corpo = {"summary": RESUMO, "ordered": True, "bookIds": ids}
-        if atual is None:
-            acao = "criar"
-            if aplicar:
-                cliente.req("POST", "/api/v1/readlists", corpo={"name": nome, **corpo})
-        elif atual.get("bookIds") == ids and atual.get("ordered", True):
-            acao = "igual"
-        else:
-            acao = "atualizar"
-            if aplicar:
-                cliente.req("PATCH", f"/api/v1/readlists/{atual['id']}", corpo=corpo)
-        marca = "" if aplicar or acao == "igual" else " (dry-run)"
-        relatorio.append(f"{acao.upper():<9} {nome}: {nota}{marca}")
+    for completa, solo in itens:
+        for nome, c, resumo in listas_do_alvo(completa, solo):
+            ids, ausentes = ids_da_consulta(c, mapa)
+            nota = f"{len(ids)} livros" + (f", {len(ausentes)} no disco mas ainda fora do Komga (rode o scan)" if ausentes else "")
+            if not ids:
+                relatorio.append(f"PULAR     {nome}: nenhum livro da ordem está no Komga")
+                continue
+            atual = _lista_existente(cliente, nome)
+            corpo = {"summary": resumo, "ordered": True, "bookIds": ids}
+            if atual is None:
+                acao = "criar"
+                if aplicar:
+                    cliente.req("POST", "/api/v1/readlists", corpo={"name": nome, **corpo})
+            elif atual.get("bookIds") == ids and atual.get("ordered", True) and atual.get("summary") == resumo:
+                acao = "igual"
+            else:
+                acao = "atualizar"
+                if aplicar:
+                    cliente.req("PATCH", f"/api/v1/readlists/{atual['id']}", corpo=corpo)
+            marca = "" if aplicar or acao == "igual" else " (dry-run)"
+            relatorio.append(f"{acao.upper():<9} {nome}: {nota}{marca}")
     return relatorio
 
 
