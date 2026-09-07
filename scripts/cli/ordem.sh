@@ -2,15 +2,17 @@
 # ordem.sh — Reading orders for characters and BIG events (graph in ordem/, disk = what you own).
 #
 # Usage:
-#   ./scripts/cli/ordem.sh validar
-#   ./scripts/cli/ordem.sh alvos
-#   ./scripts/cli/ordem.sh comecar "Lanterna Verde" [--profundidade N] [--com-recomenda]
-#   ./scripts/cli/ordem.sh baixar "Crise nas Infinitas Terras"
-#   ./scripts/cli/ordem.sh gerar [ALVO ...]
+#   ./scripts/cli/ordem.sh validar | alvos | lacunas
+#   ./scripts/cli/ordem.sh comecar "Lanterna Verde" [--solo] [--desde U] [--ate U] [--com-opcionais] [--motivos]
+#   ./scripts/cli/ordem.sh baixar  "Crise nas Infinitas Terras"
+#   ./scripts/cli/ordem.sh ate <unidade>
+#   ./scripts/cli/ordem.sh gerar [ALVO ...]            # index.html + .md + .cbl
 #   ./scripts/cli/ordem.sh sync-komga [ALVO ...] [--aplicar]
 #   ./scripts/cli/ordem.sh novos <cbz> [<cbz> ...] [--json]
 #   ./scripts/cli/ordem.sh aplicar <proposta.json> [--dry-run]
-#   ./scripts/cli/ordem.sh aprovar <id> ... | --todos
+#   ./scripts/cli/ordem.sh aprovar <id> ... | --todos [--forcar]
+#   ./scripts/cli/ordem.sh completa <alvo> [--desmarcar]
+#   ./scripts/cli/ordem.sh cobertura <personagem>
 
 set -uo pipefail
 
