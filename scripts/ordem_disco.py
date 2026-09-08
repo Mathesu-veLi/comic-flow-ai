@@ -63,7 +63,14 @@ def _entrada(abspath: str, rel: str, folder_rel: str) -> dict:
     do_arquivo = bib.NUM_RE.sub("", YEAR_SUFFIX.sub("", stem)).strip() if p["raw"] else ""
     series = {norm(x) for x in (info.get("series", ""), pasta_serie, do_arquivo) if x}
     folder_year = YEAR_SUFFIX.search(pasta)
+    ano_info = info.get("year", "")
+    mes_info = info.get("month", "").zfill(2)
+    if re.fullmatch(r"\d{4}", ano_info):
+        data = f"{ano_info}-{mes_info}" if re.fullmatch(r"(0[1-9]|1[0-2])", mes_info) else ano_info
+    else:
+        data = (ym.group(1) if ym else "") or (folder_year.group(1) if folder_year else "")
     return {
+        "data": data,
         "path": abspath, "rel": rel.replace(os.sep, "/"), "series": series, "numero_key": key,
         "volume": info.get("volume") or (folder_year.group(1) if folder_year else ""),
         "titulo": norm(info.get("title", "")), "stem": norm(YEAR_SUFFIX.sub("", stem)),

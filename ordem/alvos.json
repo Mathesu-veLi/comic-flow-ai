@@ -1,4 +1,16 @@
 {
+  "era_atual": {
+    "id": "dc-all-in",
+    "nome": "DC All In",
+    "inicio": "2024-10",
+    "paralelas": [
+      "absolut"
+    ],
+    "fonte": [
+      "https://en.wikipedia.org/wiki/DC_All_In",
+      "https://comic-watch.com/news/dc-comics-all-in-era-begins-second-act-in-march-2026-with-lobo-batwoman-and-deathstroke/amp"
+    ]
+  },
   "alvos": [
     {
       "id": "batman",

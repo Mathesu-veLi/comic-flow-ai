@@ -2,6 +2,7 @@
 
 Source of truth: JSON files under ordem/ (versioned in git):
   ordem/alvos.json              targets = tracks a person can ask for (characters, big events)
+                                + `era_atual`: the publishing era every character track must reach
   ordem/trilhas/<alvo>.json     {"sequencia": [unit ids]} — the reading order of ONE track, as a plain list
   ordem/unidades/<group>.json   units (what to read) + cross-track checkpoints (`precisa`)
 
@@ -35,6 +36,7 @@ TIPOS_RELACAO = {
 FONTE_FRACA = "conhecimento geral"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DATA_RE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2]))?$")
+DATA_MES_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 NUM_RE = re.compile(r"^(\d+(?:\.\d+)?)(?:-(\d+))?$")
 MAX_SPAN = 500
 CAMPOS_PRECISA = {"trilha", "ate", "tipo", "motivo", "opcional"}
@@ -62,8 +64,9 @@ def _ler_json(path: str, erros: list):
 def carregar(ordem_dir: str | None = None) -> dict:
     """Return {'alvos', 'unidades', 'trilhas': {alvo: [ids]}, 'erros'} (nothing validated yet)."""
     base = ordem_dir or ORDEM_DIR
-    dados = {"alvos": {}, "unidades": {}, "trilhas": {}, "erros": []}
+    dados = {"alvos": {}, "unidades": {}, "trilhas": {}, "erros": [], "era": None}
     raw = _ler_json(os.path.join(base, "alvos.json"), dados["erros"]) or {}
+    dados["era"] = raw.get("era_atual")
     for alvo in raw.get("alvos", []):
         aid = alvo.get("id", "")
         if aid in dados["alvos"]:
@@ -117,7 +120,8 @@ def gravar_tudo(dados: dict, base: str | None = None, grupos=None, trilhas=None,
     for tid in sorted(trilhas or []):
         gravar_json(os.path.join(base, "trilhas", f"{tid}.json"), {"sequencia": dados["trilhas"][tid]})
     if alvos:
-        gravar_json(os.path.join(base, "alvos.json"), {"alvos": list(dados["alvos"].values())})
+        payload = {"era_atual": dados["era"]} if dados.get("era") else {}
+        gravar_json(os.path.join(base, "alvos.json"), {**payload, "alvos": list(dados["alvos"].values())})
 
 
 # ---------------------------------------------------------------- refs
@@ -268,6 +272,20 @@ def validar(dados: dict) -> tuple:
             erros.append(f"alvo '{aid}': evento precisa de \"escopo\": \"grande\" "
                          "(eventos pequenos ficam só com StoryArc — docs/reading-order.md)")
 
+    era = dados.get("era")
+    if era is not None:
+        if not isinstance(era, dict) or not ID_RE.match(str(era.get("id", ""))):
+            erros.append("alvos.json: era_atual precisa de 'id' (a-z, 0-9, hífen)")
+        else:
+            if not str(era.get("nome", "")).strip():
+                erros.append("alvos.json: era_atual precisa de 'nome'")
+            if not DATA_MES_RE.match(str(era.get("inicio", ""))):
+                erros.append("alvos.json: era_atual.inicio deve ser YYYY-MM")
+            if not era.get("fonte"):
+                erros.append("alvos.json: era_atual precisa de 'fonte' (URL)")
+            if not isinstance(era.get("paralelas", []), list):
+                erros.append("alvos.json: era_atual.paralelas deve ser uma lista de trechos de nome de série")
+
     aliases = {}
     for aid, alvo in alvos.items():
         for chave in {norm(aid), norm(alvo.get("nome", "")), *(norm(a) for a in alvo.get("aliases", []))}:
@@ -320,6 +338,29 @@ def resolver_alvo(dados: dict, consulta: str) -> str | None:
         if chave in {norm(aid), norm(alvo.get("nome", "")), *(norm(a) for a in alvo.get("aliases", []))}:
             return aid
     return None
+
+
+def chave_data(data: str, mes_padrao: int = 1) -> tuple:
+    """'2024-10' -> (2024, 10); '2024' -> (2024, mes_padrao). Empty/invalid -> (0, 0)."""
+    m = re.match(r"^(\d{4})(?:-(\d{2}))?$", str(data or ""))
+    if not m:
+        return (0, 0)
+    return (int(m.group(1)), int(m.group(2)) if m.group(2) else mes_padrao)
+
+
+def situacao_era(dados: dict, alvo_id: str) -> dict | None:
+    """Does the character track reach the current era? None when no era is configured.
+    A year-only unit date ('2024') counts as January, so era units must carry YYYY-MM to count."""
+    era = dados.get("era")
+    if not era:
+        return None
+    seq = dados["trilhas"].get(alvo_id, [])
+    inicio = chave_data(era["inicio"])
+    na_era = [uid for uid in seq if chave_data(dados["unidades"][uid].get("data", "")) >= inicio]
+    ultima = dados["unidades"][seq[-1]] if seq else None
+    return {"alcanca": bool(na_era), "unidades_na_era": na_era,
+            "ultima_id": seq[-1] if seq else None,
+            "ultima_titulo": ultima["titulo"] if ultima else "", "ultima_data": ultima.get("data", "") if ultima else ""}
 
 
 def trilhas_da_unidade(dados: dict, uid: str) -> list:
