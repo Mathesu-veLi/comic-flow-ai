@@ -45,7 +45,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
-├── ordem/                       ← grafo da ordem de leitura (JSON versionado)
+├── ordem/                       ← ordens de leitura: alvos.json, trilhas/ (ordem), unidades/ (JSON versionado)
 ├── docs/
 │   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
 │   ├── estrutura-pastas.md      ← regras de estrutura de pastas
@@ -180,13 +180,15 @@ python3 scripts/trigger_komga_scan.py
 
 ### Ordens de leitura
 
-Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infinitas Terras); eventos pequenos continuam só como `StoryArc`. O grafo fica em `ordem/` (JSON) e vira listas `Ordem · <nome>` no Komga via API, sem mexer nos CBZs.
+Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infinitas Terras); eventos pequenos continuam só como `StoryArc`. Cada personagem/evento é uma **trilha** (lista ordenada em `ordem/trilhas/`); uma unidade pode exigir outra trilha **até um ponto** (ex.: antes de Lanterna Verde #36, o Superman até *A Morte e o Retorno*, tudo expandido). Vira listas `Ordem · <nome>` no Komga via API e uma página `index.html` offline, sem mexer nos CBZs.
 
 ```bash
-./scripts/cli/ordem.sh comecar "Lanterna Verde"   # o que ler/baixar primeiro (TEM / PARCIAL / FALTA)
+./scripts/cli/ordem.sh comecar "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
 ./scripts/cli/ordem.sh baixar  "Batman"           # só o que falta, na ordem
-./scripts/cli/ordem.sh gerar                      # .md, Mermaid, .cbl e vault do Obsidian em .data/ordem/
+./scripts/cli/ordem.sh ate lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
+./scripts/cli/ordem.sh gerar                      # index.html (visual), .md e .cbl em .data/ordem/
 ./scripts/cli/ordem.sh sync-komga --aplicar       # cria/atualiza as listas no Komga
+./scripts/cli/ordem.sh lacunas                    # trilhas incompletas, propostas e fontes fracas
 ```
 
 Detalhes, formato dos dados e fluxo pós-pipeline: `docs/reading-order.md`.

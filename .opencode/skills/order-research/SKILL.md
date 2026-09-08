@@ -1,61 +1,75 @@
 ---
 name: order-research
-description: How to place new comics in the reading-order graph — unit granularity, ref syntax, requer vs recomenda, completeness rule, sources, the proposal JSON and the RESULT block. Load it first when acting as @order-planner.
+description: How to place comics in the reading-order tracks — unit granularity, ref syntax, tracks vs checkpoints (precisa), backfill of a prerequisite track, sources, the proposal JSON and the RESULT block. Load it first when acting as @order-planner.
 ---
 
-# Order research — propose graph changes for ONE series group
+# Order research — propose changes for ONE series group (or backfill ONE track)
 
-The graph lives in `ordem/` (JSON, versioned). You only write a **proposal**; scripts validate it and the orchestrator applies it after the user approves. Disk is the truth for what the user owns — never write that into the graph.
+Data lives in `ordem/` (JSON, versioned). You only write a **proposal**; scripts validate it and the orchestrator applies it after the user approves. Disk is the truth for what the user owns — never write that into the data.
 
-## Workflow
+## Mental model (read this once)
 
-1. `./scripts/cli/ordem.sh novos <CBZ…> --json` — per file: `ja_em_unidades` (units already covering it), `sugestoes` (targets by character / big-event StoryArc), `vizinhos` (units of the same series, nearest first = where it probably fits).
-2. If every file is already in a unit and the targets match: write an empty proposal (`{"destino":"<group>","unidades":[]}`) and report `ALREADY_PLACED`. Do not research.
-3. Read the graph around the files: `./scripts/cli/ordem.sh comecar "<target>"` for each target and `ls ordem/unidades/`. Reuse existing ids — never create a second unit for something already tracked.
-4. Research (below), then write `PROPOSAL`.
-5. `./scripts/cli/ordem.sh aplicar "<PROPOSAL>" --dry-run`; fix every `[ERRO]` and re-run until exit 0. Never skip it.
-6. Reply with the RESULT block (bottom). Do **not** apply.
+- A **track** is the ordered list of units of ONE character/event (`ordem/trilhas/<alvo>.json`). Order = list position. You never write "next chapter" links: you say where a unit goes (`inserir`).
+- A **unit** is one reading (arc, annual, TPB, one-shot). It can be in several tracks.
+- A **checkpoint** (`precisa`) says: "before this unit, read track T up to unit U". Use it ONLY when the story depends on ANOTHER character's/event's story. For the same track the list order already does it.
 
-## Unit granularity
+## Modes
 
-One unit = the smallest range the user reads as one piece: an arc (`Batman #635-641`), an annual, a TPB/deluxe, a one-shot. Never one unit per whole series; never split a continuous arc.
+Input has either `CBZ=` lines (**MODE=place**, default) or `MODE=backfill TRACK=<id> UNTIL=<unit id>`.
 
-`refs` (at least one per unit):
-- Issues: `{"serie":"Batman","volume":"1940","numeros":"635-641,645-650"}` — `serie` is the PT-BR series name **as in the library** (`ordem.sh alvos` / series.json), `volume` is the start year of that run (omit only if unambiguous).
+### MODE=place
+1. `./scripts/cli/ordem.sh novos <CBZ…> --json` → `ja_em_unidades`, `sugestoes`, `vizinhos` (unit + the tracks it sits in = where it probably fits).
+2. All files already in a unit and targets match → write `{"destino":"<group>","unidades":[]}` and report `ALREADY_PLACED`.
+3. Look at the track: `./scripts/cli/ordem.sh comecar "<target>" --solo`. Reuse existing ids; never create a second unit for something tracked.
+4. Research, write `PROPOSAL`, run `./scripts/cli/ordem.sh aplicar "<PROPOSAL>" --dry-run` until exit 0, reply with RESULT.
+
+### MODE=backfill (complete a prerequisite track)
+Goal: the track `TRACK` must contain, in reading order, EVERYTHING from the character's/event's origin up to `UNTIL` (e.g. Superman from his post-Crisis start up to *A Morte e o Retorno*), so a checkpoint on `UNTIL` pulls the whole story.
+1. `./scripts/cli/ordem.sh comecar "<TRACK>" --solo --ate <UNTIL>` shows what exists.
+2. `./scripts/cli/ordem.sh cobertura "<TRACK>"` lists library books with that character that no unit covers — candidates.
+3. Research the chronology from the true origin; propose each missing unit with `inserir` (use `antes_de`/`depois_de` relative to existing units, `inicio` for the very first). Keep going until the origin; do NOT stop at "the important parts".
+4. Where a new unit depends on a different character's story, add a `precisa` to it (then that track needs the same treatment: list it under `NEEDS_BACKFILL` in RESULT; do not research it in this run).
+5. Never mark a track `completa`; only the user does (`ordem.sh completa`).
+
+## Unit granularity and refs
+
+One unit = the smallest range the user reads as one piece: an arc (`Batman #635-641`), an annual, a TPB, a one-shot. Never a whole series; never split a continuous arc.
+- Issues: `{"serie":"Batman","volume":"1940","numeros":"635-641,645-650"}` — `serie` = PT-BR series name **as in the library**, `volume` = start year of the run.
 - Annuals: `{"serie":"Batman","volume":"1940","anuais":"25"}`.
-- Collected/one-shots: `{"obra":"Batman - Ano Um"}` — the file name without extension and without the `(YYYY)` suffix; `ano` only when two editions exist.
-Items the user does not own are fine and expected — they become the download list.
+- Collected/one-shots: `{"obra":"Batman - Ano Um"}` (file name without extension and `(YYYY)`).
+- **Order of `refs` = reading order.** Crossover across several titles: one ref per contiguous range, repeating a series when needed, in published/reading order. Do not put a tie-in after the miniseries if it is read between its issues.
+- Same reading in another edition (TPB vs loose issues) → `alternativas: [{"rotulo":"issues soltas","refs":[…]}]` on the SAME unit. Never two units for one reading.
+- Items the user does not own are fine — they become the download list.
 
-## Edges (the heart of it)
+## `precisa` fields
 
-- `requer`: you cannot follow the story without it, or the story explicitly depends on it (a character's death/return, an event's cause, the previous chapter). **Needs a `motivo`.**
-- `recomenda`: enriches the story but is not needed to follow it.
-- Edges go **from the later unit to the earlier one** (`requer` lists what must be read before).
-- **Completeness rule (the user wants every detail):** for each `requer`, also trace *its* prerequisites back to the character's/event's origin, as units with their own edges. Example: *Batman: Sob o Capuz* → talks about Oliver Queen and Superman dying and returning → units for each death and each return → each of those requires the run of stories that led up to it. Stop at the true origin, not at "everything".
-- Prefer an existing unit over a new one. **Inserting between two tracked units** (new X must come before existing Y): give X its own `requer` (what precedes it) and add X to Y through `edicoes` (below). Never re-send an existing unit with changed fields — the script rejects changed duplicates.
-
-## Fields
-
-```json
-{"id":"slug-a-z0-9-hifen","titulo":"PT-BR title","refs":[…],"alvos":["target-id"],"requer":["id"],"recomenda":["id"],
- "data":"YYYY or YYYY-MM (first publication)","motivo":"why the requer edges exist","fonte":["https://…"],"status":"proposto"}
-```
-- `alvos`: targets whose reading order this unit belongs to (`ordem.sh alvos`). Prerequisite units from other characters get **their own character's target**; leave `alvos` empty only for pure connectors.
-- `data` is only a tie-break; chronology is expressed by edges.
-- `status` is always `proposto` (the script forces it anyway).
-- New target? Add it under `"alvos"` in the proposal: character → `{"id","tipo":"personagem","nome","personagens":["civil name as in ComicInfo Characters"],"aliases":[…]}`; big event → `"tipo":"evento","escopo":"grande"`. Only propose an event target when the user/orchestrator named it — never for small events.
-
-## Sources (in this order)
-
-1. Reading orders already curated: comicbookreadingorders.com and the CBL-ReadingLists repo (DC folder) — as seed and cross-check, they are "essential only", not exhaustive.
-2. dc.fandom.com issue pages (`Preceded by` / `Followed by`, `Appearing`, story arc) and ComicVine story arcs.
-3. `websearch` for the rest. List every URL used in `fonte`. No source → do not propose it.
+`{"trilha":"clark-kent","ate":"unit-id-in-that-track","tipo":"contexto","motivo":"…"}`; optional `"opcional": true` (enriches, not needed).
+- `tipo` (shown to the user, spoiler-free): `continuacao` | `gatilho` | `contexto` | `tie-in` | `junto`.
+- `motivo`: audit note for the maintainer; it is hidden by default. Still write it plainly.
+- `ate` must already be in that track (or be created in the same proposal and inserted).
+- **Never write plot in titles, ids you invent, or `tipo`.** The titles are the published ones; the relation kind is one of the five words.
 
 ## Proposal file
 
-`{"destino":"<group slug>","alvos":[…optional…],"unidades":[…],"edicoes":[…optional…]}` — `destino` is the file in `ordem/unidades/` (e.g. `batman`, `lanterna-verde`, `eventos`); pick the character/event group the main unit belongs to.
+```json
+{"destino":"<group slug>",
+ "alvos":[],
+ "unidades":[{"id":"slug-a-z0-9-hifen","titulo":"PT-BR title","refs":[{"serie":"…","volume":"…","numeros":"…"}],
+              "precisa":[],"data":"YYYY or YYYY-MM","motivo":"why","fonte":["https://…"]}],
+ "inserir":[{"trilha":"<target id>","unidade":"slug","depois_de":"other-slug"}],
+ "edicoes":[{"id":"existing-id","add_precisa":[{"trilha":"…","ate":"…","tipo":"contexto","motivo":"…"}]}]}
+```
+- `destino` = file in `ordem/unidades/` (character/event group, e.g. `batman`, `lanterna-verde`, `superman`, `eventos`).
+- EVERY new unit needs at least one `inserir`. Position: exactly one of `depois_de`, `antes_de`, `"inicio": true` (omit all three = end of track). A unit that belongs to two tracks needs two `inserir` items.
+- Insert between two tracked units: `depois_de` the earlier one. You never re-send or change an existing unit (the script rejects it); to add a checkpoint to an existing unit use `edicoes`.
+- New target: `alvos:[{"id","tipo":"personagem","nome","personagens":["civil name as in ComicInfo Characters"],"aliases":[]}]`; events `"tipo":"evento","escopo":"grande"` — only when the user named it. Then add its `inserir` items too.
+- `status` is forced to `proposto`.
 
-`edicoes` change EXISTING units, additively only: `{"id":"existing-id","add_requer":["new-id"],"add_recomenda":[…],"add_alvos":[…],"motivo":"why the new edge exists"}`. Applied after the new units, so they may reference them.
+## Sources (in this order)
+
+1. comicbookreadingorders.com and CBL-ReadingLists (DC) — seed and cross-check only ("essential" lists, not exhaustive).
+2. dc.fandom.com issue pages (`Preceded by`/`Followed by`, story arc) and ComicVine story arcs.
+3. `websearch` for the rest. List every URL in `fonte`. **No URL → do not propose the unit.** "conhecimento geral" is not a source: `aprovar` rejects it.
 
 ## RESULT block
 
@@ -63,7 +77,9 @@ Items the user does not own are fine and expected — they become the download l
 RESULT: OK|ALREADY_PLACED|ERROR
 PROPOSAL: <path>
 NEW_UNITS: <n> (<ids>)
-EDGES: <id> requer <id> — <motivo curto>   (one line per new edge, including those added by edicoes)
-MISSING_FOR_USER: <series/issues the user does not own and needs to download first, in order>
+PLACEMENT: <unit> → <track> after/before <unit>      (one line per inserir)
+CHECKPOINTS: <unit> precisa <track> até <unit> — <tipo>   (one line each, including edicoes)
+NEEDS_BACKFILL: <tracks used as checkpoint that are still incomplete, or none>
+MISSING_FOR_USER: <series/issues the user does not own, in reading order>
 DOUBTS: <anything unverified, or none>
 ```

@@ -160,8 +160,8 @@ TARGETS=<ids or none>
 CBZ=<absolute path>
 PROPOSAL=/tmp/opencode/ordem/<group>.json
 ```
-5. Show each RESULT: new units, edges with their `motivo`, sources, `MISSING_FOR_USER`, `DOUBTS`. Ask for approval **per proposal**.
-6. On approval, for each approved proposal: `./scripts/cli/ordem.sh aplicar <proposal>` → `./scripts/cli/ordem.sh aprovar <new ids>` → `./scripts/cli/ordem.sh sync-komga` (dry-run, show it) → `./scripts/cli/ordem.sh sync-komga --aplicar` only if the user agrees. Any `[ERRO]` from `aplicar` means nothing was written: send the exact text back to the same `@order-planner` (one retry) or report it.
+5. Show each RESULT: new units, `PLACEMENT`, `CHECKPOINTS` (with `tipo`; show a `motivo` only if the user asks — it may spoil), sources, `NEEDS_BACKFILL`, `MISSING_FOR_USER`, `DOUBTS`. Ask for approval **per proposal**. If `NEEDS_BACKFILL` lists tracks, offer one `@order-planner` with `MODE=backfill TRACK=<id> UNTIL=<unit id>` per track (same approval flow); never mark a track complete yourself — only `ordem.sh completa <alvo>` after the user reviewed it.
+6. On approval, for each approved proposal: `./scripts/cli/ordem.sh aplicar <proposal>` → `./scripts/cli/ordem.sh aprovar <new ids>` → `./scripts/cli/ordem.sh sync-komga` (dry-run, show it) → `./scripts/cli/ordem.sh sync-komga --aplicar` only if the user agrees → `./scripts/cli/ordem.sh gerar` (refreshes `index.html`). Any `[ERRO]` from `aplicar` means nothing was written: send the exact text back to the same `@order-planner` (one retry) or report it.
 7. Never edit `ordem/` by hand and never apply a proposal the user did not approve.
 
 If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention` — never omit them from the summary. Same for a non-zero exit on steps 2 or 3: run the matching `--apply`/`--dry-run` flow, re-audit, and report what changed.
