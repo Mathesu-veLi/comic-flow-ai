@@ -15,7 +15,7 @@ Data lives in `ordem/` (JSON, versioned). You only write a **proposal**; scripts
 
 ## Modes
 
-Input has either `CBZ=` lines (**MODE=place**, default) or `MODE=backfill TRACK=<id> UNTIL=<unit id>`.
+Input has either `CBZ=` lines (**MODE=place**, default), `MODE=backfill TRACK=<id> UNTIL=<unit id>` or `MODE=extend TRACK=<id> FROM=<unit id> [TO=YYYY-MM]`.
 
 ### MODE=place
 1. `./scripts/cli/ordem.sh novos <CBZ…> --json` → `ja_em_unidades`, `sugestoes`, `vizinhos` (unit + the tracks it sits in = where it probably fits).
@@ -30,6 +30,14 @@ Goal: the track `TRACK` must contain, in reading order, EVERYTHING from the char
 3. Research the chronology from the true origin; propose each missing unit with `inserir` (use `antes_de`/`depois_de` relative to existing units, `inicio` for the very first). Keep going until the origin; do NOT stop at "the important parts".
 4. Where a new unit depends on a different character's story, add a `precisa` to it (then that track needs the same treatment: list it under `NEEDS_BACKFILL` in RESULT; do not research it in this run).
 5. Never mark a track `completa`; only the user does (`ordem.sh completa`).
+
+### MODE=extend (take a character track forward to the current era)
+Goal: the track must reach the current era (`era_atual` in `ordem/alvos.json`, today DC All In since 2024-10, with its second act DC Next Level since 2026-03). It is the forward counterpart of backfill; the work is split in windows so each run stays small.
+1. `./scripts/cli/ordem.sh era "<TRACK>" --json` → `ultima_id`/`ultima_data` (where the track stops), `sem_unidade` (library books of the era in no unit = what the user owns and must be placed), `sem_unidade_paralelas` (parallel universe, never placed here).
+2. `./scripts/cli/ordem.sh comecar "<TRACK>" --solo --desde <FROM>` shows the tail already there.
+3. Research the chronology AFTER `FROM` up to `TO` (default: today). Cover the whole period, not only what the user owns: units the user lacks are fine (they become the download list). Insert with `depois_de` (the previous unit, so the window chains) — the first one `depois_de` = `FROM`.
+4. Era units need `data` as `YYYY-MM` (a year alone does not count as reaching the era). Books listed in `sem_unidade` that fall in your window must end up in a unit, or be explained in `DOUBTS`.
+5. If the window does not reach the era, the RESULT says `NEXT_WINDOW: FROM=<last unit you proposed>` so the orchestrator can launch the next one. Never mark the track `completa`.
 
 ## Unit granularity and refs
 
@@ -81,5 +89,7 @@ PLACEMENT: <unit> → <track> after/before <unit>      (one line per inserir)
 CHECKPOINTS: <unit> precisa <track> até <unit> — <tipo>   (one line each, including edicoes)
 NEEDS_BACKFILL: <tracks used as checkpoint that are still incomplete, or none>
 MISSING_FOR_USER: <series/issues the user does not own, in reading order>
+NEXT_WINDOW: <MODE=extend only: FROM=<unit id> to continue, or "reaches the era">
+PARALLEL_FOR_USER: <MODE=extend only: parallel-universe books found for this character, or none>
 DOUBTS: <anything unverified, or none>
 ```

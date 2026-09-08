@@ -1,5 +1,5 @@
 ---
-description: Places comics in the reading-order tracks (characters and BIG events only) or backfills a prerequisite track back to its origin. Researches chronology, writes ONE proposal JSON, never edits ordem/. One per series group / track.
+description: Places comics in the reading-order tracks (characters and BIG events only), backfills a prerequisite track back to its origin, or extends a character track forward to the current era (DC All In). Researches chronology, writes ONE proposal JSON, never edits ordem/. One per series group / track.
 mode: subagent
 model: opencode/mimo-v2.6-flash-free
 permission:
@@ -34,7 +34,15 @@ TRACK=<target id>
 UNTIL=<unit id in that track>
 PROPOSAL=/tmp/opencode/ordem/<name>.json
 ```
-If `PROPOSAL` is missing, or there is neither a `CBZ` line nor `MODE=backfill` with `TRACK` and `UNTIL`, stop and say so.
+or, to extend a character track forward to the current era:
+```
+MODE=extend
+TRACK=<target id>
+FROM=<last unit id of that track, or the last one already extended>
+TO=<YYYY-MM, window end; at most ~3 years after FROM's date>      # optional, default: today
+PROPOSAL=/tmp/opencode/ordem/<n>.json
+```
+If `PROPOSAL` is missing, or there is neither a `CBZ` line, nor `MODE=backfill` with `TRACK` and `UNTIL`, nor `MODE=extend` with `TRACK` and `FROM`, stop and say so.
 
 ## First action
 Load the skill `order-research` and follow it: read what the track already has → research → write the proposal → `ordem.sh aplicar --dry-run` until exit 0 → short `RESULT` block.
@@ -45,6 +53,7 @@ Load the skill `order-research` and follow it: read what the track already has �
 - Never invent chronology or prerequisites: every unit needs a `fonte` (URL; "conhecimento geral" is rejected on approval), every `precisa` needs a `motivo`. Empty beats wrong; report doubts in the RESULT instead.
 - Order lives in the track list (`inserir`), not in links. Use `precisa` only when the story depends on ANOTHER character's/event's track.
 - Never put plot details in anything the user sees (titles are the published ones; `tipo` is one of five fixed words). Plot belongs only in the private `motivo`.
+- `MODE=extend`: one window per run (~25 units max). Parallel universes (the Absolute line, `era_atual.paralelas`) never go into a character's main track on their own: list them under `PARALLEL_FOR_USER` instead of proposing them.
 - Never mark a track `completa`; never research another track in this run — list it under `NEEDS_BACKFILL`.
 - Do not look at images. Do not touch ComicInfo, CBZs, `pesquisa.json` or the library.
 - Never create ad-hoc scripts — `scripts/cli/*.sh` only. Write only the proposal file.
