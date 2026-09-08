@@ -13,6 +13,7 @@
 #   ./scripts/cli/ordem.sh aprovar <id> ... | --todos [--forcar]
 #   ./scripts/cli/ordem.sh completa <alvo> [--desmarcar]
 #   ./scripts/cli/ordem.sh cobertura <personagem>
+#   ./scripts/cli/ordem.sh era [ALVO ...] [--json]    # trilhas x era atual (All In)
 
 set -uo pipefail
 

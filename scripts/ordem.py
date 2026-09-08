@@ -15,6 +15,7 @@ Usage:
     python3 scripts/ordem.py completa ALVO [--desmarcar]
     python3 scripts/ordem.py lacunas                      # o que ainda não está confiável/completo
     python3 scripts/ordem.py cobertura ALVO               # livros do personagem na biblioteca fora de qualquer unidade
+    python3 scripts/ordem.py era [ALVO ...] [--json]      # trilhas de personagem x era atual (All In): onde parou, o que falta
 
 Common: --ordem-dir DIR (default <repo>/ordem), --lib DIR (default config.LIBRARY_DIR).
 Exit: 0 ok; 1 validation/usage errors; 2 Komga errors.
@@ -32,6 +33,7 @@ sys.path.insert(0, ROOT)
 
 from scripts import biblioteca as bib  # noqa: E402
 from scripts import ordem_disco as disco  # noqa: E402
+from scripts import ordem_era as era_mod  # noqa: E402
 from scripts import ordem_grafo as grafo  # noqa: E402
 from scripts import ordem_komga as komga  # noqa: E402
 from scripts import ordem_saidas as saidas  # noqa: E402
@@ -106,6 +108,9 @@ def cmd_alvos(args) -> int:
         r = _consulta(dados, aid, res, False)["resumo"]
         rc = _consulta(dados, aid, res, True)["resumo"]
         marca = "completa" if alvo.get("completa") else "incompleta"
+        sit = grafo.situacao_era(dados, aid) if alvo["tipo"] == "personagem" else None
+        if sit is not None:
+            marca += " · " + ("na era" if sit["alcanca"] else f"para em {sit['ultima_data'] or '?'}")
         print(f"{aid:<28} {alvo['tipo']:<10} {alvo['nome']}  [{marca}]  "
               f"({r['total']} unidades: TEM {r['tem']} · PARCIAL {r['parcial']} · FALTA {r['falta']}"
               f"; +{rc['externas']} de outras trilhas)")
@@ -452,6 +457,20 @@ def cmd_lacunas(args) -> int:
         if grafo.FONTE_FRACA in json.dumps(u.get("fonte", ""), ensure_ascii=False):
             n += 1
             print(f"[FONTE-FRACA] {uid}: só '{grafo.FONTE_FRACA}'")
+    if dados.get("era"):
+        indice = disco.indexar(bib.library_root(args.lib))
+        cobertos = era_mod.cobertos_pelas_unidades(dados, indice)
+        for aid, alvo in dados["alvos"].items():
+            if alvo["tipo"] != "personagem":
+                continue
+            a = era_mod.analisar(dados, indice, aid, cobertos)
+            if a["alcanca"] and not a["sem_unidade"]:
+                continue
+            n += 1
+            motivo = ("trilha ainda não chega lá: termina em «" + f"{a['ultima_titulo']}» ({a['ultima_data'] or 'sem data'})"
+                      if not a["alcanca"] else "a trilha chega à era")
+            print(f"[ERA] {aid}: {dados['era']['nome']} começa em {dados['era']['inicio']} — {motivo}; "
+                  f"{len(a['sem_unidade'])} livro(s) da era na biblioteca fora de qualquer unidade")
     print(f"{n} pendência(s)")
     return 0
 
@@ -485,6 +504,42 @@ def cmd_cobertura(args) -> int:
         if len(por_pasta[pasta]) > 5:
             print(f"   … (+{len(por_pasta[pasta]) - 5})")
     print(f"{total} livro(s) com {', '.join(dados['alvos'][aid]['personagens'])} fora de qualquer unidade")
+    return 0
+
+
+def cmd_era(args) -> int:
+    dados = _carregar_validado(args)
+    if dados is None:
+        return 1
+    if not dados.get("era"):
+        print("ERRO: alvos.json não tem 'era_atual'.", file=sys.stderr)
+        return 1
+    ids = _alvos_pedidos(dados, args.alvos)
+    if ids is None:
+        return 1
+    ids = [a for a in ids if dados["alvos"][a]["tipo"] == "personagem"]
+    if not ids:
+        print("ERRO: informe alvo(s) do tipo personagem (eventos não têm era).", file=sys.stderr)
+        return 1
+    indice = disco.indexar(bib.library_root(args.lib))
+    cobertos = era_mod.cobertos_pelas_unidades(dados, indice)
+    res = [era_mod.analisar(dados, indice, a, cobertos) for a in ids]
+    era = dados["era"]
+    if args.json:
+        print(json.dumps({"era": {k: era[k] for k in ("id", "nome", "inicio")}, "alvos": res}, indent=2, ensure_ascii=False))
+        return 0
+    print(f"Era atual: {era['nome']} (desde {era['inicio']})")
+    for a in res:
+        estado = "ALCANÇA a era" if a["alcanca"] else "NÃO alcança a era"
+        print(f"\n{a['alvo']}  {a['nome']}: {estado} — última unidade «{a['ultima_titulo'] or '—'}» ({a['ultima_data'] or 'sem data'})")
+        print(f"   {a['livros_na_era']} livro(s) da era na biblioteca · {len(a['sem_unidade'])} fora de qualquer unidade"
+              f" · {len(a['sem_unidade_paralelas'])} de universo paralelo (fora da trilha principal)")
+        for pasta, nomes in sorted(era_mod.agrupar_por_pasta(a["sem_unidade"]).items()):
+            print(f"   {pasta}  ({len(nomes)})")
+            for nome in sorted(nomes)[:3]:
+                print(f"      {nome}")
+            if len(nomes) > 3:
+                print(f"      … (+{len(nomes) - 3})")
     return 0
 
 
@@ -543,6 +598,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("cobertura")
     s.add_argument("alvo")
     s.set_defaults(fn=cmd_cobertura)
+    s = sub.add_parser("era")
+    s.add_argument("alvos", nargs="*")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_era)
     return p
 
 
