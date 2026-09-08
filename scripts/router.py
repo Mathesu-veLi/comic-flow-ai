@@ -13,7 +13,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
+import config  # noqa: E402
+
+from scripts import biblioteca as bib  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -175,9 +177,30 @@ def _resolve_path(meta: dict) -> dict:
         }
 
     # ------------------------------------------------------------------
-    # Case: event TPB / Graphic Novel with no single owner
+    # Case: no single owner (no nucleus and no character)
     # ------------------------------------------------------------------
     if nucleo is None and personagem is None:
+        # A numbered title is a series even when nobody owns it: an event
+        # mini-series (The Final Night), a multi-volume TPB collection
+        # (A Saga do Batman - Fase 1) or an unowned ongoing. It gets a real
+        # series folder under _crossovers, like any other series. A lone
+        # collectible or a true one-shot has no issue number and stays flat
+        # in _oneshots.
+        if serie and not oneshot and bib.parse_name(filename)["kind"] != "other":
+            folder = os.path.join(
+                config.LIBRARY_DIR,
+                "_crossovers",
+                _series_folder_name(serie, year_start, status, year_end),
+            )
+            nova_pasta = not os.path.isdir(folder)
+            return {
+                "destino": os.path.join(folder, filename),
+                "pasta_serie": folder,
+                "nova_pasta": nova_pasta,
+                "nova_serie": nova_pasta,
+                "aviso": aviso,
+            }
+
         folder = os.path.join(config.LIBRARY_DIR, "_oneshots")
         destino = os.path.join(folder, filename)
         nova_pasta = not os.path.isdir(folder)

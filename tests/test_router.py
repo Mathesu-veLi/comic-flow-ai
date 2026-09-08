@@ -1,0 +1,146 @@
+"""Tests for scripts/router.py — where a research JSON lands on disk."""
+
+import os
+import sys
+
+from scripts import router
+
+
+def payload(**kw):
+    meta = {
+        "nucleo": None,
+        "personagem": None,
+        "serie": "The Final Night",
+        "oneshot": False,
+        "crossover": False,
+        "format": "Single Issue",
+        "filename": "The Final Night #001",
+        "volume": "1996",
+        "status": "Ended",
+        "year_end": "1996",
+    }
+    meta.update(kw)
+    return {"metadados": meta}
+
+
+def rel(path):
+    root = sys.modules["config"].LIBRARY_DIR
+    return os.path.relpath(path, root)
+
+
+# ------------------------------------------------- ownerless, numbered
+def test_ownerless_numbered_series_gets_series_folder():
+    r = router.resolve(payload())
+    assert rel(r["destino"]) == os.path.join(
+        "_crossovers", "The Final Night (1996)", "The Final Night #001.cbz"
+    )
+    assert rel(r["pasta_serie"]) == os.path.join("_crossovers", "The Final Night (1996)")
+    assert r["nova_serie"] is True
+    assert r["nova_pasta"] is True
+
+
+def test_ownerless_tpb_collection_is_a_series_not_a_oneshot():
+    """A Saga do Batman - Fase 1 is a series of collected volumes (TPB)."""
+    r = router.resolve(payload(
+        serie="A Saga do Batman - Fase 1",
+        filename="A Saga do Batman - Fase 1 #001",
+        format="Trade Paperback",
+        volume="2021",
+        status="Ended",
+        year_end="2024",
+    ))
+    assert rel(r["destino"]) == os.path.join(
+        "_crossovers", "A Saga do Batman - Fase 1 (2021-2024)",
+        "A Saga do Batman - Fase 1 #001.cbz",
+    )
+
+
+def test_ownerless_volume_named_file_is_a_series():
+    r = router.resolve(payload(
+        serie="A Saga do Batman - Fase 2",
+        filename="A Saga do Batman - Fase 2 Volume 4",
+        format="Trade Paperback",
+        volume="2024",
+        status="Continuing",
+        year_end=None,
+    ))
+    assert rel(r["pasta_serie"]) == os.path.join(
+        "_crossovers", "A Saga do Batman - Fase 2 (2024-)"
+    )
+
+
+def test_ownerless_continuing_series_uses_open_suffix():
+    r = router.resolve(payload(status="Continuing", year_end=None))
+    assert rel(r["pasta_serie"]) == os.path.join("_crossovers", "The Final Night (1996-)")
+
+
+# ------------------------------------------------- ownerless, not a series
+def test_lone_collectible_without_number_stays_flat():
+    r = router.resolve(payload(
+        serie="Zero Hora: Crise no Tempo",
+        filename="Zero Hora - Crise no Tempo (2020)",
+        format="Trade Paperback",
+    ))
+    assert rel(r["destino"]) == os.path.join("_oneshots", "Zero Hora - Crise no Tempo (2020).cbz")
+    assert r["nova_serie"] is False
+
+
+def test_ownerless_oneshot_stays_flat():
+    r = router.resolve(payload(
+        serie="Batman: A Piada Mortal",
+        filename="Batman - A Piada Mortal",
+        oneshot=True,
+        format="One-Shot",
+    ))
+    assert rel(r["destino"]) == os.path.join("_oneshots", "Batman - A Piada Mortal.cbz")
+    assert r["nova_serie"] is False
+
+
+def test_oneshot_flag_beats_the_number():
+    r = router.resolve(payload(oneshot=True, format="One-Shot"))
+    assert rel(r["destino"]) == os.path.join("_oneshots", "The Final Night #001.cbz")
+
+
+def test_missing_serie_without_number_stays_flat():
+    r = router.resolve(payload(serie=None, filename="Evento Sem Serie"))
+    assert rel(r["destino"]) == os.path.join("_oneshots", "Evento Sem Serie.cbz")
+    assert r["nova_serie"] is False
+
+
+# ------------------------------------------------- other branches
+def test_crossover_still_wins():
+    r = router.resolve(payload(crossover=True, serie="Batman e Superman: Os Melhores do Mundo",
+                               filename="Batman e Superman - Os Melhores do Mundo #001",
+                               volume="2022", status="Continuing", year_end=None))
+    assert rel(r["destino"]) == os.path.join(
+        "_crossovers", "Batman e Superman - Os Melhores do Mundo (2022-)",
+        "Batman e Superman - Os Melhores do Mundo #001.cbz",
+    )
+
+
+def test_owned_series_ignores_the_new_branch():
+    r = router.resolve(payload(nucleo="Batman", personagem="Bruce Wayne",
+                               serie="Asa Noturna", filename="Asa Noturna #079",
+                               volume="2016", status="Continuing", year_end=None))
+    assert rel(r["destino"]) == os.path.join(
+        "Batman", "Bruce Wayne", "Asa Noturna (2016-)", "Asa Noturna #079.cbz"
+    )
+
+
+def test_new_series_folder_flips_to_false_once_it_exists():
+    import config
+    pasta = os.path.join(config.LIBRARY_DIR, "_crossovers", "Armageddon 2001 (1991)")
+    os.makedirs(pasta, exist_ok=True)
+    r = router.resolve(payload(serie="Armageddon 2001", filename="Armageddon 2001 #001",
+                               volume="1991", status="Ended", year_end="1991"))
+    assert rel(r["pasta_serie"]) == os.path.join("_crossovers", "Armageddon 2001 (1991)")
+    assert r["nova_serie"] is False and r["nova_pasta"] is False
+
+
+def test_existing_file_reports_reprocessing():
+    import config
+    pasta = os.path.join(config.LIBRARY_DIR, "_oneshots")
+    os.makedirs(pasta, exist_ok=True)
+    open(os.path.join(pasta, "Obra Que Ja Existe.cbz"), "w").close()
+    r = router.resolve(payload(serie=None, filename="Obra Que Ja Existe"))
+    assert r["erro"] == "reprocessamento"

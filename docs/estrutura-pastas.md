@@ -19,10 +19,11 @@ DC Comics/
     <Series> (<YearStart>-)/
     _oneshots/
 
-  _crossovers/                        ← co-protagonist series with protagonists from different nuclei
+  _crossovers/                        ← series with no owner at all: co-protagonists from different
+                                        nuclei (`crossover: true`) OR a numbered series nobody owns
     <Series> (<YearStart>-<YearEnd>)/
 
-  _oneshots/                          ← multi-character events and crossovers (no single owner)
+  _oneshots/                          ← standalone one-shots and lone collectibles (no issue number)
 ```
 
 ### Year suffix rules (`_series_folder_name`)
@@ -52,6 +53,17 @@ DC Comics/
 ```
 
 Trigger in JSON: `"crossover": true`
+
+**Ownerless numbered series (no `crossover` flag):** a title whose research JSON has
+`nucleo: null` and `personagem: null` but a `serie` and a numbered filename
+(`#NNN` / `Volume N`) is still a series, so it gets a folder here too. Examples:
+`The Final Night (1996)`, `Armageddon 2001 (1991)`, `Armageddon - Inferno (1992)`.
+
+The **format never decides this** — a TPB collection is a series exactly like a
+monthly: `A Saga do Batman - Fase 1 #001` (Trade Paperback) would land in a
+`_crossovers/` folder if it had no owner. What keeps a file in `_oneshots/` is
+having **no issue number at all** (a lone collectible such as
+`Zero Hora - Crise no Tempo (2020).cbz`) or `oneshot: true`.
 
 ### Case 2 — Cross-series event (StoryArc, no `_crossovers/` folder)
 A storyline spanning multiple existing series without its own series folder (e.g., *Contágio*, *Crise nas Infinitas Terras* individual issues). Each issue goes in its own character's normal folder. The event is captured via `storyarc` in the XML.
@@ -97,7 +109,8 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 | Condition | Destination |
 |-----------|------------|
 | `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>…)/` |
-| `nucleo: null`, `personagem: null` | `DC Comics/_oneshots/` |
+| `nucleo: null`, `personagem: null`, `serie` + `oneshot: false`, numbered filename (`#NNN` / `Volume N`) | `DC Comics/_crossovers/<Series> (<Year>…)/` |
+| `nucleo: null`, `personagem: null` — anything else (no `serie`, no number in the filename, or `oneshot: true`) | `DC Comics/_oneshots/` |
 | `oneshot: true`, núcleo sem personagem | `DC Comics/<Nucleo>/_oneshots/` |
 | `oneshot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
 | `oneshot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
@@ -152,7 +165,10 @@ Examples: `Batman (2025-)`, `Asa Noturna (1996-2009)`, `A Saga do Batman - Fase 
 **One-shot:** standalone work not part of a numbered series.
 Examples: `Batman - Ano Um`, `Batman - A Piada Mortal`
 
-**Multi-character event TPB** (collecting the full event): → `DC Comics/_oneshots/`
+**Series with no owner** (`nucleo: null` and `personagem: null`, but numbered filename):
+→ `DC Comics/_crossovers/<Series> (<Year>…)/` — see [Case 1](#case-1--co-protagonist-series-_crossovers).
+
+**Multi-character event TPB** (collecting the full event, filename without an issue number): → `DC Comics/_oneshots/`
 **Single issue of an event** belonging to a character's series: → that character's series folder, with `storyarc` set — **only when the event spans ≥2 series** (the value becomes a Komga reading list; single-series arcs leave it empty, see `docs/research-workflow.md` Step 7).
 
 ---
