@@ -1,0 +1,39 @@
+{
+  "motivo": "As 14 capas pesquisadas uma a uma mostram séries limitadas, não one-shots: Armageddon 2001 (2), Armageddon: Inferno (4, capa impressa 'FOUR-ISSUE MINISERIES'), Armageddon: The Alien Agenda (4) e The Final Night (4, semanal). Estavam soltas em _oneshots/ porque o router manda nucleo=null e personagem=null para lá. Foram movidas para _crossovers/<Série> (<ano>)/, mantendo em _oneshots/ apenas as 3 coletâneas (Crise nas Infinitas Terras - Edição Definitiva, Crise nas Múltiplas Terras, Zero Hora - Crise no Tempo).",
+  "aplicado": "2026-10-07",
+  "movidos": [
+    { "de": "_oneshots/Armageddon 2001 #001.cbz", "para": "_crossovers/Armageddon 2001 (1991)/Armageddon 2001 #001.cbz" },
+    { "de": "_oneshots/Armageddon 2001 #002.cbz", "para": "_crossovers/Armageddon 2001 (1991)/Armageddon 2001 #002.cbz" },
+    { "de": "_oneshots/Armageddon - Inferno #001.cbz", "para": "_crossovers/Armageddon - Inferno (1992)/Armageddon - Inferno #001.cbz" },
+    { "de": "_oneshots/Armageddon - Inferno #002.cbz", "para": "_crossovers/Armageddon - Inferno (1992)/Armageddon - Inferno #002.cbz" },
+    { "de": "_oneshots/Armageddon - Inferno #003.cbz", "para": "_crossovers/Armageddon - Inferno (1992)/Armageddon - Inferno #003.cbz" },
+    { "de": "_oneshots/Armageddon - Inferno #004.cbz", "para": "_crossovers/Armageddon - Inferno (1992)/Armageddon - Inferno #004.cbz" },
+    { "de": "_oneshots/The Alien Agenda #01.cbz", "para": "_crossovers/Armageddon - The Alien Agenda (1991-1992)/Armageddon - The Alien Agenda #001.cbz" },
+    { "de": "_oneshots/The Alien Agenda #02.cbz", "para": "_crossovers/Armageddon - The Alien Agenda (1991-1992)/Armageddon - The Alien Agenda #002.cbz" },
+    { "de": "_oneshots/The Alien Agenda #03.cbz", "para": "_crossovers/Armageddon - The Alien Agenda (1991-1992)/Armageddon - The Alien Agenda #003.cbz" },
+    { "de": "_oneshots/Armageddon - The Alien Agenda #004.cbz", "para": "_crossovers/Armageddon - The Alien Agenda (1991-1992)/Armageddon - The Alien Agenda #004.cbz" },
+    { "de": "_oneshots/The Final Night #001.cbz", "para": "_crossovers/The Final Night (1996)/The Final Night #001.cbz" },
+    { "de": "_oneshots/The Final Night #002.cbz", "para": "_crossovers/The Final Night (1996)/The Final Night #002.cbz" },
+    { "de": "_oneshots/The Final Night #003.cbz", "para": "_crossovers/The Final Night (1996)/The Final Night #003.cbz" },
+    { "de": "_oneshots/The Final Night #004.cbz", "para": "_crossovers/The Final Night (1996)/The Final Night #004.cbz" }
+  ],
+  "renomeados": [
+    "The Alien Agenda #01/#02/#03 -> Armageddon - The Alien Agenda #001/#002/#003 (3 dígitos, padrão do nome de arquivo da série)",
+    "Armageddon - The Alien Agenda #004.cbz (sem renomear)"
+  ],
+  "series_json": [
+    { "path": "_crossovers/Armageddon 2001 (1991)", "name": "Armageddon 2001", "volume": "1991", "total_issues": 2 },
+    { "path": "_crossovers/Armageddon - Inferno (1992)", "name": "Armageddon: Inferno", "volume": "1992", "total_issues": 4 },
+    { "path": "_crossovers/Armageddon - The Alien Agenda (1991-1992)", "name": "Armageddon: The Alien Agenda", "volume": "1991", "total_issues": 4 },
+    { "path": "_crossovers/The Final Night (1996)", "name": "The Final Night", "volume": "1996", "total_issues": 4 }
+  ],
+  "comicinfo": [
+    { "tag": "Series", "de": "The Alien Agenda", "para": "Armageddon: The Alien Agenda", "cbz": ["#001", "#002", "#003"] },
+    { "tag": "Series", "de": "Armageddon - The Alien Agenda", "para": "Armageddon: The Alien Agenda", "cbz": ["#004"] },
+    { "tag": "Series", "de": "Armageddon - Inferno", "para": "Armageddon: Inferno", "cbz": ["#001", "#002", "#003", "#004"] }
+  ],
+  "ferramentas": [
+    "gerar_series_json.sh --apply /tmp/opencode/series-novos.json",
+    "reparar_cbz.sh --aplicar /tmp/opencode/series-comicinfo.json"
+  ]
+}
