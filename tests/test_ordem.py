@@ -274,11 +274,11 @@ class FakeKomga:
             return {"content": self.livros[pg * 2:(pg + 1) * 2], "last": (pg + 1) * 2 >= len(self.livros)}
         if metodo == "GET" and "/api/v1/readlists" in url:
             return {"content": self.listas}
-        self.escritas.append((metodo, url, json.loads(corpo)))
+        self.escritas.append((metodo, url, json.loads(corpo) if corpo else None))
         return {}
 
 
-def test_komga_sync_duas_listas(lib):
+def test_komga_sync_so_a_trilha_do_personagem(lib):
     d, res, c = consulta_mundo(lib)
     solo = g.montar_consulta(d, "a", res, completa=False)
     c["linhas"][0]["itens"] = [{"rel": "A/a1.cbz"}]
@@ -289,25 +289,45 @@ def test_komga_sync_duas_listas(lib):
     cli_ = kg.Cliente("http://k", "key", fake)
     mapa = kg.mapear_livros(cli_, "lib", "DC Comics")
     rel = kg.sincronizar(cli_, [(c, solo)], mapa)
-    assert [r.split(":")[0].split()[0] for r in rel] == ["CRIAR", "CRIAR"] and not fake.escritas
+    assert [r.split(":")[0].split()[0] for r in rel] == ["CRIAR"] and not fake.escritas
     kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)
-    corpos = {e[2]["name"]: e[2] for e in fake.escritas}
-    assert corpos["Ordem · Alvo A"]["bookIds"] == ["ID-A1", "ID-B1"]  # prerequisites expanded in place
-    assert corpos["Ordem · Alvo A — só a trilha"]["bookIds"] == ["ID-A1"]
-    resumo = corpos["Ordem · Alvo A"]["summary"]
-    assert "Ordem · Alvo B até «B dois»" in resumo and "gatilho" in resumo and "SEGREDO" not in resumo
-    assert "NÃO inclui" in corpos["Ordem · Alvo A — só a trilha"]["summary"]
-    solo_corpo = corpos["Ordem · Alvo A — só a trilha"]
-    fake.listas = [{"id": "L1", "name": "Ordem · Alvo A", "bookIds": ["ID-A1", "ID-B1"], "ordered": True,
-                    "summary": resumo},
-                   {"id": "L2", "name": "Ordem · Alvo A — só a trilha", "bookIds": ["ID-A1"], "ordered": True,
-                    "summary": solo_corpo["summary"]}]
+    assert [e[0] for e in fake.escritas] == ["POST"]  # a single list per target
+    corpo = fake.escritas[0][2]
+    assert corpo["name"] == "Ordem · Alvo A"
+    assert corpo["bookIds"] == ["ID-A1"]  # prerequisites are NOT expanded into the list
+    assert "Ordem · Alvo B até «B dois»" in corpo["summary"] and "gatilho" in corpo["summary"]
+    assert "SEGREDO" not in corpo["summary"]
+    fake.listas = [{"id": "L1", "name": "Ordem · Alvo A", "bookIds": ["ID-A1"], "ordered": True,
+                    "summary": corpo["summary"]}]
     fake.escritas.clear()
-    assert [r[:5] for r in kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)] == ["IGUAL", "IGUAL"]
+    assert [r[:5] for r in kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)] == ["IGUAL"]
     assert not fake.escritas
     fake.listas[0]["bookIds"] = ["Z"]
     kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)
     assert [e[0] for e in fake.escritas] == ["PATCH"] and fake.escritas[0][1].endswith("/L1")
+
+
+def test_komga_remove_lista_antiga_so_a_nossa(lib):
+    d, res, c = consulta_mundo(lib)
+    solo = g.montar_consulta(d, "a", res, completa=False)
+    solo["linhas"][0]["itens"] = [{"rel": "A/a1.cbz"}]
+    fake = FakeKomga([{"id": "ID-A1", "url": "/mnt/x/DC Comics/A/a1.cbz"}])
+    cli_ = kg.Cliente("http://k", "key", fake)
+    mapa = kg.mapear_livros(cli_, "lib", "DC Comics")
+    nome = "Ordem · Alvo A"
+    fake.listas = [{"id": "OLD", "name": nome + kg.SUFIXO_LEGADO, "bookIds": ["ID-A1"], "summary": kg.RESUMO + " ..."},
+                   {"id": "L1", "name": nome, "bookIds": ["ID-B1", "ID-A1"], "ordered": True, "summary": "x"}]
+    # the fake serves every list for any search, so only the exact name matches
+    rel = kg.sincronizar(cli_, [(c, solo)], mapa)
+    assert rel[0].startswith("REMOVER") and rel[1].startswith("ATUALIZAR") and not fake.escritas
+    kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)
+    assert [(e[0], e[1].rsplit("/", 1)[1]) for e in fake.escritas] == [("DELETE", "OLD"), ("PATCH", "L1")]
+    # a list with that name that we did not create is left alone
+    fake.listas[0]["summary"] = "feita à mão"
+    fake.escritas.clear()
+    rel = kg.sincronizar(cli_, [(c, solo)], mapa, aplicar=True)
+    assert not any(r.startswith("REMOVER") for r in rel)
+    assert all(e[0] != "DELETE" for e in fake.escritas)
 
 
 def test_komga_sem_externas_uma_lista_so(lib):
@@ -447,3 +467,59 @@ def test_cli_completa_lacunas_cobertura(ordem_dir, lib, capsys):
              {"Series": "Batman", "Volume": "1940", "Number": "636", "Characters": "Jason Todd"})
     code, so, _ = run([*base, "cobertura", "alvo a"], capsys)
     assert "1 livro(s)" in so and "Batman (1940-2011)" in so
+
+
+# ---------------------------------------------------------------- current era (All In)
+ERA = {"id": "dc-all-in", "nome": "DC All In", "inicio": "2024-10", "paralelas": ["absolut"], "fonte": ["https://x"]}
+
+
+def test_era_validacao_e_gravacao(ordem_dir):
+    d = g.carregar(ordem_dir)
+    assert d["era"] is None and g.validar(d)[0] == []  # era is optional
+    d["era"] = {**ERA, "inicio": "2024"}
+    assert any("YYYY-MM" in e for e in g.validar(d)[0])
+    d["era"] = {k: v for k, v in ERA.items() if k != "fonte"}
+    assert any("fonte" in e for e in g.validar(d)[0])
+    d["era"] = ERA
+    assert g.validar(d)[0] == []
+    g.gravar_tudo(d, ordem_dir, alvos=True)  # rewriting alvos.json must not drop era_atual
+    assert ler(ordem_dir, "alvos.json")["era_atual"] == ERA
+
+
+def test_situacao_era_ano_sem_mes_nao_conta():
+    d = mundo()
+    d["era"] = ERA
+    d["unidades"]["a3"]["data"] = "2024"
+    assert not g.situacao_era(d, "a")["alcanca"]
+    d["unidades"]["a3"]["data"] = "2024-10"
+    sit = g.situacao_era(d, "a")
+    assert sit["alcanca"] and sit["unidades_na_era"] == ["a3"] and sit["ultima_id"] == "a3"
+    assert g.situacao_era({**mundo(), "era": None}, "a") is None
+
+
+def test_na_era():
+    from scripts import ordem_era as er
+    assert er.na_era("2024-10", "2024-10") and not er.na_era("2024-09", "2024-10")
+    assert er.na_era("2024", "2024-10") and not er.na_era("2023", "2024-10") and not er.na_era("", "2024-10")
+
+
+def test_cli_era_lista_o_que_falta_e_separa_paralelas(ordem_dir, lib, capsys):
+    base = ["--ordem-dir", ordem_dir, "--lib", lib]
+    alvos = ler(ordem_dir, "alvos.json")
+    write_json(os.path.join(ordem_dir, "alvos.json"), {"era_atual": ERA, **alvos})
+    make_cbz(lib, "Batman/Bruce Wayne/Batman (2025-)/Batman #001.cbz",
+             {"Series": "Batman", "Volume": "2025", "Number": "1", "Year": "2025", "Month": "2", "Characters": "Jason Todd"})
+    make_cbz(lib, "Batman/Bruce Wayne/Batman Absoluto (2024-)/Batman Absoluto #001.cbz",
+             {"Series": "Batman Absoluto", "Number": "1", "Year": "2024", "Month": "10", "Characters": "Jason Todd"})
+    make_cbz(lib, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #700.cbz",
+             {"Series": "Batman", "Volume": "1940", "Number": "700", "Year": "2010", "Characters": "Jason Todd"})
+    code, so, _ = run([*base, "era", "alvo a"], capsys)
+    assert code == 0 and "NÃO alcança" in so
+    assert "1 fora de qualquer unidade" in so and "1 de universo paralelo" in so and "Batman (2025-)" in so
+    code, so, _ = run([*base, "era", "alvo a", "--json"], capsys)
+    r = json.loads(so)["alvos"][0]
+    assert r["sem_unidade"] == ["Batman/Bruce Wayne/Batman (2025-)/Batman #001.cbz"] and len(r["sem_unidade_paralelas"]) == 1
+    code, so, _ = run([*base, "lacunas"], capsys)
+    assert "[ERA] a:" in so and "DC All In começa em 2024-10" in so
+    code, _, err = run([*base, "era", "nao-existe"], capsys)
+    assert code == 1 and "não existe" in err
