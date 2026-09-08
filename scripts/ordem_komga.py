@@ -7,11 +7,17 @@ a new order of book ids.
 Lists are named "Ordem · <target>" so they never collide with the lists Komga builds from
 <StoryArc> (small events keep following docs/comicinfo.md). Dry-run unless apply=True.
 
+One list per target and it holds ONLY that target's own track: prerequisites from other tracks are
+never expanded into it (it got confusing in Komga). The summary says, without spoilers, where those
+prerequisites live; the expanded view stays in `ordem.py comecar` and in index.html. Lists named
+"Ordem · X — só a trilha" from the old two-list layout are removed (only ours: marked by RESUMO).
+
 Endpoints used (confirm in your Komga's /swagger-ui.html if a call is rejected):
   GET   /api/v1/books?library_id=&page=&size=      -> book.url (absolute path) -> book id
   GET   /api/v1/readlists?search=&unpaged=true     -> existing lists
   POST  /api/v1/readlists   {name, summary, ordered, bookIds}
   PATCH /api/v1/readlists/{id}   {summary, ordered, bookIds}
+  DELETE /api/v1/readlists/{id}                    -> only legacy "— só a trilha" lists made by us
 """
 
 import json
@@ -105,59 +111,67 @@ def _lista_existente(cliente: Cliente, nome: str):
     return None
 
 
-SUFIXO_SOLO = " — só a trilha"
+SUFIXO_LEGADO = " — só a trilha"  # old two-list layout; removed on sync
 
 
-def resumo_lista(consulta: dict, solo: bool) -> str:
-    """Spoiler-free summary: where the prerequisites live (no plot, only titles and relation kinds)."""
+def resumo_lista(completa: dict) -> str:
+    """Spoiler-free summary: where the prerequisites live (no plot, only titles and relation kinds).
+    `completa` is the expanded query, used only to know which checkpoints the track has."""
     linhas = [RESUMO]
     pres = {}
-    for ln in consulta["linhas"]:
+    for ln in completa["linhas"]:
         if ln["via"]:
             pres[(ln["via"]["trilha_id"], ln["via"]["ate_id"])] = ln["via"]
     if pres:
-        cab = "Pré-requisitos em outras ordens (já expandidos nesta lista):" if not solo else \
-            "Esta lista NÃO inclui os pré-requisitos de outras ordens. Leia antes:"
-        linhas.append(cab)
+        linhas.append("Esta lista tem só a trilha deste personagem. Pré-requisitos em outras ordens:")
         for via in pres.values():
             linhas.append(f"- {PREFIXO}{via['trilha_nome']} até «{via['ate_titulo']}» ({via['rotulo']})")
     return "\n".join(linhas)
 
 
-def listas_do_alvo(completa: dict, solo: dict) -> list:
-    """[(list name, consulta, summary)] — 'Ordem · X' expanded (prerequisites inline) and 'Ordem · X — só a trilha'."""
-    nome = PREFIXO + completa["alvo"]["nome"]
-    out = [(nome, completa, resumo_lista(completa, solo=False))]
-    if completa["resumo"]["externas"]:
-        out.append((nome + SUFIXO_SOLO, solo, resumo_lista(completa, solo=True)))
-    return out
+def lista_do_alvo(completa: dict, solo: dict) -> tuple:
+    """(list name, query, summary): one list per target, own track only."""
+    return PREFIXO + completa["alvo"]["nome"], solo, resumo_lista(completa)
+
+
+def _legada_nossa(cliente: Cliente, nome: str):
+    """The old 'Ordem · X — só a trilha' list, but only when this tool created it."""
+    antiga = _lista_existente(cliente, nome + SUFIXO_LEGADO)
+    if antiga is not None and str(antiga.get("summary", "")).startswith(RESUMO):
+        return antiga
+    return None
 
 
 def sincronizar(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False) -> list:
-    """One action line per list: criar | atualizar | igual (+ counts). Writes only with aplicar.
-    `itens` = [(consulta completa, consulta só da trilha)] per target."""
+    """One action line per list: criar | atualizar | igual | remover (+ counts). Writes only with aplicar.
+    `itens` = [(consulta completa, consulta só da trilha)] per target; only the own-track query is published."""
     relatorio = []
     for completa, solo in itens:
-        for nome, c, resumo in listas_do_alvo(completa, solo):
-            ids, ausentes = ids_da_consulta(c, mapa)
-            nota = f"{len(ids)} livros" + (f", {len(ausentes)} no disco mas ainda fora do Komga (rode o scan)" if ausentes else "")
-            if not ids:
-                relatorio.append(f"PULAR     {nome}: nenhum livro da ordem está no Komga")
-                continue
-            atual = _lista_existente(cliente, nome)
-            corpo = {"summary": resumo, "ordered": True, "bookIds": ids}
-            if atual is None:
-                acao = "criar"
-                if aplicar:
-                    cliente.req("POST", "/api/v1/readlists", corpo={"name": nome, **corpo})
-            elif atual.get("bookIds") == ids and atual.get("ordered", True) and atual.get("summary") == resumo:
-                acao = "igual"
-            else:
-                acao = "atualizar"
-                if aplicar:
-                    cliente.req("PATCH", f"/api/v1/readlists/{atual['id']}", corpo=corpo)
-            marca = "" if aplicar or acao == "igual" else " (dry-run)"
-            relatorio.append(f"{acao.upper():<9} {nome}: {nota}{marca}")
+        nome, c, resumo = lista_do_alvo(completa, solo)
+        ids, ausentes = ids_da_consulta(c, mapa)
+        nota = f"{len(ids)} livros" + (f", {len(ausentes)} no disco mas ainda fora do Komga (rode o scan)" if ausentes else "")
+        antiga = _legada_nossa(cliente, nome)
+        if antiga is not None:
+            if aplicar:
+                cliente.req("DELETE", f"/api/v1/readlists/{antiga['id']}")
+            relatorio.append(f"{'REMOVER':<9} {nome + SUFIXO_LEGADO}: lista do layout antigo" + ("" if aplicar else " (dry-run)"))
+        if not ids:
+            relatorio.append(f"PULAR     {nome}: nenhum livro da ordem está no Komga")
+            continue
+        atual = _lista_existente(cliente, nome)
+        corpo = {"summary": resumo, "ordered": True, "bookIds": ids}
+        if atual is None:
+            acao = "criar"
+            if aplicar:
+                cliente.req("POST", "/api/v1/readlists", corpo={"name": nome, **corpo})
+        elif atual.get("bookIds") == ids and atual.get("ordered", True) and atual.get("summary") == resumo:
+            acao = "igual"
+        else:
+            acao = "atualizar"
+            if aplicar:
+                cliente.req("PATCH", f"/api/v1/readlists/{atual['id']}", corpo=corpo)
+        marca = "" if aplicar or acao == "igual" else " (dry-run)"
+        relatorio.append(f"{acao.upper():<9} {nome}: {nota}{marca}")
     return relatorio
 
 
