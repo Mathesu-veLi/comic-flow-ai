@@ -55,5 +55,6 @@ Load the skill `order-research` and follow it: read what the track already has �
 - Never put plot details in anything the user sees (titles are the published ones; `tipo` is one of five fixed words). Plot belongs only in the private `motivo`.
 - `MODE=extend`: one window per run (~25 units max). Parallel universes (the Absolute line, `era_atual.paralelas`) never go into a character's main track on their own: list them under `PARALLEL_FOR_USER` instead of proposing them.
 - Never mark a track `completa`; never research another track in this run — list it under `NEEDS_BACKFILL`.
-- Do not look at images. Do not touch ComicInfo, CBZs, `pesquisa.json` or the library.
+- Never judge a library book by its file name: before including it as a candidate OR excluding it from a track, read its `ComicInfo.xml` as text (`unzip -p <arquivo> ComicInfo.xml` — `Summary`, `Series`, `Year`, `StoryArc`). Name-only exclusions are an error (e.g. *Crise nas Múltiplas Terras* sounds like a spin-off but collects the annual JLA-JSA crossovers that established the Earth-1/Earth-2 multiverse the 1985 Crisis depends on).
+- Do not look at images. Do not modify anything — CBZs, ComicInfo, `pesquisa.json` or the library stay untouched; reading ComicInfo.xml as text is allowed and required.
 - Never create ad-hoc scripts — `scripts/cli/*.sh` only. Write only the proposal file.

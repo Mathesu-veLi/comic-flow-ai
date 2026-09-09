@@ -12,6 +12,7 @@ Data lives in `ordem/` (JSON, versioned). You only write a **proposal**; scripts
 - A **track** is the ordered list of units of ONE character/event (`ordem/trilhas/<alvo>.json`). Order = list position. You never write "next chapter" links: you say where a unit goes (`inserir`).
 - A **unit** is one reading (arc, annual, TPB, one-shot). It can be in several tracks.
 - A **checkpoint** (`precisa`) says: "before this unit, read track T up to unit U". Use it ONLY when the story depends on ANOTHER character's/event's story. For the same track the list order already does it.
+- **Never judge a library book by its file name.** Before counting a book as a candidate OR excluding it from a track, read its `ComicInfo.xml` inside the CBZ (`Summary`, `Series`, `Year`, `StoryArc`) — `unzip -p <arquivo> ComicInfo.xml`. A spin-off-sounding title can be a prerequisite (e.g. the annual JLA-JSA crossovers collected in *Crise nas Múltiplas Terras* established the Earth-1/Earth-2 multiverse the 1985 Crisis depends on); an official-looking banner can be a weak guest spot. Name-only exclusions are an error.
 
 ## Modes
 
@@ -64,12 +65,15 @@ One unit = the smallest range the user reads as one piece: an arc (`Batman #635-
  "alvos":[],
  "unidades":[{"id":"slug-a-z0-9-hifen","titulo":"PT-BR title","refs":[{"serie":"…","volume":"…","numeros":"…"}],
               "precisa":[],"data":"YYYY or YYYY-MM","motivo":"why","fonte":["https://…"]}],
- "inserir":[{"trilha":"<target id>","unidade":"slug","depois_de":"other-slug"}],
- "edicoes":[{"id":"existing-id","add_precisa":[{"trilha":"…","ate":"…","tipo":"contexto","motivo":"…"}]}]}
+  "inserir":[{"trilha":"<target id>","unidade":"slug","depois_de":"other-slug"}],
+  "mover":[{"trilha":"<target id>","unidade":"id-ja-na-trilha","antes_de":"other-slug"}],
+  "edicoes":[{"id":"existing-id","add_precisa":[{"trilha":"…","ate":"…","tipo":"contexto","motivo":"…"}],
+              "set_fonte":["https://…"],"set_data":"YYYY","set_refs":[{"serie":"…","numeros":"…"}],
+              "set_motivo":"audit note"}]}
 ```
 - `destino` = file in `ordem/unidades/` (character/event group, e.g. `batman`, `lanterna-verde`, `superman`, `eventos`).
 - EVERY new unit needs at least one `inserir`. Position: exactly one of `depois_de`, `antes_de`, `"inicio": true` (omit all three = end of track). A unit that belongs to two tracks needs two `inserir` items.
-- Insert between two tracked units: `depois_de` the earlier one. You never re-send or change an existing unit (the script rejects it); to add a checkpoint to an existing unit use `edicoes`.
+- Insert between two tracked units: `depois_de` the earlier one. You never re-send an existing unit (the script rejects it); to add a checkpoint use `edicoes`/`add_precisa`, to repair a field after new research use `edicoes` with `set_fonte` (string or list), `set_data` (`YYYY`/`YYYY-MM`), `set_refs` (ordered list) or `set_motivo`, and to fix the POSITION of a unit already in its track use `mover` (same anchors as `inserir`) — never remove and re-insert it by hand.
 - New target: `alvos:[{"id","tipo":"personagem","nome","personagens":["civil name as in ComicInfo Characters"],"aliases":[]}]`; events `"tipo":"evento","escopo":"grande"` — only when the user named it. Then add its `inserir` items too.
 - `status` is forced to `proposto`.
 
@@ -87,6 +91,8 @@ PROPOSAL: <path>
 NEW_UNITS: <n> (<ids>)
 PLACEMENT: <unit> → <track> after/before <unit>      (one line per inserir)
 CHECKPOINTS: <unit> precisa <track> até <unit> — <tipo>   (one line each, including edicoes)
+EDITS: <unit>: <set_* fields changed>, …                   (one line per edicoes item)
+MOVES: <unit> → <track> antes/depois de <unit>             (one line per mover, or none)
 NEEDS_BACKFILL: <tracks used as checkpoint that are still incomplete, or none>
 MISSING_FOR_USER: <series/issues the user does not own, in reading order>
 NEXT_WINDOW: <MODE=extend only: FROM=<unit id> to continue, or "reaches the era">
