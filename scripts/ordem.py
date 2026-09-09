@@ -287,8 +287,9 @@ def cmd_novos(args) -> int:
 
 
 # ---------------------------------------------------------------- proposals
-CAMPOS_EDICAO = {"id", "add_precisa"}
+CAMPOS_EDICAO = {"id", "add_precisa", "set_fonte", "set_data", "set_refs", "set_motivo"}
 CAMPOS_INSERIR = {"trilha", "unidade", "depois_de", "antes_de", "inicio"}
+CAMPOS_MOVER = {"trilha", "unidade", "depois_de", "antes_de", "inicio"}
 
 
 def _aplicar_proposta(dados: dict, prop: dict, grupo: str) -> tuple:
@@ -352,11 +353,73 @@ def _aplicar_proposta(dados: dict, prop: dict, grupo: str) -> tuple:
         if extra:
             novo["erros"].append(f"edição '{uid}': campos não permitidos {sorted(extra)}")
             continue
+        if "set_fonte" in ed:
+            fonte = ed["set_fonte"]
+            ok = (isinstance(fonte, str) and fonte.strip()) or (
+                isinstance(fonte, list) and bool(fonte)
+                and all(isinstance(f, str) and f.strip() for f in fonte))
+            if not ok:
+                novo["erros"].append(f"edição '{uid}': set_fonte deve ser string ou lista de strings não vazias")
+            elif fonte != unit_ed.get("fonte"):
+                unit_ed["fonte"] = fonte
+                if uid not in rel["editados"]:
+                    rel["editados"].append(uid)
+        if "set_data" in ed:
+            data = ed["set_data"]
+            if not isinstance(data, str) or not grafo.DATA_RE.match(data):
+                novo["erros"].append(f"edição '{uid}': set_data deve ser AAAA ou AAAA-MM")
+            elif data != unit_ed.get("data"):
+                unit_ed["data"] = data
+                if uid not in rel["editados"]:
+                    rel["editados"].append(uid)
+        if "set_refs" in ed:
+            refs = ed["set_refs"]
+            if not isinstance(refs, list) or not refs or not all(isinstance(r, dict) and r for r in refs):
+                novo["erros"].append(f"edição '{uid}': set_refs deve ser lista não vazia de objetos")
+            elif refs != unit_ed.get("refs"):
+                unit_ed["refs"] = refs
+                if uid not in rel["editados"]:
+                    rel["editados"].append(uid)
+        if "set_motivo" in ed:
+            motivo = ed["set_motivo"]
+            if not isinstance(motivo, str):
+                novo["erros"].append(f"edição '{uid}': set_motivo deve ser string")
+            elif motivo != unit_ed.get("motivo"):
+                unit_ed["motivo"] = motivo
+                if uid not in rel["editados"]:
+                    rel["editados"].append(uid)
         for pre in ed.get("add_precisa", []):
             if pre not in unit_ed.setdefault("precisa", []):
                 unit_ed["precisa"].append(pre)
                 if uid not in rel["editados"]:
                     rel["editados"].append(uid)
+
+    for mv in prop.get("mover", []):
+        extra = set(mv) - CAMPOS_MOVER
+        if extra:
+            novo["erros"].append(f"mover: campos não permitidos {sorted(extra)}")
+            continue
+        tid, uid = mv.get("trilha", ""), mv.get("unidade", "")
+        seq = novo["trilhas"].get(tid)
+        if seq is None:
+            novo["erros"].append(f"mover: trilha '{tid}' não existe")
+            continue
+        if uid not in seq:
+            novo["erros"].append(f"mover: unidade '{uid}' não está na trilha '{tid}'")
+            continue
+        if not (mv.get("depois_de") or mv.get("antes_de") or mv.get("inicio")):
+            novo["erros"].append(f"mover '{uid}': precisa de depois_de, antes_de ou inicio")
+            continue
+        resto = [u for u in seq if u != uid]
+        try:
+            nova = grafo.inserir_na_trilha(resto, uid, mv.get("depois_de"), mv.get("antes_de"),
+                                           bool(mv.get("inicio")))
+        except ValueError as exc:
+            novo["erros"].append(f"mover '{uid}' em '{tid}': {exc}")
+            continue
+        if nova != seq:
+            novo["trilhas"][tid] = nova
+            rel["trilhas"].add(tid)
     return novo, rel
 
 

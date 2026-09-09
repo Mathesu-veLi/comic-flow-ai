@@ -419,6 +419,65 @@ def test_cli_aplicar_edicoes_add_precisa(ordem_dir, tmp_path, capsys):
     assert code == 1 and "não permitidos" in err and "não existe" in err
 
 
+def test_cli_aplicar_edicoes_set_fonte_e_data(ordem_dir, tmp_path, capsys):
+    prop = proposta(tmp_path, unidades=[], edicoes=[
+        {"id": "a1", "set_fonte": ["https://dc.fandom.com/wiki/Green_Lantern_Vol_3"], "set_data": "1994"}])
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)
+    assert code == 0 and "1 editada(s)" in so
+    u = ler(ordem_dir, "unidades", "t.json")["unidades"][1]
+    assert u["fonte"] == ["https://dc.fandom.com/wiki/Green_Lantern_Vol_3"] and u["data"] == "1994"
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)  # idempotent
+    assert code == 0 and "0 editada(s)" in so
+    bad = proposta(tmp_path, unidades=[], edicoes=[
+        {"id": "a1", "set_fonte": "   "}, {"id": "b1", "set_data": "20xx"}])
+    code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", bad], capsys)
+    assert code == 1 and "set_fonte" in err and "set_data" in err and "Nada foi gravado" in err
+
+
+def test_cli_aplicar_edicoes_set_refs_e_motivo(ordem_dir, tmp_path, capsys):
+    novas_refs = [{"serie": "Green Lantern", "volume": "1990", "numeros": "76"},
+                  {"serie": "Green Arrow", "volume": "1988", "numeros": "110"},
+                  {"serie": "Green Lantern", "volume": "1990", "numeros": "77"}]
+    prop = proposta(tmp_path, unidades=[], edicoes=[
+        {"id": "a1", "set_refs": novas_refs, "set_motivo": "ordem real de publicação"}])
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)
+    assert code == 0 and "1 editada(s)" in so
+    u = ler(ordem_dir, "unidades", "t.json")["unidades"][1]
+    assert u["refs"] == novas_refs and u["motivo"] == "ordem real de publicação"
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)  # idempotent
+    assert code == 0 and "0 editada(s)" in so
+    bad = proposta(tmp_path, unidades=[], edicoes=[{"id": "a1", "set_refs": []}, {"id": "b1", "set_motivo": 7}])
+    code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", bad], capsys)
+    assert code == 1 and "set_refs" in err and "set_motivo" in err and "Nada foi gravado" in err
+    ruim_ref = proposta(tmp_path, unidades=[], edicoes=[
+        {"id": "a1", "set_refs": [{"serie": "S", "numeros": "1-2", "extra": True}]}])
+    code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", ruim_ref], capsys)
+    assert code == 1 and "campos desconhecidos" in err and "Nada foi gravado" in err
+
+
+def test_cli_aplicar_mover_unidade(ordem_dir, tmp_path, capsys):
+    nova = unit("a2", titulo="A dois")
+    prop = proposta(tmp_path, unidades=[nova], inserir=[{"trilha": "a", "unidade": "a2", "inicio": True}])
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", prop], capsys)
+    assert code == 0 and ler(ordem_dir, "trilhas", "a.json")["sequencia"] == ["a2", "a1"]
+    mv = proposta(tmp_path, unidades=[], mover=[{"trilha": "a", "unidade": "a1", "inicio": True}])
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", mv], capsys)
+    assert code == 0 and "1 trilha(s) alterada(s)" in so
+    assert ler(ordem_dir, "trilhas", "a.json")["sequencia"] == ["a1", "a2"]
+    code, so, _ = run(["--ordem-dir", ordem_dir, "aplicar", mv], capsys)  # idempotent
+    assert code == 0 and "0 trilha(s) alterada(s)" in so
+    ruins = [
+        {"mover": [{"trilha": "a", "unidade": "a1"}]},          # sem âncora
+        {"mover": [{"trilha": "a", "unidade": "nao", "inicio": True}]},  # fora da trilha
+        {"mover": [{"trilha": "zzz", "unidade": "a1", "inicio": True}]},  # trilha inexistente
+        {"mover": [{"trilha": "a", "unidade": "a1", "depois_de": "a1", "x": 1}]},  # campo extra
+    ]
+    for ruim in ruins:
+        code, _, err = run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, unidades=[], **ruim)], capsys)
+        assert code == 1 and "Nada foi gravado" in err, ruim
+    assert ler(ordem_dir, "trilhas", "a.json")["sequencia"] == ["a1", "a2"]
+
+
 def test_cli_aprovar_exige_fonte_verificavel(ordem_dir, tmp_path, capsys):
     fraca = unit("f", fonte="conhecimento geral — verificar")
     run(["--ordem-dir", ordem_dir, "aplicar", proposta(tmp_path, unidades=[fraca], inserir=[{"trilha": "a", "unidade": "f"}])], capsys)

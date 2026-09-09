@@ -86,11 +86,15 @@ One self-contained file (no server, no internet). Home: one card per track with 
  "alvos": [],
  "unidades": [ { "id": "…", "titulo": "…", "refs": [], "precisa": [], "data": "…", "motivo": "…", "fonte": ["…"] } ],
  "inserir": [ {"trilha": "clark-kent", "unidade": "id", "depois_de": "other-id"} ],
- "edicoes": [ {"id": "existing-id", "add_precisa": [ {"trilha": "…", "ate": "…", "tipo": "…", "motivo": "…"} ]} ]}
+ "mover": [ {"trilha": "hal-jordan", "unidade": "id", "antes_de": "other-id"} ],
+ "edicoes": [ {"id": "existing-id", "add_precisa": [ {"trilha": "…", "ate": "…", "tipo": "…", "motivo": "…"} ],
+               "set_fonte": ["https://…"], "set_data": "YYYY-MM", "set_refs": [ {"serie": "…", "numeros": "…"} ],
+               "set_motivo": "audit note"} ]}
 ```
 
 - `inserir` is required for every new unit: `depois_de` / `antes_de` (a unit already in that track) or `"inicio": true`. A unit listed in two tracks = two `inserir` items.
-- `edicoes` add checkpoints to EXISTING units, additively. Existing units are never rewritten.
+- `mover` changes the position of a unit ALREADY in that track (same anchors as `inserir`; exactly one, the unit cannot be its own anchor). Nothing else about it changes.
+- `edicoes` add checkpoints to EXISTING units (`add_precisa`), or repair them after fresh research: `set_fonte` (string or list), `set_data` (`YYYY`/`YYYY-MM`), `set_refs` (ordered list) and `set_motivo` replace only that field — existing units are never otherwise rewritten.
 
 ## After the pipeline (orchestrator, optional)
 
