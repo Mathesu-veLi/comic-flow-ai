@@ -38,8 +38,26 @@ Run this once before anything else. It creates the venv if missing and activates
    - `VISION_MODE=none` (exit 2) → the model cannot see images: never dispatch `@cover-reader`, run `preparar_lote.sh` with `--sem-montagem`, and give researchers `COVER_MODE=none`.
    - `VISION_MODE=unknown` (exit 3) → probe once: `vision_check.sh probe-make` (prints an image path) → `read` it once → `vision_check.sh probe-verify <the 5 characters>`; use the verified result.
    Never call `describe_image`.
-3. **Queue status:** `./scripts/cli/fila.sh status`. The queue is derived from disk (nothing to sync): each raw is `novo` / `capa_lida` / `pesquisa_parcial` / `pesquisado` / `convertido`, so an interrupted session resumes exactly where it stopped. Files already `convertido` only need `limpar_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retentar`.
+3. **Queue status:** `./scripts/cli/fila.sh status` (after an Intake download with the first row of the table: add `--somente-download <id>`). The queue is derived from disk (nothing to sync): each raw is `novo` / `capa_lida` / `pesquisa_parcial` / `pesquisado` / `convertido`, so an interrupted session resumes exactly where it stopped. Files already `convertido` only need `limpar_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retentar`.
 4. Report the queue: pending files, groups, estimated batches, `VISION_MODE`.
+
+## Intake — comics from a link (only when the user gives a source)
+
+`<fonte>` = a saved forum page `.html` (preferred), the topic URL, or a TeraBox share link.
+
+| User says | You run |
+|-----------|---------|
+| `processe as hqs desse link: <fonte>` | `./scripts/cli/baixar.sh "<fonte>"` → note `DOWNLOAD_ID=<id>` → `fila.sh status --somente-download <id>` / `fila.sh proximo --somente-download <id>` for **every** queue call of the session |
+| `processe a pasta de input e as hqs desse link: <fonte>` | `./scripts/cli/baixar.sh "<fonte>"` → then the normal queue (**no** `--somente-download`: everything in `INPUT_DIR`) |
+| `processe a pasta de input` | No download. Normal queue. |
+
+- Download **only** with `baixar.sh`. Never `curl`, `wget` or `webfetch` for files.
+- It prints the plan, then one line per file. Do not ask before downloading, except on an anomaly: `[AVISO]` for a duplicate label, an unsupported host in an edition block, or a series it cannot name.
+- `PERGUNTA: …` (exit 3): ask the user that question **once**, then re-run the same command with the answer (`--serie "Nome"` and/or `--volume AAAA`; for a page that could not be read, the path of the saved `.html`).
+- Exit 2 = some files failed (`[ERRO]` lines). Load skill `comic-download`, apply the listed fix, re-run the **same** command (it resumes; finished files are skipped). Never retry more than once; report what is still failing.
+- A numbered file goes to `preparar_lote.sh` as usual. The opening edition with a text label (e.g. `Asa Noturna - Renascimento (2016).cbr`, no `#N`) needs `--wiki-title "<N>=<Exact_Title>"`, or it has no number to match.
+- Several series with the same name in `input/` (different volumes): do not change the grouping, just list the risk in the summary.
+- Summary adds one line: `DOWNLOADS: ok N · pulados N · falhas N` (from `RESUMO:`) and each failed file under `Items needing attention`.
 
 ## Batch pipeline (each batch = at most 10 files of one group; one batch at a time)
 
