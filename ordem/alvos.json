@@ -34,7 +34,8 @@
       "aliases": [
         "lanterna verde",
         "hal jordan"
-      ]
+      ],
+      "completa": true
     },
     {
       "id": "oliver-queen",
@@ -67,7 +68,8 @@
       "nome": "Crise nas Infinitas Terras",
       "aliases": [
         "crisis on infinite earths"
-      ]
+      ],
+      "completa": true
     }
   ]
 }

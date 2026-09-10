@@ -8,10 +8,289 @@
           "obra": "Crise Nas Infinitas Terras - Edição Definitiva"
         }
       ],
-      "data": "1985",
-      "motivo": "",
-      "fonte": "conhecimento geral — verificar com @order-planner antes de aprovar",
-      "status": "proposto"
+      "data": "1985-04",
+      "motivo": "NÚCLEO do evento: Crisis on Infinite Earths #1-12 (abr/1985-mar/1986), coletados na 'Crise nas Infinitas Terras - Edição Definitiva' (CBZ do usuário de 2018 — SÓ o núcleo, sem tie-ins). A refs com 'obra' continua apontando para essa coleta; esta unidade permanece a primeira da trilha e os tie-ins oficiais viram unidades próprias depois dela. Como a Definitiva é um arco contínuo lido de uma vez (regra: não dividir arco contínuo), ela não foi fatiada em blocos #1-4/#5-8/#9-12 — cada unidade de tie-in indica no seu motivo entre quais números do núcleo ela se intercalava na publicação original. O tie-in de Lanterna Verde (GL #194-198 + pós #199-200) NÃO virou unidade nesta trilha: já existe na trilha hal-jordan (lv-1960-194-200), que carrega o checkpoint 'precisa' apontando para esta trilha.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths",
+        "https://dc.fandom.com/wiki/Crisis_on_Infinite_Earths_Vol_1"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-multiplos-terras",
+      "titulo": "Crise nas Múltiplas Terras (JLA/JSA Terra-1 x Terra-2)",
+      "refs": [
+        {
+          "obra": "Crise nas Múltiplas Terras",
+          "ano": 2002
+        }
+      ],
+      "data": "2002",
+      "motivo": "Pré-requisito da saga de 1985, a pedido do usuário: coleta os crossovers anuais Gardner Fox/Dick Dillin entre a Liga da Justiça da Terra-Um e a Sociedade da Justiça da Terra-Dois (JLA #21-22, 29-30, 37-38, 45-46, 55-56? — conteúdo conforme o resumo do ComicInfo do CBZ da biblioteca), histórias que estabeleceram o conceito de Multiverso no Universo DC. Sem elas, a premissa Terra-1/Terra-2 da Crise não tem base. Publicado em 2002, mas lido ANTES do núcleo de 1985 por ser contexto de fundo, não continuidade cronológica.",
+      "fonte": "https://pt.wikipedia.org/wiki/Crisis_on_Multiple_Earths",
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-losers-especial-1",
+      "titulo": "The Losers Special #1",
+      "refs": [
+        {
+          "serie": "The Losers Special",
+          "volume": "1985",
+          "numeros": "1"
+        }
+      ],
+      "data": "1985-08",
+      "motivo": "Tie-in oficial com banner 'Special Crisis Cross-Over' (lista da Wikipedia). Conta a última missão dos Losers na 2ª Guerra e, segundo a DB da DC (página New Earth), é o primeiro quadrinho publicado já situado na Terra Nova pós-Crise — a guerra mostrada é a da Terra unificada. Os Losers aparecem na cena da 2ª Guerra do núcleo (Crise #1). Publicado ago/1985 (capa), no intervalo de Crise #4-#5; Companion Deluxe Vol. 2.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/New_Earth",
+        "https://dcuguide.com/Releases_1985"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-infinity-inc-18-24-anual-1",
+      "titulo": "Infinity, Inc. #18-24 e Anual #1",
+      "refs": [
+        {
+          "serie": "Infinity, Inc.",
+          "volume": "1984",
+          "numeros": "18-20"
+        },
+        {
+          "serie": "Infinity, Inc.",
+          "volume": "1984",
+          "anuais": "1"
+        },
+        {
+          "serie": "Infinity, Inc.",
+          "volume": "1984",
+          "numeros": "21-24"
+        }
+      ],
+      "data": "1985-09",
+      "motivo": "Bloco oficial de tie-ins do legado da JSA durante a Crise: #19 'Last Crisis on Earth-Two!' e #20 'Crisis on Infinitors' Earth' são os mais ligados à trama; #22 é listado como paralelo à Crise #5; #18 e #21-24 cobrem o período do evento, com o Anual #1 entre #20 e #21 conforme a cronologia da DCU Guide. Publicado set/1985-mar/1986, intercalado com Crise #2-#7; Companion Deluxe Vol. 2 (que traz #18-25 + Anual). #25 é pós-Crise ('unofficial' na ComicVine) e fica de fora.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dcuguide.com/Infinity,_Inc._Chronology",
+        "https://dc.fandom.com/wiki/Infinity,_Inc._Vol_1"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-wonder-woman-327-329",
+      "titulo": "Wonder Woman #327-329",
+      "refs": [
+        {
+          "serie": "Wonder Woman",
+          "volume": "1942",
+          "numeros": "327-329"
+        }
+      ],
+      "data": "1985-09",
+      "motivo": "Arco de tie-in oficial (banner) que coloca o Psycho-Pirate e o Anti-Monitor entre os personagens: #327 'A World in Chaos!' abre o arco e #329 'Of Gods and Men' traz o Anti-Monitor nos créditos (League of Comic Geeks). É a trama do Psycho-Pirate fora do núcleo que prepara o papel dele no desfecho da Crise. Publicado set/1985-fev/1986 (capas), intercalado com Crise #3-#6; Companion Deluxe Vol. 3 e softcover 'Crisis on Infinite Earths: Justice League'.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://leagueofcomicgeeks.com/comic/2566575/wonder-woman-329",
+        "https://dc.fandom.com/wiki/Wonder_Woman_Vol_1_327"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-all-star-squadron-50-56",
+      "titulo": "All-Star Squadron #50-56",
+      "refs": [
+        {
+          "serie": "All-Star Squadron",
+          "volume": "1981",
+          "numeros": "50-56"
+        }
+      ],
+      "data": "1985-10",
+      "motivo": "Arco oficial de tie-ins do Esquadrão na Crise, com foco na Terra-2: a JSA/Esquadrão é o fio da Terra-2 no evento, e a destruição dessa Terra é um dos marcos do núcleo. #50 se chama 'Crisis Point'. Publicado out/1985-abr/1986 (capas), intercalado com Crise #1-#12; Companion Deluxe Vol. 1 (que traz #50-60) e softcover 'Crisis on Infinite Earths: All Star Squadron'. #57-60 são pós-Crise (fora do banner, 'unofficial') e ficam de fora.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/All-Star_Squadron_Vol_1_50",
+        "https://www.dcuniverseinfinite.com/collections/edt-crisis-on-infinite-earths"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-dccp-86-88",
+      "titulo": "DC Comics Presents #86-88",
+      "refs": [
+        {
+          "serie": "DC Comics Presents",
+          "volume": "1978",
+          "numeros": "86-88"
+        }
+      ],
+      "data": "1985-10",
+      "motivo": "Os três têm o banner oficial. #86 'Into the Valley of the Shadow' (Superman e Supergirl contra Blackstarr) é a última aventura in-continuity da Supergirl pré-Crise, publicada antes da morte dela em Crise #7 (nota da DB); #87 estreia e conta a origem do Superboy-Prime, personagem central do desfecho do evento; #88 é o team-up com o Creeper no período da Crise. Publicado out-dez/1985, intercalado com Crise #3-#8; #86 no Companion Deluxe Vol. 2 e #87-88 no Vol. 3.",
+      "fonte": [
+        "https://dc.fandom.com/wiki/DC_Comics_Presents_Vol_1_86",
+        "https://en.wikipedia.org/wiki/DC_Comics_Presents",
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-omega-men-31",
+      "titulo": "The Omega Men #31",
+      "refs": [
+        {
+          "serie": "The Omega Men",
+          "volume": "1983",
+          "numeros": "31"
+        }
+      ],
+      "data": "1985-10",
+      "motivo": "Tie-in oficial (banner): os Omega Men integram a frota espacial que enfrenta o Anti-Monitor no núcleo (a DB lista o grupo como participante da guerra da Crise). Publicado out/1985, na janela de Crise #7; Companion Deluxe Vol. 3 (que traz #31 e material de #33 — #33 é pós-Crise, 'unofficial' na ComicVine, e fica de fora) e softcover 'Crisis on Infinite Earths: Green Lantern'.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/The_Omega_Men_Vol_1_31",
+        "https://comicvine.gamespot.com/crisis-on-infinite-earths/4045-40764"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-ntt-13-14",
+      "titulo": "The New Teen Titans #13-14",
+      "refs": [
+        {
+          "serie": "The New Teen Titans",
+          "volume": "1984",
+          "numeros": "13-14"
+        }
+      ],
+      "data": "1985-10",
+      "motivo": "Tie-ins da própria casa do evento — Wolfman e Pérez, autores do núcleo; #13 se chama 'Crisis' e os Titans lidam com os efeitos do evento no mundo. Publicado out-nov/1985 (capas), na janela de Crise #7-#9; Companion Deluxe Vol. 2 e softcover 'Crisis on Infinite Earths: Justice League'. O Monitor foi criado justamente no título dos Titans (New Teen Titans #21, 1982), o que torna o par núcleo+Titans o mais natural da trilha.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/The_New_Teen_Titans_Vol_2_13",
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Publication_history"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-fury-of-firestorm-41-42",
+      "titulo": "The Fury of the Firestorm #41-42",
+      "refs": [
+        {
+          "serie": "The Fury of the Firestorm",
+          "volume": "1982",
+          "numeros": "41-42"
+        }
+      ],
+      "data": "1985-11",
+      "motivo": "Tie-ins oficiais (banner) do Firestorm, um dos heróis-protagonista do núcleo — o poder nuclear dele é decisivo no fim da guerra contra o Anti-Monitor. Publicado nov-dez/1985 (capas), intercalado com Crise #1 e #9; Companion Deluxe Vol. 1 e softcover 'Crisis on Infinite Earths: Justice League'.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/The_Fury_of_the_Firestorm_Vol_2_41",
+        "https://dcuguide.com/Releases_1986"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-justice-league-244-245-anual-3",
+      "titulo": "Justice League of America #244-245 e Anual #3",
+      "refs": [
+        {
+          "serie": "Justice League of America",
+          "volume": "1960",
+          "numeros": "244-245"
+        },
+        {
+          "serie": "Justice League of America",
+          "volume": "1960",
+          "anuais": "3"
+        }
+      ],
+      "data": "1985-11",
+      "motivo": "#244 'The Final Crisis' e #245 são tie-ins com banner da Liga durante o evento; o Anual #3 'Force of Nature' (1985) também consta como tie-in oficial na lista da Wikipedia e na Absolute Edition. Publicado nov-dez/1985, intercalado com Crise #2-#9; #244-245 no Companion Deluxe Vol. 2 e o Anual no Vol. 3 (também no softcover 'Crisis on Infinite Earths: Superman').",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/Justice_League_of_America_Vol_1_244",
+        "https://dcuguide.com/Releases_1985"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-superman-414-415",
+      "titulo": "Superman #414-415",
+      "refs": [
+        {
+          "serie": "Superman",
+          "volume": "1939",
+          "numeros": "414-415"
+        }
+      ],
+      "data": "1985-12",
+      "motivo": "Tie-ins com banner oficial; #415 é o número cuja capa traz o banner do evento (foto de capa na Wikipedia). Publicado dez/1985-jan/1986 (capas), intercalado com Crise #7-#12; Companion Deluxe Vol. 3 (que traz #413-415 — #413 é pré-tie-in, 'unofficial' na ComicVine, e fica de fora) e softcover 'Crisis on Infinite Earths: Superman'.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/Superman_Vol_1_415",
+        "https://comicvine.gamespot.com/crisis-on-infinite-earths/4045-40764"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-legion-super-heroes-18",
+      "titulo": "Legion of Super-Heroes #18",
+      "refs": [
+        {
+          "serie": "Legion of Super-Heroes",
+          "volume": "1984",
+          "numeros": "18"
+        }
+      ],
+      "data": "1986-01",
+      "motivo": "Único tie-in com banner da Legion na Crise (ComicVine marca #16 'Baptism' como 'unofficial'; Companion Deluxe Vol. 3 inclui #16 junto com #18 só por contexto de arco). O número trata do 30º século após a fusão das Terras — a DB da DC nota que #18 (com ASS #60 e Legend of Wonder Woman #4) explica as diferenças entre a Terra mesclada do fim da Crise e o pós-Crise formal. Publicado jan/1986, na janela de Crise #7. Fontes chamam a run de vol. 3 (fandom/DCU Guide); a run começou out/1984 — ajustar o volume se a biblioteca usar outra contagem.",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/Crisis_on_Infinite_Earths:_Absolute_Edition",
+        "https://dc.fandom.com/wiki/New_Earth"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-swamp-thing-46",
+      "titulo": "Swamp Thing #46",
+      "refs": [
+        {
+          "serie": "Swamp Thing",
+          "volume": "1982",
+          "numeros": "46"
+        }
+      ],
+      "data": "1986-03",
+      "motivo": "Tie-in oficial de Alan Moore (Bissette/Totleben): Constantine reúne Swamp Thing, Batman e Mento para garantir que as realidades espirituais sobrevivam aos efeitos da Crise; a DB da DC confirma a presença de Alexander Luthor Jr. no problema e a sincronia com páginas de Crise #5 (cronologia da Wikipedia de Swamp Thing). Publicado mar/1986 (capa), na janela final do evento; Companion Deluxe Vol. 3 (o Vol. 2 traz #44 como contexto — #44 é 'unofficial' e fica de fora).",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Tie-ins",
+        "https://dc.fandom.com/wiki/Swamp_Thing_(New_Earth)",
+        "https://en.wikipedia.org/wiki/Swamp_Thing_(comic_book)"
+      ],
+      "status": "aprovado"
+    },
+    {
+      "id": "crise-historia-do-universo-dc",
+      "titulo": "History of the DC Universe #1-2",
+      "refs": [
+        {
+          "serie": "History of the DC Universe",
+          "volume": "1986",
+          "numeros": "1-2"
+        }
+      ],
+      "data": "1986",
+      "motivo": "Crônica oficial de Wolfman/Pérez da nova continuidade pós-Crise, narrada por Harbinger — a DB da DC a chama de 'follow-up informacional' do evento, e a Wikipedia registra que 'History of the DC Universe' foi o título de trabalho inicial da própria Crise, com a dupla de episódios planejada originalmente como epílogo. É o encerramento padrão da leitura do evento (sempre depois de Crise #12) e entra na edição '35th Anniversary Deluxe' junto com #1-12. Publicada em 1986 (há divergência entre fontes: issues datadas de 1986, coleta em TPB de 1987).",
+      "fonte": [
+        "https://en.wikipedia.org/wiki/History_of_the_DC_Universe",
+        "https://dc.fandom.com/wiki/History_of_the_DC_Universe_Vol_1",
+        "https://en.wikipedia.org/wiki/Crisis_on_Infinite_Earths#Collected_editions"
+      ],
+      "status": "aprovado"
     }
   ]
 }
