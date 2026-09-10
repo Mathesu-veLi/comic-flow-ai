@@ -183,3 +183,34 @@ SERIESGROUP_TAG_DENY: tuple[str, ...] = (
 SERIESGROUP_TAG_DENY_SET: set[str] = {
     " ".join(x.replace("-", " ").split()).casefold() for x in SERIESGROUP_TAG_DENY
 }
+
+# ---------------------------------------------------------------------------
+# Download por link (scripts/baixar.py) — only these hosts are ever contacted.
+# Key = registrable domain (subdomains match too); value = handler name.
+# ---------------------------------------------------------------------------
+DOWNLOAD_HOSTS = {
+    "mediafire.com": "mediafire",
+    "mega.nz": "mega",
+    "mega.co.nz": "mega",
+    "4shared.com": "4shared",
+    "terabox.com": "terabox",
+    "terabox.app": "terabox",
+    "teraboxapp.com": "terabox",
+    "1024terabox.com": "terabox",
+    "1024tera.com": "terabox",
+    "4funbox.com": "terabox",
+    "mirrobox.com": "terabox",
+    "nephobox.com": "terabox",
+    "momerybox.com": "terabox",
+    "tibibox.com": "terabox",
+    "freeterabox.com": "terabox",
+}
+DOWNLOAD_RETRIES = 3            # attempts per file
+DOWNLOAD_RETRY_SLEEP = 5        # seconds between attempts of the same file
+DOWNLOAD_ITEM_SLEEP = (1, 3)    # random seconds between files
+DOWNLOAD_PAGE_TIMEOUT = 60      # seconds, host page / API request
+DOWNLOAD_TIMEOUT = 600          # seconds, file transfer
+DOWNLOAD_MIN_BYTES = 1000       # smaller than this is never a comic
+DOWNLOAD_MIN_FREE_MB = 1024     # free space required in INPUT_DIR before starting
+DOWNLOAD_HEARTBEAT = 60         # seconds; a line only when ONE file takes longer than this
+TERABOX_ARIA2_TIMEOUT = 3600    # seconds per file
