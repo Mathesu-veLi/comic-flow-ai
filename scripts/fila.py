@@ -5,8 +5,8 @@ be derived is stored: failures (<DATA_DIR>/fila_erros.json) and phase timings
 (<LOGS_DIR>/lotes.jsonl).
 
 Usage:
-    python3 scripts/fila.py status
-    python3 scripts/fila.py proximo [--n 10] [--retentar]
+    python3 scripts/fila.py status [--somente-download <id>]
+    python3 scripts/fila.py proximo [--n 10] [--retentar] [--somente-download <id>]
     python3 scripts/fila.py erro "<arquivo>" "<motivo>"
     python3 scripts/fila.py limpar-erros
     python3 scripts/fila.py tempo <lote_id> <fase> <segundos>
@@ -74,6 +74,19 @@ def input_files() -> list:
     return out
 
 
+def download_stems(dl_id: str) -> set:
+    """Stems of every file that belongs to a baixar.sh download (<DATA_DIR>/downloads/<id>.json)."""
+    if not re.fullmatch(r"[0-9a-f]{6,16}", dl_id or ""):
+        raise ValueError(f"id de download inválido: {dl_id!r}")
+    path = os.path.join(_cfg().DATA_DIR, "downloads", f"{dl_id}.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            state = json.load(fh)
+    except (OSError, ValueError):
+        raise ValueError(f"download desconhecido: {dl_id}") from None
+    return set(state.get("itens", {}))
+
+
 def group_of(path: str) -> str:
     stem = os.path.splitext(os.path.basename(path))[0]
     stem = re.split(r"\s+#", stem)[0]
@@ -107,22 +120,25 @@ def phase_of(raw: str) -> str:
     return "novo"
 
 
-def snapshot() -> list:
+def snapshot(only_stems: set | None = None) -> list:
     errs = load_errors()
     items = []
     for raw in input_files():
+        if only_stems is not None and os.path.splitext(os.path.basename(raw))[0] not in only_stems:
+            continue
         name = os.path.basename(raw)
         items.append({"raw": raw, "name": name, "group": group_of(raw), "phase": phase_of(raw),
                       "erro": errs.get(name)})
-    live = {i["name"] for i in items if i["phase"] != "convertido"}
-    pruned = {k: v for k, v in errs.items() if k in live}  # gone or converted -> forget
-    if pruned != errs:
-        save_errors(pruned)
+    if only_stems is None:  # a filtered view must not forget other files' failures
+        live = {i["name"] for i in items if i["phase"] != "convertido"}
+        pruned = {k: v for k, v in errs.items() if k in live}  # gone or converted -> forget
+        if pruned != errs:
+            save_errors(pruned)
     return items
 
 
-def cmd_status() -> int:
-    items = snapshot()
+def cmd_status(only_stems: set | None = None) -> int:
+    items = snapshot(only_stems)
     by_phase = {p: [i for i in items if i["phase"] == p] for p in RANK}
     print(f"INPUT: {len(items)} arquivo(s)")
     for p in sorted(RANK, key=RANK.get):
@@ -144,8 +160,8 @@ def cmd_status() -> int:
     return 0
 
 
-def cmd_proximo(n: int, retry: bool) -> int:
-    items = [i for i in snapshot() if i["phase"] != "convertido"]
+def cmd_proximo(n: int, retry: bool, only_stems: set | None = None) -> int:
+    items = [i for i in snapshot(only_stems) if i["phase"] != "convertido"]
     if not retry:
         items = [i for i in items if not (i["erro"] and i["erro"]["tentativas"] >= MAX_TRIES)]
     if not items:
@@ -218,11 +234,20 @@ def main() -> None:
         print(__doc__)
         sys.exit(1)
     cmd, rest = a[0], a[1:]
+    only = None
+    if "--somente-download" in rest:
+        k = rest.index("--somente-download")
+        try:
+            only = download_stems(rest[k + 1] if k + 1 < len(rest) else "")
+        except ValueError as exc:
+            print(f"ERRO: {exc}")
+            sys.exit(2)
+        print(f"FILTRO: somente o download {rest[k + 1]} ({len(only)} item(ns) na fonte)")
     if cmd == "status":
-        rc = cmd_status()
+        rc = cmd_status(only)
     elif cmd == "proximo":
         n = int(rest[rest.index("--n") + 1]) if "--n" in rest else 10
-        rc = cmd_proximo(n, "--retentar" in rest)
+        rc = cmd_proximo(n, "--retentar" in rest, only)
     elif cmd == "erro" and len(rest) >= 2:
         rc = cmd_erro(rest[0], " ".join(rest[1:]))
     elif cmd == "limpar-erros":

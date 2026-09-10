@@ -2,8 +2,8 @@
 # fila.sh — Resumable queue of input/: phases are derived from disk; only failures and phase timings are stored.
 #
 # Usage:
-#   ./scripts/cli/fila.sh status
-#   ./scripts/cli/fila.sh proximo [--n 10] [--retentar]
+#   ./scripts/cli/fila.sh status [--somente-download <id>]
+#   ./scripts/cli/fila.sh proximo [--n 10] [--retentar] [--somente-download <id>]
 #   ./scripts/cli/fila.sh erro "<arquivo>" "<motivo>"
 #   ./scripts/cli/fila.sh tempo <lote> <fase> <segundos>
 #   ./scripts/cli/fila.sh historico | limpar-erros
