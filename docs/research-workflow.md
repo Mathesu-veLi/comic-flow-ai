@@ -9,45 +9,30 @@ This document defines the step-by-step research protocol the `@issue-researcher`
 Before any web research, the agent has these inputs:
 
 1. **The raw filename** — often contains series name, issue number, and year.
-2. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json`), when present — output of a prior successful `read` of this cover. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it instead of re-reading the image.** Write/update it after every successful cover `read`.
-3. **Cover lookup result** from `cover_lookup.py` — a JSON with:
-   - `source_urls` — relevant URLs to fetch first
-   - `raw_ocr` — text extracted from the cover image
-   - `confidence` — `"high"` | `"low"` | `"none"`
-   - `scan_group_logo` — `true` | `false`
+2. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json`), when present — written by @cover-reader via `gravar_sidecars.sh` after its cover `read`. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it — researchers never read images** (no image `read`, no OCR); the sidecar is the only cover input.
+3. **Cover lookup** (`cover_lookup.py`) — last resort only, never a default input (see *Using cover lookup results*): its JSON carries `source_urls`, `confidence` and `scan_group_logo`; the `raw_ocr` field it may contain is unusable — OCR is banned for every agent.
 
 ### Badge ↔ filename check
 
-After the first successful cover `read` (or when loading a sidecar that includes `badge`), compare the issue number on the cover to the number in the raw filename. On mismatch: re-extract the cover (use `--rename-ad` if page 0 is an ad) and `read` again; if the badge still does not match, abort the file — never research or fill JSON from a wrong-issue cover.
+Enforced by @cover-reader + `gravar_sidecars.sh`: badge ≠ the issue number in the filename → `MISMATCH` (wrong-issue cover, no sidecar) or `REEXTRACT` (ad/splash as first page), with a single fix retry; still wrong → the file leaves the batch with an ERROR. If you received a BRIEF for a file, its badge check already passed — never research or fill a JSON from a wrong-issue cover.
 
-### Reading a whole batch of covers in 2 reads
+### Reading a whole batch of covers (2–3 reads — @cover-reader, not you)
 
-Covers are the most expensive step when done one image per message. For a homogeneous batch (same series, same trade dress):
+`preparar_lote.sh` already extracted every cover, cut the top/bottom bands and stacked them into `montagem_top.jpg` / `montagem_bottom.jpg` (plus `montagem_barcode.jpg` for legitimate editions). @cover-reader does **2–3 `read`s for the batch** (one image per message, labels verified against `MONTAGE_LABELS`) and writes the sidecars — the full procedure lives in `.opencode/skills/cover-reading/SKILL.md`, which is authoritative. Researchers never touch this step.
 
-1. Cut each cover into a **top band** (~0.20 of the height: DC/corner badge column, issue number, logo/banner, era seal) and a **bottom band** (~0.20: scan-group watermark, date/price box, printed blurbs/story arcs) — use `--faixa`, which **KEEPS** the band:
-   `marcar_imagem.sh --montagem <covers…> --rotulos C001,… --cores … --faixa top:0.20 --out …`
-   (`--recorte top:0.20` does the opposite: it *removes* the top 20%. Mixing them up silently produces a montage of the wrong part of the cover — the tool prints an `AVISO` on stderr when the strip heights come out inconsistent.)
-2. Build one montage per band and do **2 `read`s for the batch** — verify every badge number and label inside the montage.
-
-Budget at 1100 px per strip: badges stay legible for 10 covers. If a strip or badge is unreadable, fall back to a single-cover `read` for that file only.
-
-**Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):** a `read` can return an *earlier* image instead of the requested one — wrong content, wrong dimensions. Detection: a single-cover read that comes back as a 10-strip montage, or any border/label mismatch. Filename rotation alone does **not** fix it. Working recovery recipe, **max 2 retries**:
-
-1. Re-mark into a **fresh output directory** (`--out /tmp/opencode/marcas/v2/…`) → `read` once.
-2. Still stale → re-mark again so the **pixel dimensions change** (different `--faixa`/`--recorte`, a small crop, or a new label — `marcar_imagem.sh` already appends a 1–3 px pad derived from the label, so every label has unique dimensions) → `read` once.
-3. Still stale → **stop**. Use what the batch montages already gave you and note the gap in the report; never burn more reads on the same image.
-
-Verify the badge-vs-filename match **from the batch montage itself** so a stale single-cover read can never be the only check.
+**Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):** a `read` can return an *earlier* image instead of the requested one — wrong content, wrong dimensions; detection = label/border mismatch. Filename rotation alone does **not** fix it. @cover-reader's recipe, **max 2 retries**: re-run `preparar_lote.sh <same files> --id <new-id>` (fresh directory, fresh pixels) → `read` once; still stale → stop and report the gap. Never burn more reads on the same montage.
 
 **Interior pages carry no story title.** Darkseid Club scans of *Asa Noturna* print only the scanlation header (`EDIÇÃO #NNN` + credits) inside — no story-title card (confirmed on #087, #088, #106). Do not spend reads hunting for a printed title: page 1 is a re-print of the cover (Asa Noturna #079–088) and page 2 is often a scan-group ad byte-identical across consecutive issues. Translate fandom `StoryTitle1` instead.
 
 ### Using cover lookup results
 
+Last resort only — the `issue-research` skill owns the full rule: run `cover_lookup.sh preflight` once; if `"any": false`, never call it. Never use the `raw_ocr` field — OCR is banned for every agent (`tesseract`, `raw_ocr`, CLI text extraction); covers are seen natively by @cover-reader, never by you.
+
 | `confidence` | Action |
 |---|---|
-| `high` | Fetch `source_urls` first. Use `raw_ocr` to confirm series name and issue number. |
-| `low` | Use `raw_ocr` as a hint only. Do not pre-fill fields without independent verification. |
-| `none` | Ignore entirely. Research from filename only. |
+| `high` | Fetch `source_urls` first to confirm series name and issue number. |
+| `low` | Use `source_urls` as hints only. Do not pre-fill fields without independent verification. |
+| `none` | Ignore entirely. Research from filename/wikitext only. Stop after 2 consecutive `none` in the same series/scan group. |
 
 ### Scan group logo detected (`scan_group_logo: true`)
 
@@ -55,7 +40,7 @@ Verify the badge-vs-filename match **from the batch montage itself** so a stale 
 - **Do NOT infer `publisher` from the cover.** Always look up the original American edition via Step 1 to determine the publisher.
 - The translator (scan group) is irrelevant to the metadata — use the original publisher only.
 - **Invariant: every scan ends up as `publisher: "DC Comics"`** — the original US publisher of the ripped edition, never a Brazilian one. Triage signal: Panini/Eaglemoss/Abril ⇒ provably **not** a scan; `DC Comics` ⇒ *suspected* scan (confirm on the cover — a legitimate US edition is also DC Comics). Scans are also exempt from the `Coleta:` summary line (Step 3).
-- **The visual cover research is still mandatory for a scan** — the cover `read` (badge, printed series logo, banner/title, credits) is what identifies the correct series and issue title. Being a scan only means Step 5 (GTIN/barcode) is skipped.
+- **The visual cover research is still mandatory for a scan** — the cover `read` done by @cover-reader (badge, printed series logo, banner/title, credits, into the sidecar) is what identifies the correct series and issue title. Being a scan only means Step 5 (GTIN/barcode) is skipped.
 
 ---
 
@@ -162,12 +147,10 @@ Goal: fill `title`, `writer`, `penciller`, `inker`, `colorist`, `letterer`.
 **`title` must be the individual story title in Portuguese (PT-BR), not `"Series #N"` and not the English original.**
 
 Sources for `title` (in order of preference):
-1. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json` → `title`), when present — from a prior `read` of this cover. Do not re-read the image solely to recover a title already in the sidecar.
-   **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; anything that reads as advertising copy is a blurb — re-read the cover and fix the sidecar.
-2. **Story splash/title page or cover inside the raw file** (`read` tool) — Brazilian scans usually print the translated story title on the opening spread or cover. This is the authoritative PT-BR title for the edition being processed.
+1. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json` → `title`), written by @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it. You never re-read the image: researchers do not look at covers.
+2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate to PT-BR and record the English original in `notas` as `Título original: '…'`. Interior pages carry no printed story title — never open the raw hunting for one.
 3. **guiadosquadrinhos.com** — official PT-BR title for Brazilian editions.
-4. **dc.fandom.com/wiki/<issue>** — English original title; translate to PT-BR when no Brazilian source exists, and record the English original in `notas` as `Título original: '…'`.
-5. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful PT-BR rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notas`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `storyarc` empty unless a named arc really exists — never invent one to fill `title`.
+4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful PT-BR rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notas`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `storyarc` empty unless a named arc really exists — never invent one to fill `title`.
 
 Rules:
 - Never leave `title` in English when a Portuguese form exists (translated splash, official BR edition, or a faithful translation of the original).
@@ -239,7 +222,7 @@ Goal: fill `gtin` if found.
 
 **Scans skip this step entirely.** If the file comes from a scan group (Darkseid Club, HQsOnline, GibiHQ, Zona Fantasma, Os Impossíveis…) it is a rip of a foreign edition, not a product you can identify by barcode: **no barcode page reads, no ISBN/ASIN/GTIN web lookups** — write `gtin: ""` plus a one-line `notas` ("scan sem contracapa/código de barras") and move on. Only a **legitimate Brazilian edition** (Panini, Eaglemoss, Editora Abril, or any other licensed BR printing) is worth researching, because there the EAN/ISBN identifies your actual product.
 
-**Budget: at most 2 image reads per batch** are spent on barcodes/GTIN for legitimate editions only (they should share one montage — see `marcar_imagem.sh`). When the budget is used up: try one web source, then leave `""`. Do not spend more reads chasing digits.
+**Barcode reads belong to @cover-reader:** `preparar_lote.sh` builds one `montagem_barcode.jpg` per batch (legitimate editions only), @cover-reader reads it once and the digits land in each file's cover sidecar. Researchers never read images. When a sidecar barcode is missing or fails the check digit: try one web source, then leave `""`. Do not spend more effort chasing digits.
 
 **Accepted value** (enforced by `validar_json.sh` → `pesquisar.py::_validate`):
 
@@ -249,14 +232,14 @@ Goal: fill `gtin` if found.
 
 **Where to get it, in order:**
 
-1. **The file itself (preferred, no web needed).** The barcode is printed on the back cover / inside back cover of the scan. Extract that page (`extrair_pagina.sh <raw> last`), mark it (`marcar_imagem.sh`), and `read` it. Digits printed on the file's own barcode identify **this exact edition** — no web confirmation required. Convert ISBN-10 → ISBN-13 before filling.
+1. **The cover sidecar (preferred, no web needed).** @cover-reader read the barcode off this edition's own back cover — those digits identify **this exact edition**, no web confirmation required. A 10-digit ISBN-10 in the sidecar converts to ISBN-13 before filling.
 2. **Web source**, when the file has no readable barcode or the digits fail the check digit:
    - BR editions: **panini.com.br**, or a `websearch` result snippet for `<title> ISBN`.
    - US editions: **leagueofcomicgeeks.com**, **comicvine.gamespot.com**, or a `websearch` result snippet for `<title> barcode`.
    - `guiadosquadrinhos.com` and `amazon.com.br` currently return **HTTP 403** — do not fetch them directly; rely on search snippets instead.
 3. Still uncertain → `gtin: ""` and note it in `notas`.
 
-Cover barcode digits may also be used to locate the issue during research, but the filled value must always be a valid 12/13-digit code that matches **this exact edition** (series + number + year).
+The sidecar barcode digits may also be used to locate the issue during research, but the filled value must always be a valid 12/13-digit code that matches **this exact edition** (series + number + year).
 
 ---
 

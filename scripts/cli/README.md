@@ -87,12 +87,12 @@ Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** 
    Single-image mode writes `<LABEL>.png` (not `.jpg`) — downscale for the read by re-saving under a **different**
    filename (e.g. `<LABEL>.jpg`): that changes both the name and the bytes, which is what breaks a stale `read`
    (re-marking the same source to the same path/label can keep returning the old image).
-4. **GTIN budget is 2 barcode image reads per batch — and only for legitimate editions.**
-   A scan-group file is not a trackable product: **skip the barcode/ISBN/ASIN work entirely** and leave `gtin: ""`
-   with a note in `notas`. For a real Brazilian edition (Panini/Eaglemoss/Editora Abril) put every
-   back-cover/last-page candidate in ONE montage.
-   Scans produced by fan groups often have no barcode at all (their own promo page sits on the last page): verify with
-   `md5sum` that two "last pages" are not the same ad image, then leave `gtin: ""` with a note in `notas`.
+4. **The barcode montage is built by `preparar_lote.sh` — legitimate editions only.**
+   A scan-group file is not a trackable product: the script marks it `barcode=-` (no barcode montage), so
+   @cover-reader reads no barcode and the researcher leaves `gtin: ""` with a note in `notas`
+   (fan-group scans often have no barcode at all — their own promo page sits on the last page).
+   For a real Brazilian edition (Panini/Eaglemoss/Editora Abril) the script stacks every back-cover/last-page
+   candidate into ONE montage (`montagem_barcode.jpg`), which @cover-reader reads once.
 5. **Internal archive names can disagree with reality** (`…Anual #02 (2018)…` for an issue published Dec 2019).
    The internal name tells you *which* issue it is, not *when* it was published — dates come from fandom/`dcuguide`.
 6. **`validar_json.sh` accepts multiple paths in one call** — use `<json1> <json2> …` for the Phase D gate;

@@ -199,9 +199,9 @@ Barcode of **this specific edition**. Accepted formats (validated by `pesquisar.
 - **13 digits** — EAN-13 / ISBN-13 (Brazilian editions, books)
 - **12 digits** — UPC-A (American single issues)
 
-The check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989…`) and any other length fail validation. Prefer the barcode printed on the file's own back cover (see `docs/research-workflow.md` Step 5) — **budget: 2 barcode image reads per batch, legitimate editions only**. Only fill if it matches this exact edition (series + number + year); leave empty if uncertain — wrong GTINs are worse than no GTIN.
+The check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989…`) and any other length fail validation. Prefer the barcode digits in the cover sidecar — @cover-reader read this edition's own back cover once per batch (see `docs/research-workflow.md` Step 5); researchers never read images. A 10-digit ISBN-10 converts to ISBN-13. Only fill if it matches this exact edition (series + number + year); leave empty if uncertain — wrong GTINs are worse than no GTIN.
 
-**Scan-group files always get `gtin: ""`.** A scan is not a trackable product, so never spend a barcode read or an ISBN/ASIN/GTIN lookup on one. Research GTIN/ISBN only for legitimate Brazilian editions (Panini, Eaglemoss, Editora Abril…).
+**Scan-group files always get `gtin: ""`.** A scan is not a trackable product: `preparar_lote.sh` builds no barcode montage for it and no ISBN/ASIN/GTIN lookup is ever done. Research GTIN/ISBN only for legitimate Brazilian editions (Panini, Eaglemoss, Editora Abril…).
 
 ### `LanguageISO`
 Always `pt-br`. Set automatically by `process_cbz.py` — do not set in the JSON.
