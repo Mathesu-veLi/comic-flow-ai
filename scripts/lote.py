@@ -5,6 +5,7 @@ sidecars, convert) and is now one script call.
 
 Usage:
     python3 scripts/lote.py preparar <raw>... [--wiki-prefix P] [--wiki-title N=Title]
+                                      [--coleta <N>=<Prefix_> <nums>]
                                       [--sem-montagem] [--id ID]
     python3 scripts/lote.py wikitext --prefix P N... [--out DIR] [--title N=Title]
     python3 scripts/lote.py sidecars <manifest.json> <covers.json>
@@ -206,6 +207,45 @@ def _parse_overrides(items) -> dict:
     return out
 
 
+def _parse_coleta(items) -> dict:
+    """--coleta 'IDX=Prefix_ N1 N2 …' -> {idx: (prefix, [numbers])}."""
+    out = {}
+    for item in items or []:
+        idx, _, rest = item.partition("=")
+        parts = rest.split()
+        if not idx.isdigit() or len(parts) < 2:
+            raise ValueError(f"--coleta quer 'IDX=Prefix_ N1 N2 …' (recebido: {item!r})")
+        out[int(idx)] = (parts[0], parts[1:])
+    return out
+
+
+def coleta_sheet(prefix: str, numbers: list, overrides: dict, out_dir: str, label: str) -> dict:
+    """One combined cheat sheet for a collected edition (TPB/Omnibus).
+
+    Fetches every collected issue and concatenates its per-issue sheet into a
+    single file, so @issue-researcher reads one document instead of N.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    with cf.ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [pool.submit(wikitext_job, prefix, n, overrides, out_dir, f"#{n}") for n in numbers]
+        results = [f.result() for f in futs]
+    sections, matched, errors = [], 0, []
+    for n, r in zip(numbers, results):
+        with open(r["path"], encoding="utf-8") as fh:
+            sections.append(fh.read())
+        matched += bool(r["ok"])
+        if r["error"]:
+            errors.append(f"#{n}: {r['error']}")
+    path = os.path.join(out_dir, f"coleta_{label}.txt")
+    head = (f"# Coleta — {prefix} ({matched}/{len(numbers)} issues com template)\n")
+    if errors:
+        head += "\n".join(f"AVISO {e}" for e in errors) + "\n"
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(head + "\n\n" + "\n\n".join(sections))
+    return {"page": f"{prefix}[{len(numbers)}]", "path": path, "ok": matched > 0,
+            "error": "" if matched else f"{len(numbers)} páginas buscadas, nenhuma com template"}
+
+
 def cmd_wikitext(args) -> int:
     out_dir = args.out or os.path.join(LOTES_DIR, "wikitext-" + time.strftime("%H%M%S"))
     overrides = _parse_overrides(args.title)
@@ -292,6 +332,7 @@ def cmd_preparar(args) -> int:
     lote_dir = os.path.join(LOTES_DIR, lote_id)
     os.makedirs(lote_dir, exist_ok=True)
     overrides = _parse_overrides(args.wiki_title)
+    coleta = _parse_coleta(args.coleta)
 
     entries = []
     for i, raw in enumerate(files, 1):
@@ -316,9 +357,13 @@ def cmd_preparar(args) -> int:
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
         cover_f = {e["idx"]: pool.submit(extract_cover, e["raw"]) for e in ready}
         wiki_f = {}
-        if args.wiki_prefix or overrides:
+        if args.wiki_prefix or overrides or coleta:
             for e in ready:
-                if e["number"]:
+                if e["idx"] in coleta:
+                    cprefix, cnums = coleta[e["idx"]]
+                    wiki_f[e["idx"]] = pool.submit(
+                        coleta_sheet, cprefix, cnums, overrides, lote_dir, f"{e['idx']:02d}")
+                elif e["number"]:
                     wiki_f[e["idx"]] = pool.submit(
                         wikitext_job, args.wiki_prefix or "", e["number"], overrides, lote_dir, f"#{e['number']}")
         for e in ready:
@@ -526,6 +571,8 @@ def main() -> None:
     a.add_argument("files", nargs="+")
     a.add_argument("--wiki-prefix", default="", help="fandom page prefix, e.g. Nightwing_Vol_4_")
     a.add_argument("--wiki-title", action="append", help="N=Exact_Title override (annuals/specials)")
+    a.add_argument("--coleta", action="append", default=[],
+                   help="IDX=Prefix_ N1 N2 … — one combined sheet for a collected edition (TPB/Omnibus)")
     a.add_argument("--sem-montagem", action="store_true", help="skip image montages (VISION_MODE=none)")
     a.add_argument("--id", default="")
     a.set_defaults(fn=cmd_preparar)
