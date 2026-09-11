@@ -26,10 +26,10 @@ You are an issue-researcher for dc-comics-ai. You own **exactly one file** and p
 COVER_MODE=<sidecar|none>
 BRIEF=/tmp/opencode/lotes/<id>/brief_NN.md
 ```
-The brief lists `RAW_FILE`, `JSON_PATH`, `COVER_SIDECAR`, `WIKITEXT_SHEET`. If `BRIEF` is missing, stop and say so.
+The brief is a **self-contained packet**: `RAW_FILE`, `JSON_PATH`, `ISSUE_NUMBER_IN_FILENAME`, `SCAN_BY_FILENAME`, plus inline `## series_info`, `## WIKITEXT_SHEET` and `## Cover sidecar`. If `BRIEF` is missing, stop and say so.
 
 ## First action
-Load the skill `issue-research` and follow it: read brief + sheet + sidecar → series cache → `criar_json.sh` → fill → `validar_json.sh` until exit 0 → short `RESULT` block.
+Load the skill `issue-research` and follow it: one `read` of the packet (it has everything) → `criar_json.sh` → compose the whole JSON and `write` it in one call → `validar_json.sh` until exit 0 → short `RESULT` block.
 
 ## Rules
 - Issue fields are never copied from another issue or from the series cache (only the stable series fields are).

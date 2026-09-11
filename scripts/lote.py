@@ -5,7 +5,7 @@ sidecars, convert) and is now one script call.
 
 Usage:
     python3 scripts/lote.py preparar <raw>... [--wiki-prefix P] [--wiki-title N=Title]
-                                      [--coleta <N>=<Prefix_> <nums>]
+                                      [--serie <Nome>] [--coleta <N>=<Prefix_> <nums>]
                                       [--sem-montagem] [--id ID]
     python3 scripts/lote.py wikitext --prefix P N... [--out DIR] [--title N=Title]
     python3 scripts/lote.py sidecars <manifest.json> <covers.json>
@@ -297,25 +297,61 @@ def _run_montage(images: list, labels: list, faixa: str, out_png: str) -> str:
     return out_jpg
 
 
-def _write_brief(lote_dir: str, e: dict, prefix: str) -> str:
+def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str:
+    """One self-contained packet per file: brief + series_info + wikitext sheet
+    inline (+ cover sidecar, inline here if it already exists, else appended by
+    cmd_sidecars after @cover-reader runs). @issue-researcher reads THIS file only.
+    """
     cfg = _cfg()
     from scripts import pesquisar
     path = os.path.join(lote_dir, f"brief_{e['idx']:02d}.md")
+    sc_path = os.path.join(cfg.CACHE_CAPAS, e["slug"] + ".meta.json")
     lines = [
         f"# Brief {e['idx']:02d} — {e['name']}",
         f"RAW_FILE: {e['raw']}",
         f"JSON_PATH: {pesquisar.json_path_for(e['raw'])}",
-        f"COVER_SIDECAR: {os.path.join(cfg.CACHE_CAPAS, e['slug'] + '.meta.json')}"
-        f"{'  (exists)' if e['sidecar'] else '  (written by @cover-reader before you start)'}",
         f"ISSUE_NUMBER_IN_FILENAME: {e['number'] or '(none)'}",
         f"SCAN_BY_FILENAME: {'yes' if e['scan_guess'] else 'no'}",
-        f"WIKITEXT_SHEET: {e['wiki']['path'] if e.get('wiki') else '(none — research with websearch)'}",
+        f"COVER_SIDECAR: {sc_path}",
     ]
-    if e.get("wiki") and not e["wiki"]["ok"]:
-        lines.append(f"WIKITEXT_STATUS: not usable ({e['wiki']['error'] or 'no fields'})")
+    if not e["sidecar"]:
+        lines.append("COVER_SIDECAR_STATE: ainda não escrito — @cover-reader anexa a seção "
+                     "`## Cover sidecar` a este packet antes de você começar")
+    lines += ["", "## series_info (campos estáveis — copie verbatim, sem alterar)"]
+    if series_info:
+        lines += ["```json", json.dumps(series_info, indent=2, ensure_ascii=False), "```"]
+    else:
+        lines.append("MISSING — rode `./scripts/cli/cache_pesquisa.sh list` e relate; "
+                     "a pesquisa de nível de série é do orchestrator.")
+    wiki = e.get("wiki")
+    lines += ["", "## WIKITEXT_SHEET (inline)"]
+    if wiki:
+        with open(wiki["path"], encoding="utf-8") as fh:
+            lines.append(fh.read())
+        if not wiki["ok"]:
+            lines.append(f"WIKITEXT_STATUS: not usable ({wiki['error'] or 'no fields'}) — use websearch")
+    else:
+        lines.append("(none — research with websearch)")
+    if e["sidecar"] and os.path.exists(sc_path):
+        with open(sc_path, encoding="utf-8") as fh:
+            lines += ["", "## Cover sidecar", "", "```json", fh.read().rstrip(), "```"]
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     return path
+
+
+def _set_sidecar_section(brief_path: str, blob: str) -> None:
+    """Append or replace the `## Cover sidecar` section of a packet (idempotent),
+    and drop the now-stale COVER_SIDECAR_STATE placeholder."""
+    try:
+        with open(brief_path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return
+    text = "\n".join(line for line in text.split("\n") if not line.startswith("COVER_SIDECAR_STATE:"))
+    head = text.split("\n## Cover sidecar\n")[0].rstrip("\n")
+    with open(brief_path, "w", encoding="utf-8") as fh:
+        fh.write(head + "\n\n## Cover sidecar\n\n```json\n" + blob + "\n```\n")
 
 
 def cmd_preparar(args) -> int:
@@ -333,6 +369,11 @@ def cmd_preparar(args) -> int:
     os.makedirs(lote_dir, exist_ok=True)
     overrides = _parse_overrides(args.wiki_title)
     coleta = _parse_coleta(args.coleta)
+    series_info = None
+    if args.serie:
+        series_info = pesquisar.cache_get(args.serie, "series_info")
+        if series_info is None:
+            log(f"AVISO: series_info não encontrado no cache para {args.serie!r} — o researcher vai parar")
 
     entries = []
     for i, raw in enumerate(files, 1):
@@ -408,7 +449,7 @@ def cmd_preparar(args) -> int:
 
     for e in entries:
         if e["status"] == "READY":
-            e["brief"] = _write_brief(lote_dir, e, args.wiki_prefix or "")
+            e["brief"] = _write_brief(lote_dir, e, series_info)
     manifest = {"id": lote_id, "dir": lote_dir, "files": entries, "montages": montages,
                 "timing": {"extract_and_wikitext_s": round(t_extract, 1), "montages_s": round(t_montage, 1)}}
     mpath = os.path.join(lote_dir, "manifest.json")
@@ -489,6 +530,8 @@ def cmd_sidecars(args) -> int:
         path = os.path.join(cfg.CACHE_CAPAS, e["slug"] + ".meta.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(meta, fh, indent=2, ensure_ascii=False)
+        if e.get("brief"):
+            _set_sidecar_section(e["brief"], json.dumps(meta, indent=2, ensure_ascii=False))
         log(f"OK        {tag}: badge={badge or '-'} scan={scan_group or '-'} title={meta['title'] or '-'}{note}")
     missing = [e for e in manifest["files"] if e["status"] == "READY" and not e["sidecar"]
                and e["idx"] not in {int(c.get('idx', 0)) for c in covers}]
@@ -573,6 +616,8 @@ def main() -> None:
     a.add_argument("--wiki-title", action="append", help="N=Exact_Title override (annuals/specials)")
     a.add_argument("--coleta", action="append", default=[],
                    help="IDX=Prefix_ N1 N2 … — one combined sheet for a collected edition (TPB/Omnibus)")
+    a.add_argument("--serie", default="",
+                   help="series name: inlines the cached series_info into every brief")
     a.add_argument("--sem-montagem", action="store_true", help="skip image montages (VISION_MODE=none)")
     a.add_argument("--id", default="")
     a.set_defaults(fn=cmd_preparar)
