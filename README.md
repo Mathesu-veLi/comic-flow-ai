@@ -37,6 +37,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── vision_check.py          ← detecta se o LLM aceita imagem (VISION_MODE)
 │   ├── lote.py                  ← preparar / wikitext / sidecars / converter (em lote)
 │   ├── fila.py                  ← fila retomável (fase derivada do disco) + histórico de tempos
+│   ├── baixar.py                ← baixa HQs de um link para o input/ (módulos dl_*.py: fonte, MediaFire, Mega, 4shared, TeraBox)
 │   ├── biblioteca.py            ← helpers somente-leitura sobre a biblioteca em disco
 │   ├── auditar_lacunas.py       ← edições faltando, padding misto, nomes estranhos
 │   ├── auditar_duplicatas.py    ← duplicatas por bytes, por nome e por capa
@@ -48,6 +49,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 ├── ordem/                       ← ordens de leitura: alvos.json, trilhas/ (ordem), unidades/ (JSON versionado)
 ├── docs/
 │   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
+│   ├── download.md              ← download por link: fontes, hosts, estado (para os agentes)
 │   ├── estrutura-pastas.md      ← regras de estrutura de pastas
 │   ├── reading-order.md         ← ordens de leitura (personagens e grandes eventos)
 │   └── research-workflow.md     ← protocolo de pesquisa do agente
@@ -58,6 +60,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
     │   ├── issue-researcher.md  ← subagente de pesquisa (1 por arquivo)
     │   └── order-planner.md     ← subagente de ordem de leitura (1 por série, opcional)
     └── skills/
+        ├── comic-download/      ← diagnóstico de falhas do baixar.sh, sob demanda pelo orchestrator
         ├── cover-reading/       ← carregada sob demanda pelo cover-reader
         ├── issue-research/      ← carregada sob demanda pelo issue-researcher
         └── order-research/      ← carregada sob demanda pelo order-planner
@@ -103,7 +106,10 @@ pip install -r requirements.txt
 Dependências de sistema (CachyOS / Arch):
 ```bash
 sudo pacman -S unrar poppler   # CBR e PDF
+sudo pacman -S megatools aria2 # só para baixar por link: Mega (megadl) e TeraBox (aria2c)
 ```
+
+O `curl_cffi` (MediaFire/4shared/TeraBox) vem no `requirements.txt`. Para links do **TeraBox**, preencha `TERABOX_NDUS` no `config.py` com o cookie `ndus` de uma conta logada (DevTools → Application → Cookies); a variável de ambiente `NDUS` serve de alternativa. Nunca commite esse valor.
 
 O agente cria e ativa o venv automaticamente na primeira execução.
 
@@ -156,6 +162,26 @@ opencode
 ```
 
 O agente `orchestrator` é o padrão. Basta iniciar uma sessão e ele vai escanear `input/` e processar a fila.
+
+### Baixar HQs por link
+
+Peça ao orquestrador em linguagem natural:
+
+- `processe as hqs desse link: <fonte>` — baixa só o que está na fonte para o `input/` e processa **apenas esses arquivos**
+- `processe a pasta de input e as hqs desse link: <fonte>` — baixa e processa **tudo** que estiver no `input/`
+- `processe a pasta de input` — como antes, sem download
+
+`<fonte>` pode ser o `.html` da página de scan do Darkseid Club (**recomendado**), a URL do tópico ou o link de uma pasta compartilhada do TeraBox. Os links das edições podem ser MediaFire, Mega ou 4shared (4shared sem validação).
+
+**Como salvar a página do fórum:** abra o tópico no navegador → botão direito → **"Salvar página como…"** (HTML completo, ~170 KB) → informe o caminho do `.html`. Não use `view-source:`.
+
+```bash
+./scripts/cli/baixar.sh ~/Downloads/topico.html --dry-run   # só mostra o plano (nº, host, nome, baixar/pular)
+./scripts/cli/baixar.sh ~/Downloads/topico.html             # baixa; reexecutar retoma de onde parou
+./scripts/cli/baixar.sh "https://terabox.com/s/1AbC..."     # pasta do TeraBox (precisa de TERABOX_NDUS)
+```
+
+Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Detalhes e parâmetros por host: `docs/download.md`.
 
 ### Scripts individuais (linha de comando)
 
