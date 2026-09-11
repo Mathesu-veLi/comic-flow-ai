@@ -6,7 +6,7 @@ permission:
   read:
     "*": allow
     "*config.py": deny
-  edit: deny
+  edit: allow
   bash:
     "*": allow
     "*config.py*": deny
