@@ -99,17 +99,20 @@ Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** 
    `--batch <dir>` sweeps the whole cache, including unrelated legacy JSONs.
 
 
-**Subagent workflow (batch of up to 10 files):**
+**Batch pipeline (up to 10 files; the orchestrator's flow — authoritative detail in `.opencode/agents/orchestrator.md`):**
 ```
-Phase A (all files):
-  cover_lookup.sh preflight  → once, skip all cover_lookup if "any":false
-  verificar.sh               → skip if exit 2
-  # parallel: fandom wikitext curl batch starts here (overlaps cover work)
-  extrair_capa.sh            → cover path; if config.CACHE_CAPAS/<slug>.meta.json exists SKIP read
-  # else marcar_imagem.sh → read tool → badge/title/publisher/scan_group/barcode → write sidecar meta.json
-  # badge number must match filename issue; mismatch → re-extract, then abort
-  # GTIN: scans skip it (gtin "" + nota); legit BR editions only → one montage read (budget 2/batch)
-  cover_lookup.sh            → only if preflight passed
+Phase A — prepare + covers:
+  preparar_lote.sh <files> --wiki-prefix <prefix>
+  # skip-check, cover extraction, fandom wikitext sheets (parallel), montages
+  # (montagem_top / montagem_bottom / montagem_barcode), one brief per file
+  # prints: MANIFEST=… · READ_MONTAGES: … · per-file SKIP/ERROR
+  @cover-reader (ONE dispatch, MANIFEST=…)
+  # reads the montages, writes covers.json → gravar_sidecars.sh
+  # → CACHE_CAPAS/<slug>.meta.json (badge, title, publisher, scan_group, barcode)
+  # badge must match the filename issue; mismatch → MISMATCH/REEXTRACT handling
+  # GTIN: scans get barcode=- (no montage, gtin "" + nota); legit BR editions
+  # only → one montagem_barcode.jpg read
+  # cover_lookup.sh: preflight once; used by the researcher only as last resort
 
 Phase B (once if all files share a series):
   cache_pesquisa.sh get <serie> series_info  → skip series web research if cached
@@ -117,13 +120,15 @@ Phase B (once if all files share a series):
   cache_pesquisa.sh set <serie> series_info  → store for future batches
   # series_info may hold ONLY fields that never change inside the series run:
   #   nucleo, personagem, serie, publisher, format, oneshot, crossover,
-  #   mainchar, volume, status, fontes
+  #   mainchar, volume, status, year_end, fontes
   # NEVER store here (they change as the run progresses, and a wrong cached
   # value silently corrupts every later issue):
-  #   seriesgroup/era, year/month (cover date), year_end, title, credits,
+  #   seriesgroup/era (the era of each issue's content — one run can cross
+  #   eras, e.g. Asa Noturna (2016-) = Renascimento → Fronteira Infinita),
+  #   year/month (cover date), title, credits,
   #   summary, characters, tags, storyarc, gtin, number
 
-Phase C (one file at a time):
+Phase C (one file at a time, @issue-researcher):
   # NO per-issue cache — never `cache_pesquisa.sh get/set <serie> <number>`:
   # anything that can change inside a run must come from fresh research.
   # Credits are the classic trap (Asa Noturna 079-083 Bruno Redondo →
@@ -133,11 +138,12 @@ Phase C (one file at a time):
   #   config.CACHE_CAPAS/<slug>.meta.json  — facts read off the cover (badge, scan group)
   #   CACHE_PESQUISAS/<slug>.json   — the researched issue itself (resume point)
   criar_json.sh --formato <fmt>           → JSON path
-  # (fill remaining fields)
+  # (research + fill fields per the issue-research skill)
   validar_json.sh             → fix and re-run until pass
 
-Phase D (after batch validation exits 0):
-  converter_cbz.sh <raw> <json>  → OK / Já processado=SKIP / FAIL
+Phase D — converter_lote.sh <json1> <json2> …
+  # batch validation first (per-file + --- consistência do lote ---; blocks on
+  # [ERRO]), then parallel convert → OK / Já processado=SKIP / FAIL
 ```
 
 ---
@@ -153,9 +159,9 @@ Phase D (after batch validation exits 0):
 | `limpar_input.sh [--dry-run]` | **Batch Phase 2**: verify every raw in INPUT_DIR against its CBZ, delete only verified ones. One venv pass. |
 | `komga_scan.sh` | Trigger Komga library rescan. |
 
-**Subagent Phase D (after `validar_json.sh <json1> <json2> …` exits 0 — no `[ERRO]` in the `consistência do lote` section):**
+**Phase D (after `validar_json.sh <json1> <json2> …` exits 0 — no `[ERRO]` in the `consistência do lote` section):**
 ```
-converter_cbz.sh    → full conversion; ERRO: Já processado = SKIP
+converter_lote.sh <json1> <json2> …  → re-validates the batch, then converts in parallel; ERRO: Já processado = SKIP
 # (report Converted / Skipped / Convert errors in batch result)
 ```
 
