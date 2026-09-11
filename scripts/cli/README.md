@@ -51,8 +51,8 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 | `marcar_imagem.sh --montagem <img…> --rotulos L1,L2 [--cores c1,c2] [--recorte bottom:0.12]` | Stack several pages into ONE image — barcode scans across a batch cost a single `read`. |
 | `cover_lookup.sh <cover_jpeg> [--scan-group]` | Reverse image search. Prints JSON. Skip if preflight said `"any": false`. |
 | `consultar_isbn.sh [--tsv\|--json FILE] <isbn>…` | Resolve an ISBN → title / author / years / publisher, via **exact ISBN search** on Estante Virtual (validated with the EAN-13 check digit). Read the barcode on the back cover, then confirm it here — never research from a transcribed or guessed ISBN. |
-| `cache_pesquisa.sh get <serie> <number>` | Check research cache before fetching. Prints JSON or `NAO_ENCONTRADO`. |
-| `cache_pesquisa.sh set <serie> <number>` | Store research to cache after fetching (JSON on stdin). |
+| `cache_pesquisa.sh get <serie> "series_info"` | Read the series-level cache. Prints JSON or `NAO_ENCONTRADO`. |
+| `cache_pesquisa.sh set <serie> "series_info"` | Store the stable series fields (JSON on stdin). |
 | `cache_pesquisa.sh list` | List all cached keys. |
 | `criar_json.sh [--formato <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
 | `validar_json.sh <pesquisa.json>` | Validate one research JSON. Exit 0 = OK. |

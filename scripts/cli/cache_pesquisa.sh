@@ -1,41 +1,40 @@
 #!/usr/bin/env bash
-# cache_pesquisa.sh — Manage the per-issue research cache.
+# cache_pesquisa.sh — Manage the series-level research cache.
 #
-# The cache stores web research results (credits, synopsis, characters, URLs)
-# keyed by (serie, number). Before doing any web research for an issue, check
-# the cache. If data is found, use it directly — saves all web fetches and
-# the associated tokens.
+# The cache holds STABLE series fields (nucleo, personagem, serie, publisher,
+# status, volume, year_end, format, oneshot, crossover) under the single key
+# "series_info". The orchestrator fills it once per series; researchers read
+# it so sibling JSONs agree (converter_lote.sh blocks divergent values).
+#
+# NEVER store per-issue fields here (title, credits, summary, characters,
+# tags, storyarc, gtin, month, year, number) and NEVER "seriesgroup" (the era
+# of each issue's content — one run can cross eras). Anything that can change
+# inside a run must come from fresh research; per-issue state lives in
+# CACHE_PESQUISAS/<slug>.json and the cover sidecars only.
 #
 # Usage:
-#   ./scripts/cli/cache_pesquisa.sh get <serie> <number>
-#   ./scripts/cli/cache_pesquisa.sh set <serie> <number> < data.json
+#   ./scripts/cli/cache_pesquisa.sh get <serie> "series_info"
+#   ./scripts/cli/cache_pesquisa.sh set <serie> "series_info" < data.json
 #   ./scripts/cli/cache_pesquisa.sh list
 #
 # Subcommands:
-#   get <serie> <number>
+#   get <serie> "series_info"
 #     Print cached JSON, or "NAO_ENCONTRADO" if not in cache.
-#     If NAO_ENCONTRADO, proceed with web research as normal.
+#     If NAO_ENCONTRADO, the orchestrator does the series-level research.
 #
-#   set <serie> <number>  (reads JSON from stdin)
-#     Store research data for this issue. Call this after successful
-#     web research so subsequent batches can reuse the data.
+#   set <serie> "series_info"  (reads JSON from stdin)
+#     Store the stable series fields after series-level research.
 #     Pass the data as JSON on stdin:
-#       echo '{"writer":"...", "synopsis":"...", ...}' | \
-#         ./scripts/cli/cache_pesquisa.sh set "Lanterna Verde" "173"
+#       echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | \
+#         ./scripts/cli/cache_pesquisa.sh set "Lanterna Verde" "series_info"
 #
 #   list
-#     List all cached (serie, number) keys.
-#
-# Examples:
-#   ./scripts/cli/cache_pesquisa.sh get "Lanterna Verde" "173"
-#   echo '{"writer":"Ron Marz","penciller":"Darryl Banks"}' | \
-#     ./scripts/cli/cache_pesquisa.sh set "Lanterna Verde" "173"
-#   ./scripts/cli/cache_pesquisa.sh list
+#     List all cached keys.
 
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
-    echo "Usage: $0 get <serie> <number> | set <serie> <number> | list" >&2
+    echo "Usage: $0 get <serie> \"series_info\" | set <serie> \"series_info\" | list" >&2
     exit 1
 fi
 
@@ -47,14 +46,14 @@ shift
 case "$SUBCMD" in
     get)
         if [ $# -lt 2 ]; then
-            echo "Usage: $0 get <serie> <number>" >&2
+            echo "Usage: $0 get <serie> \"series_info\"" >&2
             exit 1
         fi
         python3 scripts/pesquisar.py cache get "$1" "$2"
         ;;
     set)
         if [ $# -lt 2 ]; then
-            echo "Usage: $0 set <serie> <number>  (JSON on stdin)" >&2
+            echo "Usage: $0 set <serie> \"series_info\"  (JSON on stdin)" >&2
             exit 1
         fi
         python3 scripts/pesquisar.py cache set "$1" "$2"
@@ -64,7 +63,7 @@ case "$SUBCMD" in
         ;;
     *)
         echo "Unknown subcommand: $SUBCMD" >&2
-        echo "Usage: $0 get <serie> <number> | set <serie> <number> | list" >&2
+        echo "Usage: $0 get <serie> \"series_info\" | set <serie> \"series_info\" | list" >&2
         exit 1
         ;;
 esac
