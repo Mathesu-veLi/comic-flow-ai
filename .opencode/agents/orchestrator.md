@@ -65,18 +65,20 @@ Run this once before anything else. It creates the venv if missing and activates
 
 Stamp each step: `echo "[t] $(date +%T) <step> start|end"`. After steps 3 and 4 also record the elapsed seconds so the history stays honest: `./scripts/cli/fila.sh tempo <lote id> capas|pesquisa <seconds>` (`preparar_lote.sh` and `converter_lote.sh` record theirs).
 
-**1. Prepare — one script call.**
+**1. Series info — once per group, only if the cache is empty. Do this BEFORE prepare** (the cache gets inlined into every brief):
+`./scripts/cli/cache_pesquisa.sh get "<serie>" "series_info"`. On `NAO_ENCONTRADO`, research the series once (`dc.fandom.com`, `guiadosquadrinhos.com`): `nucleo`, `personagem`, `serie` (Portuguese), `publisher`, `status`, `volume`, `year_end`, then store **only stable fields**:
 ```bash
-./scripts/cli/preparar_lote.sh <file1> … <file10> --wiki-prefix "<Fandom_Page_Prefix_>" [--wiki-title "<N>=<Exact_Title>"] [--sem-montagem]
+echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | ./scripts/cli/cache_pesquisa.sh set "<serie>" "series_info"
 ```
-It skips already-processed files, extracts covers, fetches + parses the fandom wikitext of every issue in parallel (prefix pattern `Nightwing_Vol_4_`; annuals/specials need `--wiki-title`), builds the cover/barcode montages and writes one brief per file. Note the `MANIFEST=` path and the `READ_MONTAGES:` line. Files marked `SKIP`/`ERROR` leave the batch (report them). If every wiki column says `FAIL`, the prefix is probably wrong: fix it once with one `websearch` for the exact page name and re-run; otherwise researchers fall back to `websearch`.
+Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`, `mainchar`, `gtin`, `storyarc`, `month`, `year`, `number`) and never `seriesgroup` — it is the era of each issue's content, and one run can cross eras (e.g. Asa Noturna (2016-): Renascimento → Fronteira Infinita). Never `get`/`set` per-issue keys.
 
-**2. Series info — once per group, only if the cache is empty.**
-`./scripts/cli/cache_pesquisa.sh get "<serie>" "series_info"`. On `NAO_ENCONTRADO`, research the series once (`dc.fandom.com`, `guiadosquadrinhos.com`): `nucleo`, `personagem`, `serie` (Portuguese), `publisher`, `status`, `seriesgroup`, `volume`, `year_end`, then store **only stable fields**:
+**2. Prepare — one script call.**
 ```bash
-echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","seriesgroup":"…","volume":"…"}' | ./scripts/cli/cache_pesquisa.sh set "<serie>" "series_info"
+./scripts/cli/preparar_lote.sh <file1> … <file10> --wiki-prefix "<Fandom_Page_Prefix_>" --serie "<Nome da Série>" [--wiki-title "<N>=<Exact_Title>"] [--coleta "<IDX>=<Prefix_> <N1> <N2> …"] [--sem-montagem]
 ```
-Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`, `mainchar`, `gtin`, `storyarc`, `month`, `year`, `number`). Never `get`/`set` per-issue keys.
+- `--serie` must be the exact key from step 1 — it inlines `series_info` into every brief, so the researcher skips the cache lookup (its `MISSING` marker means step 1 was skipped: run it, then re-prepare).
+- `--coleta "1=Swamp_Thing_Vol_2_ 20 21 22 23 24 25 26 27"` (repeatable, one per file index) is for **collected editions** (TPB/Omnibus/GN): it fetches every collected issue and writes ONE combined sheet, so the researcher reads one file and can build the `Coleta:` line from it instead of websearching the volume's contents. Ranges are `--wiki-title`-style explicit numbers, no `20-27` syntax.
+- It skips already-processed files, extracts covers, fetches + parses the fandom wikitext of every issue in parallel (prefix pattern `Nightwing_Vol_4_`; annuals/specials need `--wiki-title`), builds the cover/barcode montages and writes one **self-contained brief (packet)** per file — brief fields + `series_info` + wikitext sheet + (after step 3) the cover sidecar, all inline, so each researcher makes a single `read`. Note the `MANIFEST=` path and the `READ_MONTAGES:` line. Files marked `SKIP`/`ERROR` leave the batch (report them). If every wiki column says `FAIL`, the prefix is probably wrong: fix it once with one `websearch` for the exact page name and re-run; otherwise researchers fall back to `websearch`.
 
 **3. Covers — one `@cover-reader` dispatch** (skip when `VISION_MODE=none` or `READ_MONTAGES: none`):
 ```
