@@ -10,6 +10,30 @@
     ]
   },
   "agent": {
+    "build": {
+      "description": "Primary coding agent. Implements, refactors and fixes, then hands the working tree to the commit subagent so every change lands as an atomic, dated commit.",
+      "mode": "primary",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "prompt": "{file:./prompts/build.txt}",
+      "permission": {
+        "read": {
+          "*": "allow",
+          "*config.py": "deny"
+        },
+        "edit": "allow",
+        "write": "allow",
+        "bash": {
+          "*": "allow",
+          "*config.py*": "deny"
+        },
+        "webfetch": "allow",
+        "websearch": "allow",
+        "task": {
+          "*": "deny",
+          "commit": "allow"
+        }
+      }
+    },
     "orchestrator": {
       "description": "Primary agent: runs each batch (script prep → @cover-reader → parallel @issue-researcher → script convert), then post-conversion cleanup and summary.",
       "mode": "primary",
