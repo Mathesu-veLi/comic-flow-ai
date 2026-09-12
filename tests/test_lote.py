@@ -1,6 +1,7 @@
 """Tests for the deterministic helpers in scripts/lote.py and scripts/vision_check.py."""
 
 import json
+import os
 
 from scripts import lote, vision_check
 
@@ -78,5 +79,18 @@ def test_sidecars_flag_badge_mismatch_and_drop_invalid_gtin(tmp_path, fake_confi
     assert rc == 2 and "MISMATCH 02" in out and "barcode dropped" in out
     meta = json.loads(open(f"{fake_config.CACHE_CAPAS}/a_079.meta.json").read())
     assert meta["barcode"] == "" and meta["badge"] == "79"
-    import os
     assert not os.path.exists(f"{fake_config.CACHE_CAPAS}/b_080.meta.json")
+
+
+def test_resolve_raw_finds_raw_inside_input_subfolder(tmp_path):
+    # research JSONs store only the basename; the raw may sit in a subfolder of INPUT_DIR
+    sub = tmp_path / "Pasta da serie" / "Asa Noturna #079 (2021).cbz"
+    sub.parent.mkdir(parents=True)
+    sub.write_bytes(b"x")
+    raiz = tmp_path / "Asa Noturna #080 (2021).cbz"
+    raiz.write_bytes(b"x")
+
+    assert lote._resolve_raw("Asa Noturna #079 (2021).cbz", str(tmp_path)) == str(sub)
+    assert lote._resolve_raw("Asa Noturna #080 (2021).cbz", str(tmp_path)) == str(raiz)
+    # unknown raw: direct join (process_cbz reports the missing file)
+    assert lote._resolve_raw("Sumido #001.cbz", str(tmp_path)) == os.path.join(str(tmp_path), "Sumido #001.cbz")

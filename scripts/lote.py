@@ -553,6 +553,25 @@ def _validate(jsons: list) -> int:
     return res.returncode
 
 
+def _resolve_raw(arquivo: str, root: str | None = None) -> str:
+    """Path of the raw a JSON's `arquivo` names.
+
+    Research JSONs store only the basename, and raws may sit in a subfolder of
+    INPUT_DIR — so `join(INPUT_DIR, arquivo)` is not enough (the subfolder was
+    dropped and the convert failed). Falls back to a walk; when nothing matches,
+    the direct join is returned so process_cbz reports the missing file.
+    """
+    base_dir = root if root is not None else _cfg().INPUT_DIR
+    direto = os.path.join(base_dir, arquivo)
+    if os.path.exists(direto):
+        return direto
+    base = os.path.basename(arquivo)
+    for dirpath, _dirs, names in os.walk(base_dir):
+        if base in names:
+            return os.path.join(dirpath, base)
+    return direto
+
+
 def _convert_one(raw: str, jp: str) -> tuple[str, str, float]:
     t = time.time()
     res = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "process_cbz.py"), raw, jp],
@@ -578,7 +597,6 @@ def convert_all(pairs: list, jobs: int, convert=_convert_one) -> list:
 
 
 def cmd_converter(args) -> int:
-    cfg = _cfg()
     jsons = [os.path.abspath(j) for j in args.jsons]
     t0 = time.time()
     log(f"[t] {time.strftime('%T')} validate start")
@@ -591,7 +609,7 @@ def cmd_converter(args) -> int:
     for jp in jsons:
         with open(jp, encoding="utf-8") as fh:
             arquivo = json.load(fh).get("arquivo", "")
-        pairs.append((os.path.join(cfg.INPUT_DIR, arquivo), jp))
+        pairs.append((_resolve_raw(arquivo), jp))
     t1 = time.time()
     log(f"[t] {time.strftime('%T')} convert start (jobs={args.jobs})")
     results = convert_all(pairs, args.jobs)
