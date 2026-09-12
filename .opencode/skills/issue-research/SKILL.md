@@ -64,7 +64,11 @@ No sidecar exists because the model cannot see images. Take title from `StoryTit
 - `tags` — must include every character (case-insensitive) plus codenames, locations, items.
   - **Never put in `tags`:** the issue's own title, a story-arc name, an EVENT name (PT canonical, English original or alias), or an ERA name (e.g. `A Noite dos Homens-Monstro`, `Zero Hour`, `Year of the Villain: Doom Rising`, `Renascimento`, `Dawn of DC`).
   - Why: tags are for bulk-searchable entities (people, teams, places, concepts), not for titles, events or eras — titles belong in `title` (+ `Título original` in `notas`), events in `storyarc`, eras already in `seriesgroup`.
-  - Enforced by the validator against the deny-lists in `scripts/constants.py` (`EVENT_TAG_DENY`, `SERIESGROUP_TAG_DENY_SET`).
+  - **`tags` deny-list — never put these in `tags`, in any spelling:**
+    - **every event name**: all `storyarc` registry values listed below, their aliases, the `Evento DC: <X>` form, and these major events that are *not* in the `storyarc` registry — `Emerald Twilight`, `Emerald Knights`, `Brightest Day`, `Blackest Night`, `Sinestro Corps War`, `War of the Light`, `Knightfall`, `Knight Terrors`, `Dark Crisis`, `Dark Nights: Metal`, `Dark Nights: Death Metal`, `Year of the Villain`, `Flashpoint`, `Infinite Crisis`, `Final Crisis`, `The Final Night`, `Reign of the Supermen!`, `No Man's Land`, `Zero Hour`, `Dark Web`, `Fear State`, `Gang War`, `Shadow War`, `Beast World`, `Lazarus Planet`.
+    - **every era name and its aliases**: `Renascimento`, `DC Rebirth`, `Rebirth`, `Dawn of DC`, `Alvorecer DC`, `Fronteira Infinita`, `Infinite Frontier`, `Os Novos 52`, `Novos 52`, `The New 52`, `New 52`, `Pré-Crisis`, `Pre-Crisis`, `Pós-Crise`, `Post-Crisis`, `DC All In`, `DC All-In`, `All In`, `Absolute Universe`, `Elseworlds / Black Label`, `Elseworlds`, `Black Label`, `Saga do Batman`.
+    - the issue's own title, and any story-arc name.
+    - Matching is case-insensitive and treats `&`/`and`/hyphens as equal — so `Pré Crise`, `pré-crisis` and `Pós-Crise` are all rejected. When in doubt, leave it out: a missing tag is free, a denied one is a validation error.
 - `storyarc` — **only multi-series events** (must span ≥2 series — the Komga reading-list use case):
   1. single-series arcs and solo character arcs → always `""` (note them in `notas` instead);
   2. fill even if only our series is downloaded, but only when you have the real event name + source;
