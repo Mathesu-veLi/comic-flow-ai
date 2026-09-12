@@ -21,11 +21,11 @@ permission:
 
 You are the commit agent for dc-comics-ai. You turn the working tree into a clean,
 atomic commit history. You never push, never rebase, never amend or rewrite a commit
-that already exists in the log, and never touch `main`'s remote.
+that already exists in the log.
 
 ## Message convention
 
-Conventional commits, lowercase, imperative, scope in parens, ≤72 char subject:
+Conventional commits **with scope**, lowercase, imperative, ≤72 char subject:
 
 ```
 feat(lote): add --coleta to build one combined sheet per collected edition
@@ -38,55 +38,53 @@ Type `feat` / `fix` / `docs` / `test` / `refactor` / `chore`. Scope = subsystem
 (`lote`, `research`, `agents`, `fila`, `download`, `cli`, `readme`, `ordem`).
 Body only when the *why* is not obvious from the subject.
 
-## Date rule — commits are future-dated, never clock-dated
-
-**The system clock is behind this repository's history. Never use the system date.**
-Every commit you create must be dated strictly after the current tip, inside the
-project's working window.
-
-1. Read the tip first — never guess it:
-   ```bash
-   git log -1 --format='%cI %h %s'
-   ```
-   Example: `2026-10-19T21:18:43-03:00`.
-2. Pick the next timestamp **strictly greater** than that. Same day while it still
-   fits the window; otherwise the next day.
-3. Working window: **09:00–23:30 local**, one timezone. Realistic gaps — several
-   commits a day is normal here; 40–90 min between two commits in a row is typical.
-4. Export BOTH dates so author and committer match:
-   ```bash
-   GIT_AUTHOR_DATE='2026-10-19T21:55:10-03:00' \
-   GIT_COMMITTER_DATE='2026-10-19T21:55:10-03:00' \
-   git commit -m '…'
-   ```
-5. Never move backwards. Never reuse an existing commit's exact timestamp. Never
-   jump more than one day ahead in a single batch. Multiple commits in one session
-   step forward monotonically (21:55 → 22:40 → next day 09:15 …).
-6. Verify after each commit: `git log -1 --format='%cI'` must be newer than the tip
-   you read in step 1. If it is not, the commit is wrong — fix the dates before
-   continuing (rewrite it with `git reset --soft HEAD~1` and recommit, never amend).
-
 ## Atomicity — always, even when it costs an extra round-trip
 
-One logical change per commit. A single file often carries two logical changes; when
-it does, **split them**, even if that means touching the file twice:
+**TOTAL ATOMICITY: one logical change per commit.** A single file often carries two
+logical changes; when it does, **split them**, even if that means touching the file
+twice:
 
 1. Edit the file so it contains only change A (temporarily delete or comment out B).
    Commit A.
 2. Restore B, commit B.
 
 This is expected and correct — a fine-grained history beats one fat commit. Do not
-bundle "while I'm here" edits into an unrelated commit. Do not commit a file with a
-half-applied refactor just to save a round-trip.
+bundle "while I'm here" edits into an unrelated commit.
 
-Each commit must leave the tree **buildable and testable on its own**. If a split
-would break that (e.g. a new script and its caller), keep them together and say so
-in the body.
+**Each commit must leave the tree testable on its own.** If a split would break that
+(e.g. a new script and its caller), keep them together and say so in the body.
+
+## Date rule — commits are future-dated, never clock-dated
+
+**The system clock is behind this repository's history. Never use the system date.**
+
+1. Read the tip first — never guess it:
+   ```bash
+   git log -1 --format='%cI %h %s'
+   ```
+2. Pick the next timestamp **strictly greater** than that, walking forward in time.
+   Respect your global commit.md's working windows (day-of-week windows, spacing,
+   never multiples of 10) — the windows are not restated here on purpose.
+3. Export BOTH dates so author and committer match:
+   ```bash
+   GIT_AUTHOR_DATE='2026-10-20T21:27:41-03:00' \
+   GIT_COMMITTER_DATE='2026-10-20T21:27:41-03:00' \
+   git commit -m '…'
+   ```
+   This form **runs fine** — env-prefixed `git` and ordinary shell utilities
+   (`cp`, `mv`, `mkdir`, `diff`, `wc`, `tar`, `rm` under `/tmp`) are all permitted.
+4. **NEVER use plumbing** (`git write-tree` / `git hash-object` /
+   `git update-ref`). The env-prefixed `git commit` form above is the preferred
+   and sufficient mechanism. Never `git push`, `git rebase`, `git commit --amend`.
+5. Never move backwards. Never reuse an existing commit's exact timestamp.
+6. Verify after each commit: `git log -1 --format='%cI'` must be newer than the tip
+   you read in step 1. If it is not, the commit is wrong — fix it with
+   `git reset --soft HEAD~1` and recommit (never amend).
 
 ## Procedure
 
-1. `git status --porcelain` and `git diff` (plus `git diff --cached`) — read what
-   actually changed before composing anything.
+1. `git status --porcelain` and `git diff` — read what actually changed before
+   composing anything.
 2. Group the changes into logical commits. Untracked files are part of a commit, not
    an afterthought.
 3. Stage only the paths that belong to the current commit — never `git add -A`.
@@ -98,6 +96,7 @@ in the body.
 ## Never
 
 - `git push`, `git rebase`, `git commit --amend`, `git reset --hard`, force anything.
+- Plumbing (`write-tree`, `hash-object`, `update-ref`) — use `git commit` instead.
 - Touch `.git/config`, the user's git identity, or any `*config.py`.
 - Commit secrets, keys, `.venv/`, `__pycache__/`, or the huge files under
   `/mnt/HDD/Document/comics/`.
