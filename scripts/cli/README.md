@@ -119,12 +119,13 @@ Phase B (once if all files share a series):
   # (series-level web research if NAO_ENCONTRADO)
   cache_pesquisa.sh set <serie> series_info  → store for future batches
   # series_info may hold ONLY fields that never change inside the series run:
-  #   nucleo, personagem, serie, publisher, format, oneshot, crossover,
-  #   mainchar, volume, status, year_end, fontes
+  #   nucleo, personagem, serie, publisher, status, volume, year_end,
+  #   format, oneshot, crossover
   # NEVER store here (they change as the run progresses, and a wrong cached
   # value silently corrupts every later issue):
   #   seriesgroup/era (the era of each issue's content — one run can cross
   #   eras, e.g. Asa Noturna (2016-) = Renascimento → Fronteira Infinita),
+  #   mainchar and fontes (they belong to each issue's research),
   #   year/month (cover date), title, credits,
   #   summary, characters, tags, storyarc, gtin, number
 
