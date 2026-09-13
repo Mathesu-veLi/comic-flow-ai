@@ -93,7 +93,7 @@ def _extract_pdf(archive, dest_dir, log):
     paths = []
     for i, page in enumerate(pages, 1):
         out = os.path.join(dest_dir, f"page_{i:04d}.jpg")
-        page.save(out, "JPEG")
+        page.save(out, "JPEG", quality=95)
         paths.append(out)
     return paths
 
