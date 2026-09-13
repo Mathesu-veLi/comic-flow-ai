@@ -7,7 +7,9 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AGENTS = ("orchestrator", "cover-reader", "issue-researcher", "order-planner")
+# Every agent that carries a model: `build` lives only in opencode.json, `commit`
+# only in .opencode/agents/, the others in both places.
+AGENTS = ("build", "orchestrator", "cover-reader", "issue-researcher", "order-planner", "commit")
 
 
 def is_free(model: str) -> bool:
@@ -30,24 +32,34 @@ def main() -> None:
         print(f"ERRO: '{model}' does not look free (*-free / *:free). Use --permitir-pago to force.", file=sys.stderr)
         sys.exit(1)
 
+    cfg_path = os.path.join(ROOT, "opencode.json")
+    with open(cfg_path, encoding="utf-8") as fh:
+        cfg = json.load(fh)
+    json_agents = cfg.setdefault("agent", {})
+
     for name in targets:
         path = os.path.join(ROOT, ".opencode", "agents", f"{name}.md")
-        text = open(path, encoding="utf-8").read()
-        new, n = re.subn(r"^model:.*$", f"model: {model}", text, count=1, flags=re.M)
-        if n == 0:
-            print(f"ERRO: no `model:` line in {path}", file=sys.stderr)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            new, n = re.subn(r"^model:.*$", f"model: {model}", text, count=1, flags=re.M)
+            if n == 0:
+                print(f"ERRO: no `model:` line in {path}", file=sys.stderr)
+                sys.exit(1)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(new)
+            print(f"agents/{name}.md -> {model}")
+        if name in json_agents:
+            json_agents[name]["model"] = model
+        elif not os.path.exists(path):
+            print(f"ERRO: agent '{name}' is defined nowhere", file=sys.stderr)
             sys.exit(1)
-        open(path, "w", encoding="utf-8").write(new)
-        print(f"agents/{name}.md -> {model}")
 
-    cfg_path = os.path.join(ROOT, "opencode.json")
-    cfg = json.load(open(cfg_path, encoding="utf-8"))
-    for name in targets:
-        cfg.setdefault("agent", {}).setdefault(name, {})["model"] = model
     if set(targets) == set(AGENTS):
         cfg["model"] = model
-    json.dump(cfg, open(cfg_path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-    open(cfg_path, "a").write("\n")
+    with open(cfg_path, "w", encoding="utf-8") as fh:
+        json.dump(cfg, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
     print("opencode.json updated")
 
     if "cover-reader" in targets:
