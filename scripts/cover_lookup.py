@@ -59,9 +59,9 @@ DARKSEID_URL_MARKERS = [
 # ---------------------------------------------------------------------------
 
 def _is_allowed_url(url: str) -> bool:
-    from urllib.parse import urlparse
     try:
-        host = urlparse(url).netloc.lower().lstrip("www.")
+        host = urllib.parse.urlparse(url).netloc.lower()
+        host = host.removeprefix("www.")
         return any(host == d or host.endswith("." + d) for d in ALLOWED_DOMAINS)
     except Exception:
         return False
