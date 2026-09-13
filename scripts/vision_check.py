@@ -21,7 +21,7 @@ Exit codes: 0 native · 2 none · 3 unknown (run the probe) · 1 error
 
 Detection order (cheapest first):
   1. explicit override in opencode.json (provider.<p>.models.<m>.modalities/capabilities)
-  2. `opencode models <provider> --verbose` (the catalog OpenCode itself enforces)
+  2. `opencode api get /api/model` (the catalog OpenCode itself enforces)
   3. unknown -> orchestrator runs probe-make / `read` / probe-verify once
 
 The catalog is what OpenCode enforces ("this model does not support image
@@ -149,28 +149,31 @@ def from_opencode_json(model: str) -> bool | None:
 
 
 def from_opencode_models(model: str) -> bool | None:
-    """Parse `opencode models <provider> --verbose` ('<id>' line + JSON block)."""
+    """Ask the running server for the model catalog (`opencode api get /api/model`).
+
+    `opencode models` only prints bare ids; the catalog endpoint returns each
+    model's `capabilities.input`, which is what OpenCode enforces on attachments.
+    """
     if not shutil.which("opencode"):
         return None
-    provider = model.partition("/")[0]
+    provider, _, mid = model.partition("/")
     try:
-        out = subprocess.run(
-            ["opencode", "models", provider, "--verbose"],
+        res = subprocess.run(
+            ["opencode", "api", "get", "/api/model"],
             capture_output=True, text=True, timeout=45,
-        ).stdout
+        )
     except Exception:
         return None
-    lines = out.splitlines()
-    for i, line in enumerate(lines):
-        if line.strip() == model:
-            blob = "\n".join(lines[i + 1:])
-            start = blob.find("{")
-            if start == -1:
-                return None
-            try:
-                info, _ = json.JSONDecoder().raw_decode(blob[start:])
-            except ValueError:
-                return None
+    if res.returncode != 0:
+        return None
+    try:
+        payload = json.loads(res.stdout)
+    except ValueError:
+        return None
+    for info in payload.get("data") or []:
+        pid = info.get("providerID", "")
+        mid_info = info.get("modelID") or info.get("id", "")
+        if (pid, mid_info) == (provider, mid) or info.get("id") == model:
             return _image_flag(info)
     return None
 
