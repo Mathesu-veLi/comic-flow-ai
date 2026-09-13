@@ -13,7 +13,8 @@
 #   - ComicInfo.xml exists and is the first entry
 #   - <Summary> not empty, in Portuguese, >= 30 characters
 #   - <Title> is a real story title, not "Series #N"
-#   - <Series> is in Portuguese
+#   - <Series> is not empty (the Portuguese naming is enforced by the research
+#     validator, not here)
 #   - <Writer> contains only writers (no pencillers mixed in)
 #   - <Volume> = year of series issue #1 (optional for collected formats:
 #     TPB / One-Shot / Graphic Novel / Hardcover / Omnibus / Absolute, per
@@ -107,8 +108,8 @@ try:
                 elif re.match(r"^.+\s#\d+$", title):
                     errors.append(f"<Title> looks like 'Series #N' pattern: '{title}'. Must be the real story title.")
 
-                # Series must be in Portuguese (heuristic: no "Green Lantern", "Nightwing", etc.)
-                EN_SERIES = {"Green Lantern", "Nightwing", "Detective Comics original", "Batman Annual"}
+                # Series must not be empty. Its Portuguese wording is checked
+                # from the research side (the validator knows the dictionary).
                 if not series:
                     errors.append("<Series> is empty")
 
