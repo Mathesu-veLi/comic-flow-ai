@@ -248,6 +248,7 @@ def download_aria2(dlink: str, part: str, label: str = "") -> None:
     secrets = (ndus(), dlink)
     proc = subprocess.Popen(_aria2_cmd(dlink, part), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     t0 = beat = time.time()
+    out = ""
     try:
         while proc.poll() is None:
             time.sleep(0.5)
