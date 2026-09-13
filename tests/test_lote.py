@@ -175,3 +175,27 @@ def test_expand_dry_run_reports_but_keeps_everything(tmp_path):
     res = lote.expandir_zips_lote(str(tmp_path), dry_run=True)
     assert res["expandidos"] == 1 and z.exists()
     assert not (tmp_path / "lote").exists()
+
+
+def test_extract_pdf_rasterizes_at_300dpi(tmp_path, monkeypatch):
+    # DPI regression lock: PDF pages must rasterize at 300 DPI (library quality)
+    import types
+    import sys as _sys
+    from scripts import process_cbz
+
+    calls = {}
+
+    class FakePage:
+        def save(self, out, fmt, **kw):
+            with open(out, "wb") as fh:
+                fh.write(b"jpg")
+
+    def fake_convert(path, dpi=None, **kw):
+        calls["dpi"] = dpi
+        return [FakePage(), FakePage()]
+
+    monkeypatch.setitem(_sys.modules, "pdf2image",
+                        types.SimpleNamespace(convert_from_path=fake_convert))
+    logger = types.SimpleNamespace(step=lambda *a, **k: None, info=lambda *a, **k: None)
+    pages = process_cbz._extract_pdf("x.pdf", str(tmp_path), logger)
+    assert calls["dpi"] == 300 and len(pages) == 2
