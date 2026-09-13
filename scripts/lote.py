@@ -10,6 +10,7 @@ Usage:
     python3 scripts/lote.py wikitext --prefix P N... [--out DIR] [--title N=Title]
     python3 scripts/lote.py sidecars <manifest.json> <covers.json>
     python3 scripts/lote.py converter <pesquisa.json>... [--jobs 2]
+    python3 scripts/lote.py descompactar [--dry-run]
 
 All state of a batch lives in /tmp/opencode/lotes/<id>/ (manifest.json, briefs,
 montages, wikitext cheat sheets). Exit codes: 0 ok · 1 error/blocked · 2 partial.
@@ -20,6 +21,7 @@ import concurrent.futures as cf
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -364,6 +366,10 @@ def cmd_preparar(args) -> int:
     if len(files) > MAX_FILES:
         log(f"ERRO: max {MAX_FILES} files per batch (got {len(files)})")
         return 1
+    zres = expandir_zips_lote()
+    if zres["expandidos"]:
+        log(f"[t] zips-lote expandidos: {zres['expandidos']} — se um raw vinha de zip, "
+            f"use o arquivo extraído em input/<stem>/")
     lote_id = args.id or time.strftime("%Y%m%d-%H%M%S")
     lote_dir = os.path.join(LOTES_DIR, lote_id)
     os.makedirs(lote_dir, exist_ok=True)
@@ -384,7 +390,9 @@ def cmd_preparar(args) -> int:
              "scan_guess": pesquisar._is_scan(os.path.basename(raw)),
              "status": "READY", "cover": None, "reason": "", "wiki": None}
         if not os.path.exists(raw):
-            e.update(status="ERROR", reason="file not found")
+            reason = ("zip expandido como lote — use o raw extraído em input/<stem>/"
+                      if raw.lower().endswith(".zip") else "file not found")
+            e.update(status="ERROR", reason=reason)
         else:
             dest = _already_processed(raw)
             if dest:
@@ -542,6 +550,138 @@ def cmd_sidecars(args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# zip-lote — batch zips of raws expand into input/ before any processing
+# ---------------------------------------------------------------------------
+
+RAW_EXTS = {".cbr", ".cbz", ".rar", ".pdf", ".zip"}
+JUNK_EXTS = {".txt", ".nfo", ".sfv", ".log", ".cue"}
+JUNK_NAMES = {".ds_store", "thumbs.db"}
+MAX_ZIP_PASSES = 10
+
+
+def _classify_zip(path):
+    """Classify a zip's members: (raws, non_raws, error). Junk never vetoes.
+
+    raws      — convertible archives (.cbr/.cbz/.rar/.pdf/.zip)
+    non_raws  — anything else (images, unknown files); ANY of these next to
+                raws makes the zip "misto" (mixed) and expansion is refused
+    """
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as zf:
+            names = zf.namelist()
+    except Exception as exc:  # noqa: BLE001
+        return [], [], f"zip ilegível: {exc}"
+    raws, other = [], []
+    for name in names:
+        base = os.path.basename(name.rstrip("/"))
+        if not base:
+            continue  # folder entry
+        low = base.lower()
+        if "__macosx" in name.replace("\\", "/").lower() or low.startswith("._") or low in JUNK_NAMES:
+            continue
+        ext = os.path.splitext(low)[1]
+        if ext in JUNK_EXTS:
+            continue
+        if ext in RAW_EXTS:
+            raws.append(name)
+        else:
+            other.append(name)
+    return raws, other, None
+
+
+def _expand_zip(path, dry_run=False):
+    """Extract one batch zip into <its own dir>/<stem>/ and delete it.
+
+    A nested zip therefore lands beside its parent's extraction folder, not at
+    the input/ root. Returns (status, detail). The zip is deleted ONLY after
+    every raw extracted non-empty; anything short of that keeps the zip on
+    disk and reports ERRO.
+    """
+    import zipfile
+    raws, other, err = _classify_zip(path)
+    stem = os.path.splitext(os.path.basename(path))[0]
+    dest = os.path.join(os.path.dirname(path), stem)
+    if err:
+        return "ERRO", err
+    if not raws:
+        if other:
+            return "MANTIDO", "zip de imagens (sem raws) — extração fica no converter"
+        return "ERRO", "vazio ou só lixo — nenhum raw reconhecível"
+    if other:
+        return "IGNORADO", f"misto: {len(raws)} raw(s) + {len(other)} não-raw(s) — decisão humana"
+    if dry_run:
+        return "EXPANDIRIA", f"{len(raws)} raw(s) -> {stem}/"
+    targets = {}
+    for member in raws:
+        parts = member.replace("\\", "/").split("/")
+        base = parts[-1]
+        if not base or os.path.isabs(member) or ".." in parts:
+            return "ERRO", f"membro inseguro (zip-slip): {member}"
+        target = os.path.join(dest, base)
+        if target in targets.values():
+            return "ERRO", f"colisão de nome entre membros: {base}"
+        if os.path.exists(target):
+            return "ERRO", f"já existe no destino: {stem}/{base}"
+        targets[member] = target
+    os.makedirs(dest, exist_ok=True)
+    try:
+        with zipfile.ZipFile(path) as zf:
+            for member, target in targets.items():
+                with zf.open(member) as src, open(target, "wb") as fh:
+                    shutil.copyfileobj(src, fh)
+    except Exception as exc:  # noqa: BLE001
+        for target in targets.values():
+            if os.path.exists(target):
+                os.remove(target)
+        return "ERRO", f"extração falhou ({exc}) — zip mantido"
+    empty = [os.path.basename(t) for t in targets.values() if os.path.getsize(t) == 0]
+    if empty:
+        for target in targets.values():
+            if os.path.exists(target):
+                os.remove(target)
+        return "ERRO", f"extração incompleta: {', '.join(empty)} vazio(s) — zip mantido"
+    os.remove(path)
+    return "EXPANDIU", f"{len(raws)} raw(s) -> {stem}/"
+
+
+def expandir_zips_lote(root=None, dry_run=False) -> dict:
+    """Expand every zip-lote under INPUT_DIR (fixpoint: nested zips loop too).
+
+    A *zip-lote* holds ONLY convertible raws (junk such as __MACOSX/.DS_Store
+    is ignored). Zips of images are left alone — process_cbz opens them as one
+    raw at conversion. Mixed zips (raws + images) are reported and left for a
+    human. Returns {"expandidos", "mantidos", "ignorados", "erros"}.
+    """
+    base = root if root is not None else _cfg().INPUT_DIR
+    res = {"expandidos": 0, "mantidos": 0, "ignorados": 0, "erros": 0}
+    for _ in range(MAX_ZIP_PASSES):
+        zips = sorted(os.path.join(dp, f)
+                      for dp, _dirs, names in os.walk(base) for f in names
+                      if f.lower().endswith(".zip"))
+        changed = 0
+        for z in zips:
+            status, detail = _expand_zip(z, dry_run)
+            tag = {"EXPANDIU": "expandidos", "EXPANDIRIA": "expandidos",
+                   "MANTIDO": "mantidos", "IGNORADO": "ignorados", "ERRO": "erros"}[status]
+            res[tag] += 1
+            log(f"{status:<10} {os.path.relpath(z, base)} — {detail}")
+            if status in ("EXPANDIU", "EXPANDIRIA"):
+                changed += 1
+        if dry_run or not changed:
+            break
+    return res
+
+
+def cmd_descompactar(args) -> int:
+    res = expandir_zips_lote(dry_run=getattr(args, "dry_run", False))
+    log("--- zips-lote ---")
+    log(f"expandidos: {res['expandidos']} · mantidos (só imagens): {res['mantidos']} · "
+        f"ignorados (misto): {res['ignorados']} · erros: {res['erros']}")
+    return 1 if res["erros"] else 0
+
+
+# ---------------------------------------------------------------------------
 # converter
 # ---------------------------------------------------------------------------
 
@@ -656,6 +796,10 @@ def main() -> None:
     c.add_argument("jsons", nargs="+")
     c.add_argument("--jobs", type=int, default=2)
     c.set_defaults(fn=cmd_converter)
+
+    d = sub.add_parser("descompactar")
+    d.add_argument("--dry-run", action="store_true", help="classify only, extract nothing")
+    d.set_defaults(fn=cmd_descompactar)
 
     args = p.parse_args()
     try:

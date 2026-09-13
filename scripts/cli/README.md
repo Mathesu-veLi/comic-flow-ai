@@ -22,6 +22,7 @@ Run once at the start of each agent session. Safe to call repeatedly.
 
 | Script | Purpose |
 |--------|---------|
+| `descompactar_lote.sh [--dry-run]` | **Step 0 of a batch (also automatic).** Expands every zip-lote: a `.zip` whose non-junk members are all convertible raws (`.cbr/.cbz/.rar/.pdf/.zip`) → extracted into `input/<stem>/` and deleted after a verified extraction. Zips of images and mixed zips are left untouched. Exit 1 = some zip errored. |
 | `preparar_lote.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--sem-montagem]` | **Orchestrator, step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, one brief per file. Prints `MANIFEST=`, a per-file table, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/opencode/lotes/<id>/`. Exit 2 = some files `ERROR`. |
 | `wikitext_resumo.sh --prefix P N… [--title N=Title] [--out DIR]` | The wikitext step alone: readable per-issue cheat sheets (`StoryTitle1`, `Synopsis1` present/empty + text, credits, cover date, `Event`, parsed `Appearing1`). |
 | `gravar_sidecars.sh <manifest.json> <covers.json>` | **@cover-reader.** Validates the covers it transcribed (badge vs filename number, GTIN check digit, no barcode on scans) and writes `CACHE_CAPAS/<slug>.meta.json`. Prints `OK` / `MISMATCH` / `REEXTRACT` / `MISSING` per file. |
@@ -102,6 +103,7 @@ Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** 
 **Batch pipeline (up to 10 files; the orchestrator's flow — authoritative detail in `.opencode/agents/orchestrator.md`):**
 ```
 Phase A — prepare + covers:
+  # (preparar_lote.sh runs descompactar_lote.sh first: zip-lote → raws em input/<stem>/)
   preparar_lote.sh <files> --wiki-prefix <prefix>
   # skip-check, cover extraction, fandom wikitext sheets (parallel), montages
   # (montagem_top / montagem_bottom / montagem_barcode), one brief per file

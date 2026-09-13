@@ -273,3 +273,10 @@ The orchestrator skips files with these extensions when scanning for work:
 - `.json` — already-processed metadata
 - `.log` — log files
 - Any file without an extension recognized as an archive (`.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`)
+
+A `.zip` is not always a single raw: if **every** non-junk member is a convertible
+raw (`.cbr/.cbz/.rar/.pdf/.zip`), it is a *zip-lote* — `descompactar_lote.sh`
+(also run automatically at the head of `preparar_lote.sh`) extracts it into
+`input/<stem>/` and deletes the zip after a verified extraction. A zip of images
+is **not** expanded: it stays one raw that `process_cbz.py` opens at conversion.
+Mixed zips (raws + images) are reported and left untouched for a human decision.
