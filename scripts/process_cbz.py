@@ -7,6 +7,7 @@ Usage:
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -46,21 +47,38 @@ def _image_files(names):
     return [n for n in names if os.path.splitext(n.lower())[1] in SUPPORTED_IMAGE_EXTS]
 
 
+def _natural_key(name: str) -> list:
+    """'ch2/Page_9.jpg' < 'ch2/Page_10.jpg' (page order, not string order)."""
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", name)]
+
+
 def _extract_zip(archive, dest_dir, log):
     log.step(f"Extracting ZIP/CBZ: {os.path.basename(archive)}")
     with zipfile.ZipFile(archive) as zf:
-        members = sorted(_image_files(zf.namelist()))
+        members = sorted(_image_files(zf.namelist()), key=_natural_key)
         log.info(f"Found {len(members)} image(s)")
         zf.extractall(dest_dir, members=members)
-    paths = []
+    # Nested archives may repeat a basename (ch1/001.jpg, ch2/001.jpg): assign
+    # every member a unique flat name up front, so one page never overwrites
+    # another and the reading order stays the one the archive declares.
+    plano, usados = [], set()
     for m in members:
-        flat = os.path.join(dest_dir, os.path.basename(m))
-        orig = os.path.join(dest_dir, m)
-        if orig != flat and os.path.exists(orig):
+        stem, ext = os.path.splitext(os.path.basename(m))
+        flat = f"{stem}{ext}"
+        n = 2
+        while flat in usados:
+            flat = f"{stem}__{n}{ext}"
+            n += 1
+        usados.add(flat)
+        plano.append((os.path.join(dest_dir, m), os.path.join(dest_dir, flat)))
+
+    paths = []
+    for orig, flat in plano:
+        if orig != flat:
             os.makedirs(os.path.dirname(flat), exist_ok=True)
             shutil.move(orig, flat)
         paths.append(flat)
-    return sorted(paths)
+    return paths
 
 
 def _extract_rar(archive, dest_dir, log):
@@ -68,7 +86,7 @@ def _extract_rar(archive, dest_dir, log):
     # Truncated RARs ("Unexpected end of archive") make unrar exit 1 even
     # when listing/extraction succeeded — tolerate nonzero exit if output is valid.
     result = subprocess.run(["unrar", "lb", archive], capture_output=True, text=True)
-    members = sorted(_image_files(result.stdout.splitlines()))
+    members = sorted(_image_files(result.stdout.splitlines()), key=_natural_key)
     if not members:
         raise RuntimeError(
             f"No images found in RAR archive: {result.stderr.strip() or result.stdout.strip()}"

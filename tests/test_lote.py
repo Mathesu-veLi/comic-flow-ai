@@ -177,6 +177,29 @@ def test_expand_dry_run_reports_but_keeps_everything(tmp_path):
     assert not (tmp_path / "lote").exists()
 
 
+def test_extract_zip_flattens_nested_pages_without_collisions(tmp_path):
+    # A CBZ repacked from chapter folders repeats basenames: flattening must
+    # keep every page and preserve the archive's page order.
+    import types
+    import zipfile
+    from scripts import process_cbz
+
+    archive = tmp_path / "nested.cbz"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("ch1/001.jpg", b"ch1-p1")
+        zf.writestr("ch1/002.jpg", b"ch1-p2")
+        zf.writestr("ch2/001.jpg", b"ch2-p1")
+
+    dest = tmp_path / "out"
+    dest.mkdir()
+    logger = types.SimpleNamespace(step=lambda *a, **k: None, info=lambda *a, **k: None)
+    pages = process_cbz._extract_zip(str(archive), str(dest), logger)
+
+    assert [os.path.basename(p) for p in pages] == ["001.jpg", "002.jpg", "001__2.jpg"]
+    from pathlib import Path
+    assert [Path(p).read_bytes() for p in pages] == [b"ch1-p1", b"ch1-p2", b"ch2-p1"]
+
+
 def test_extract_pdf_rasterizes_at_300dpi(tmp_path, monkeypatch):
     # DPI regression lock: PDF pages must rasterize at 300 DPI (library quality)
     import types
