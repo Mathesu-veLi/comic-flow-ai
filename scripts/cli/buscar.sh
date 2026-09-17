@@ -10,7 +10,7 @@
 #   ./scripts/cli/buscar.sh -n 15 "consulta"
 #
 # Engines (tried in order until one returns results):
-#   google, brave, startpage
+#   brave, bing, bing-rss
 #
 # Exit: 0 results found, 2 no results, 1 error.
 
