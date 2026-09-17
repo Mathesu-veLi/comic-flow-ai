@@ -136,6 +136,19 @@ def _steps(parts: list, fallback_end: int) -> tuple:
     return preamble, steps
 
 
+def _modelo(s) -> str:
+    """`session.model` is stored as JSON text: {'providerID': …, 'id'/'modelID': …}."""
+    m = s.get("model")
+    if isinstance(m, str):
+        try:
+            m = json.loads(m)
+        except ValueError:
+            return m or "—"
+    if isinstance(m, dict):
+        return f"{m.get('providerID', '?')}/{m.get('modelID') or m.get('id') or '?'}"
+    return str(m or "—")
+
+
 def render(sid: str, s: dict, preamble: list, steps: list, full: bool, tools: bool) -> str:
     dur_ms = max(0, s["time_updated"] - s["time_created"])
     n_reason = sum(1 for st in steps for i in st["items"] if i.get("type") == "reasoning")
@@ -145,7 +158,7 @@ def render(sid: str, s: dict, preamble: list, steps: list, full: bool, tools: bo
         f"# Thinking — {s['agent'] or 'session'} `{sid}`",
         "",
         f"- **título:** {s['title'] or '—'}",
-        f"- **modelo:** {(s['model'] or '—') if isinstance(s['model'], str) else json.dumps(s['model'], ensure_ascii=False)}",
+        f"- **modelo:** {_modelo(s)}",
         f"- **início:** {_iso(s['time_created'])} · **fim:** {_iso(s['time_updated'])}"
         f" · **duração:** {dur_ms / 1000:.0f}s",
         f"- **steps:** {len(steps)} · **reasoning:** {n_reason} blocos"
