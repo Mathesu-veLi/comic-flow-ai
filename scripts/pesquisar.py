@@ -226,7 +226,7 @@ FORMAT_PRESETS = {
     # Publisher is intentionally NOT set in any preset — it depends on the
     # specific edition (American original, Panini BR license, Eaglemoss, scan
     # group, etc.) and must always be researched individually.
-    # Valid publishers: "DC Comics", "Panini Comics", "Eaglemoss Collections"
+    # Valid publishers: "DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"
     "single-issue": {
         "metadados": {
             "format": "Single Issue",

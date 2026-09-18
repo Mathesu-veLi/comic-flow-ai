@@ -250,7 +250,7 @@ Veja `docs/estrutura-pastas.md` para as regras completas.
 
 Veja `docs/comicinfo.md` para a referência completa de todos os campos do `ComicInfo.xml`.
 
-Publicadores aceitos: `DC Comics` | `Panini Comics` | `Eaglemoss Collections`
+Publicadores aceitos: `DC Comics` | `Panini Comics` | `Eaglemoss Collections` | `Editora Abril`
 
 ### series.json
 
