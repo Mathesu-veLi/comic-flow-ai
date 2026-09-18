@@ -234,7 +234,7 @@ Formato Mylar (compatível com Komga):
 ```
 
 **Campos importantes:**
-- `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs.
+- `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs. A conversão grava `null` enquanto o total é desconhecido; `gerar_series_json.sh --apply` preenche o campo a partir do manifesto.
 - `status`: `"Continuing"` para séries em publicação, `"Ended"` para séries encerradas. Quando `Ended`, `year_end` deve indicar o ano da última edição (gera o sufixo `(YYYY-YYYY)`); se a série começou e terminou no mesmo ano, `year_end == volume` e a pasta fica `(YYYY)`.
 - `publication_run`: reproduz o sufixo da pasta — `"2025"` para `(2025-)` e para `(YYYY)` de série encerrada, `"1990-2004"` para `(1990-2004)`. `process_cbz.py` grava ele junto do `series.json`.
 - `character` e `nucleus`: campos internos do projeto, não usados pelo Komga.

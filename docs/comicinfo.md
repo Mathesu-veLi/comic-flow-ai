@@ -262,7 +262,7 @@ De acordo com a documentação do Komga, os seguintes campos são importados do 
 
 **Deve ser o total de edições publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem na coleção.
 
-O Komga usa esse campo para mostrar "X de Y" na interface (ex: "3 de 715 edições").
+O Komga usa esse campo para mostrar "X de Y" na interface (ex: "3 de 715 edições"). O `series.json` criado automaticamente pela conversão grava `null` enquanto o total não foi pesquisado; `gerar_series_json.sh --apply` aceita `total_issues` no manifesto.
 
 **Errado:** `total_issues: 3` para Batman (1940-2011) — o usuário tem 3 CBZs, mas a série tem 715 edições.
 **Correto:** `total_issues: 715` — total de edições publicadas.

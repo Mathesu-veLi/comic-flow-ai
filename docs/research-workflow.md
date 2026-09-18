@@ -329,7 +329,7 @@ O `series.json` criado automaticamente pelo pipeline usa o formato Mylar (compat
 | Batman - Asilo do Coringa I (2008) | 5 | Minisserie de 5 edições |
 
 **Errado:** `total_issues` com a quantidade de CBZs que o usuário tem.
-**Correto:** `total_issues` com o total de edições já publicadas da série.
+**Correto:** `total_issues` com o total de edições já publicadas da série. A conversão grava `null` quando o total é desconhecido; use `gerar_series_json.sh --apply` (campo `total_issues` do manifesto) para completá-lo.
 
 ### `status`
 

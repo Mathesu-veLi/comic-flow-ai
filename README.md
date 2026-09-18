@@ -256,7 +256,7 @@ Publicadores aceitos: `DC Comics` | `Panini Comics` | `Eaglemoss Collections`
 
 O `series.json` gerado pelo pipeline usa o formato Mylar (compatível com Komga). Veja `docs/comicinfo.md` para a estrutura completa.
 
-**Regra importante:** `total_issues` deve ser o total de edições publicadas da série (ComicVine), não a quantidade que o usuário tem na coleção.
+**Regra importante:** `total_issues` deve ser o total de edições publicadas da série (ComicVine), não a quantidade que o usuário tem na coleção. O arquivo criado automaticamente pela conversão nasce com `null` (desconhecido); preencha quando o total for pesquisado (`gerar_series_json.sh --apply` aceita o campo no manifesto).
 
 ---
 
