@@ -149,7 +149,7 @@ Cadastre-se em [serpapi.com](https://serpapi.com) e coloque sua chave em `config
 ### 5. Criar pastas de dados
 
 ```bash
-mkdir -p /mnt/HDD/Document/comics/.data/{input,workspace,cache/{pesquisas,capas},logs}
+mkdir -p /mnt/HDD/Document/comics/.data/{input,cache/{pesquisas,capas},logs}
 ```
 
 ---

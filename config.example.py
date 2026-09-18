@@ -13,7 +13,6 @@ COMICS_ROOT     = "/mnt/HDD/Document/comics"
 DATA_DIR        = "/mnt/HDD/Document/comics/.data"
 LIBRARY_DIR     = f"{COMICS_ROOT}/DC Comics"
 INPUT_DIR       = f"{DATA_DIR}/input"
-WORKSPACE_DIR   = f"{DATA_DIR}/workspace"
 LOGS_DIR        = f"{DATA_DIR}/logs"
 CACHE_PESQUISAS = f"{DATA_DIR}/cache/pesquisas"
 CACHE_CAPAS     = f"{DATA_DIR}/cache/capas"
@@ -27,8 +26,3 @@ KOMGA_LIBRARY_ID = ""
 # Browser: log in to TeraBox -> DevTools -> Application -> Cookies -> copy `ndus`.
 # The environment variable NDUS is the fallback when this is empty. Never commit it.
 TERABOX_NDUS = ""
-
-# Path to 7-Zip executable.
-# Linux:   "7z" or "7zz" (whichever is on PATH)
-# Windows: r"C:\Program Files\7-Zip\7z.exe"  (or just "7z" if on PATH)
-SEVENZIP_BIN = "7z"
