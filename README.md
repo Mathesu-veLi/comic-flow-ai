@@ -30,6 +30,8 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 ├── config.py                    ← configuração local (nunca commitar)
 ├── config.example.py            ← template de configuração
 ├── opencode.json                ← configuração do OpenCode
+├── prompts/
+│   └── build.txt                ← system prompt do agente build
 ├── scripts/
 │   ├── router.py                ← roteamento determinístico de destino
 │   ├── pesquisar.py             ← gerenciamento de JSONs de pesquisa
