@@ -107,7 +107,7 @@ pip install -r requirements.txt
 
 Dependências de sistema (CachyOS / Arch):
 ```bash
-sudo pacman -S unrar poppler   # CBR e PDF
+sudo pacman -S unrar poppler hunspell-pt-br   # CBR, PDF e dicionário pt_BR (acentos.sh)
 sudo pacman -S megatools aria2 # só para baixar por link: Mega (megadl) e TeraBox (aria2c)
 ```
 
