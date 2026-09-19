@@ -233,12 +233,23 @@ def get_dlink(share: Share, fs_id: str) -> str:
     return dlink
 
 
-def _aria2_cmd(dlink: str, part: str) -> list:
+def _aria2_cmd(part: str) -> list:
+    # The URL and the auth headers travel through stdin (`-i -`): the cookie
+    # and the token-bearing dlink must never appear in the process argv.
     return ["aria2c", "--continue=true", "--max-connection-per-server=16", "--split=16",
             "--min-split-size=1M", "--file-allocation=none", "--auto-file-renaming=false",
             "--console-log-level=error", "--summary-interval=0",
-            "--header=Referer: https://www.terabox.app/", f"--header=Cookie: ndus={ndus()}",
-            f"--dir={os.path.dirname(part) or '.'}", f"--out={os.path.basename(part)}", dlink]
+            f"--dir={os.path.dirname(part) or '.'}", f"--out={os.path.basename(part)}",
+            "-i", "-"]
+
+
+def _aria2_input(dlink: str, part: str) -> str:
+    """aria2 input file: the URL plus its per-download headers, fed via stdin."""
+    return (f"{dlink}\n"
+            f"  dir={os.path.dirname(part) or '.'}\n"
+            f"  out={os.path.basename(part)}\n"
+            f"  header=Referer: https://www.terabox.app/\n"
+            f"  header=Cookie: ndus={ndus()}\n")
 
 
 def download_aria2(dlink: str, part: str, label: str = "") -> None:
@@ -246,7 +257,10 @@ def download_aria2(dlink: str, part: str, label: str = "") -> None:
     if requires():
         raise DownloadError(HINT_ARIA2, retry=False)
     secrets = (ndus(), dlink)
-    proc = subprocess.Popen(_aria2_cmd(dlink, part), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(_aria2_cmd(part), stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc.stdin.write(_aria2_input(dlink, part))
+    proc.stdin.close()
     t0 = beat = time.time()
     out = ""
     try:

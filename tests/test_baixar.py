@@ -408,11 +408,23 @@ def test_terabox_cookie_from_config_then_env(cfg, monkeypatch):
     assert T.ndus() == "from-config-1"
 
 
+class FakeStdin:
+    def write(self, data):
+        FakePopen.last_input = data
+
+    def close(self):
+        pass
+
+
 class FakePopen:
     ok = True
+    last_input = ""
+    last_cmd = []
 
     def __init__(self, cmd, **kw):
         self.cmd = cmd
+        FakePopen.last_cmd = list(cmd)
+        self.stdin = FakeStdin()
         out = [a.split("=", 1)[1] for a in cmd if a.startswith("--out=")][0]
         d = [a.split("=", 1)[1] for a in cmd if a.startswith("--dir=")][0]
         if FakePopen.ok:
@@ -442,6 +454,9 @@ def test_terabox_download_and_secrets_never_logged(cfg, monkeypatch, capsys):
     state_txt = open(os.path.join(cfg.DATA_DIR, "downloads", os.listdir(os.path.join(cfg.DATA_DIR, "downloads"))[0])).read()
     for blob in (out, state_txt):
         assert SECRET not in blob and "SECRETDLINK" not in blob and "--header" not in blob and "--split" not in blob
+    cmd = " ".join(FakePopen.last_cmd)
+    assert SECRET not in cmd and "SECRETDLINK" not in cmd  # never visible in `ps`
+    assert SECRET in FakePopen.last_input and "SECRETDLINK" in FakePopen.last_input
     assert "[ERRO] Batman #001: aria2c falhou" in out
     assert run_terabox(cfg, monkeypatch, ok=True) == 0                  # second run succeeds, atomic rename
     out = capsys.readouterr().out
