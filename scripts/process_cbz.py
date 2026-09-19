@@ -51,15 +51,13 @@ def _natural_key(name: str) -> list:
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", name)]
 
 
-def _extract_zip(archive, dest_dir, log):
-    log.step(f"Extracting ZIP/CBZ: {os.path.basename(archive)}")
-    with zipfile.ZipFile(archive) as zf:
-        members = sorted(_image_files(zf.namelist()), key=_natural_key)
-        log.info(f"Found {len(members)} image(s)")
-        zf.extractall(dest_dir, members=members)
-    # Nested archives may repeat a basename (ch1/001.jpg, ch2/001.jpg): assign
-    # every member a unique flat name up front, so one page never overwrites
-    # another and the reading order stays the one the archive declares.
+def _flatten_members(dest_dir, members):
+    """Give every extracted page a unique flat name.
+
+    Nested archives may repeat a basename (ch1/001.jpg, ch2/001.jpg): assign
+    every member a unique flat name up front, so one page never overwrites
+    another and the reading order stays the one the archive declares.
+    """
     plano, usados = [], set()
     for m in members:
         stem, ext = os.path.splitext(os.path.basename(m))
@@ -73,11 +71,19 @@ def _extract_zip(archive, dest_dir, log):
 
     paths = []
     for orig, flat in plano:
-        if orig != flat:
-            os.makedirs(os.path.dirname(flat), exist_ok=True)
+        if os.path.normpath(orig) != os.path.normpath(flat):
             shutil.move(orig, flat)
         paths.append(flat)
     return paths
+
+
+def _extract_zip(archive, dest_dir, log):
+    log.step(f"Extracting ZIP/CBZ: {os.path.basename(archive)}")
+    with zipfile.ZipFile(archive) as zf:
+        members = sorted(_image_files(zf.namelist()), key=_natural_key)
+        log.info(f"Found {len(members)} image(s)")
+        zf.extractall(dest_dir, members=members)
+    return _flatten_members(dest_dir, members)
 
 
 def _extract_rar(archive, dest_dir, log):
@@ -85,18 +91,23 @@ def _extract_rar(archive, dest_dir, log):
     # Truncated RARs ("Unexpected end of archive") make unrar exit 1 even
     # when listing/extraction succeeded — tolerate nonzero exit if output is valid.
     result = subprocess.run(["unrar", "lb", archive], capture_output=True, text=True)
-    members = sorted(_image_files(result.stdout.splitlines()), key=_natural_key)
+    # RAR stores Windows separators; normalize so basename()/joins behave.
+    members = [m.replace("\\", "/") for m in result.stdout.splitlines()]
+    members = sorted(_image_files(members), key=_natural_key)
     if not members:
         raise RuntimeError(
             f"No images found in RAR archive: {result.stderr.strip() or result.stdout.strip()}"
         )
     log.info(f"Found {len(members)} image(s)")
-    subprocess.run(["unrar", "e", "-o+", "-p-", archive, dest_dir], capture_output=True)
-    paths = [os.path.join(dest_dir, os.path.basename(m)) for m in members]
-    found = sorted(p for p in paths if os.path.exists(p))
-    if not found:
+    # `x` keeps the archive's folders, so same-named pages from different
+    # chapters stay in different paths; `e` would flatten them and let the
+    # last one overwrite the others. _flatten_members then renames each page
+    # to a unique flat name in archive order.
+    subprocess.run(["unrar", "x", "-o+", "-p-", archive, dest_dir], capture_output=True)
+    extraidos = [m for m in members if os.path.exists(os.path.join(dest_dir, m))]
+    if not extraidos:
         raise RuntimeError("RAR extraction produced no image files (archive may be corrupt).")
-    return found
+    return _flatten_members(dest_dir, extraidos)
 
 
 def _extract_pdf(archive, dest_dir, log):

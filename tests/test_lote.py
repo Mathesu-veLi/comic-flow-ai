@@ -200,6 +200,39 @@ def test_extract_zip_flattens_nested_pages_without_collisions(tmp_path):
     assert [Path(p).read_bytes() for p in pages] == [b"ch1-p1", b"ch1-p2", b"ch2-p1"]
 
 
+def test_extract_rar_keeps_same_named_pages_from_different_folders(tmp_path, monkeypatch):
+    # `unrar e` flattened nested folders and let ch2/001.jpg overwrite
+    # ch1/001.jpg; extraction must keep every page under a unique flat name.
+    import subprocess
+    import types
+    from pathlib import Path
+    from scripts import process_cbz
+
+    dest = tmp_path / "out"
+    dest.mkdir()
+    real_run = subprocess.run
+
+    def fake_run(cmd, **kwargs):
+        if cmd[:2] == ["unrar", "lb"]:
+            return subprocess.CompletedProcess(
+                cmd, 0, stdout="ch1\\001.jpg\nch1\\002.jpg\nch2\\001.jpg\n", stderr="")
+        if cmd[:2] == ["unrar", "x"]:
+            for sub, name, data in (("ch1", "001.jpg", b"ch1-p1"),
+                                    ("ch1", "002.jpg", b"ch1-p2"),
+                                    ("ch2", "001.jpg", b"ch2-p1")):
+                (dest / sub).mkdir(exist_ok=True)
+                (dest / sub / name).write_bytes(data)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return real_run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    logger = types.SimpleNamespace(step=lambda *a, **k: None, info=lambda *a, **k: None)
+    pages = process_cbz._extract_rar("fake.cbr", str(dest), logger)
+
+    assert [os.path.basename(p) for p in pages] == ["001.jpg", "002.jpg", "001__2.jpg"]
+    assert [Path(p).read_bytes() for p in pages] == [b"ch1-p1", b"ch1-p2", b"ch2-p1"]
+
+
 def test_extract_pdf_rasterizes_at_300dpi(tmp_path, monkeypatch):
     # DPI regression lock: PDF pages must rasterize at 300 DPI (library quality)
     import types
