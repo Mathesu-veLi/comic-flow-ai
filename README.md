@@ -265,3 +265,9 @@ O `series.json` gerado pelo pipeline usa o formato Mylar (compatível com Komga)
 ## Commits
 
 Commits são feitos em nome de `Mathesu-veLi` seguindo [Conventional Commits](https://www.conventionalcommits.org/).
+
+---
+
+## Licença
+
+[MIT](LICENSE) © 2026 Mathesu-veLi
