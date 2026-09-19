@@ -411,7 +411,6 @@ def expandir(dados: dict, alvo_id: str, completa: bool = True, opcional: bool = 
 
 def expandir_unidade(dados: dict, uid: str, opcional: bool = False) -> list:
     """Everything needed to read ONE unit: its checkpoints (expanded) followed by the unit itself."""
-    unidades, trilhas = dados["unidades"], dados["trilhas"]
     home = (trilhas_da_unidade(dados, uid) or [None])[0]
     if home is None:
         return [{"id": uid, "trilha": None, "proprio": True, "via": None, "raiz": None}]

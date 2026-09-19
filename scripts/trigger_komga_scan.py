@@ -5,7 +5,6 @@ Usage:
     python3 scripts/trigger_komga_scan.py
 """
 
-import json
 import sys
 import urllib.request
 import urllib.error

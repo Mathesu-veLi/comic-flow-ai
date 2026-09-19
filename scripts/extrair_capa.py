@@ -23,7 +23,6 @@ the real cover, updating the cache.
 """
 
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -206,7 +205,6 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     cache_path = os.path.join(config.CACHE_CAPAS, f"{slug}.jpg")
     new_ad_name = "zzz_scan_ad_" + os.path.basename(ad_name)
 
-    ext = os.path.splitext(raw_file)[1].lower()
     if _is_zip_file(raw_file):
         _rename_ad_in_zip(raw_file, ad_name, new_ad_name)
     else:

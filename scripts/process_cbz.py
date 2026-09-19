@@ -16,7 +16,6 @@ import zipfile
 from xml.etree import ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
 import scripts.router as router
 import scripts.pesquisar as pesquisar
 from scripts.logger import get_logger

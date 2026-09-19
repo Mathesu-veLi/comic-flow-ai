@@ -104,7 +104,7 @@ def report(res: dict) -> int:
     print(f"\n== PADDING uniforme com ≠3 dígitos ({len(res['narrow'])}) — legado ou decisão sua ==")
     for rel, w, c in res["narrow"]:
         print(f"  {rel}: {c} arquivo(s) com {w} dígito(s)")
-    print(f"\n== ESTRANHOS ==")
+    print("\n== ESTRANHOS ==")
     for rel, f in res["odd"]:
         n += 1
         print(f"  número suspeito: {rel}/{f}")

@@ -22,8 +22,6 @@ Usage inside a heredoc (`sys.path` already contains the project root):
         beat(i, n, "pasta")
 """
 
-import sys
-
 __all__ = ["log", "beat"]
 
 

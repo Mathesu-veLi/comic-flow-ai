@@ -203,7 +203,7 @@ def render(sid: str, s: dict, preamble: list, steps: list, full: bool, tools: bo
                 L.append(f"**thinking** ({max(0, ms) / 1000:.1f}s)")
                 L += ["", "> " + (it.get("text") or "").strip().replace("\n", "\n> "), ""]
             elif t == "text":
-                L += [f"**saída**", "", (it.get("text") or "").strip(), ""]
+                L += ["**saída**", "", (it.get("text") or "").strip(), ""]
             elif t == "tool" and tools:
                 stt = it.get("state") or {}
                 inp = _short(json.dumps(stt.get("input") or {}, ensure_ascii=False),

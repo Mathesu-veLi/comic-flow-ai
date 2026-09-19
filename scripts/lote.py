@@ -530,7 +530,7 @@ def cmd_sidecars(args) -> int:
         if barcode:
             err = pesquisar._gtin_error(barcode)
             if err:
-                note = f" (barcode dropped: invalid GTIN check digit)" if "verificador" in err else f" (barcode dropped: {err[:60]})"
+                note = " (barcode dropped: invalid GTIN check digit)" if "verificador" in err else f" (barcode dropped: {err[:60]})"
                 barcode = ""
         meta = {"badge": badge, "title": str(c.get("title") or "").strip(),
                 "publisher": str(c.get("publisher") or "").strip(), "scan_group": scan_group,
