@@ -4,7 +4,8 @@
 # For every raw file under INPUT_DIR:
 #   1. Its pesquisa.json exists AND router says the destination CBZ exists
 #      (same check as verificar.sh exit 2 — JA PROCESSADO)
-#   2. verificar_cbz.sh passes on that CBZ (zip integrity + ComicInfo.xml)
+#   2. verificar_cbz.sh passes on that CBZ (its full check — one source of
+#      truth; stricter than the old inline copy, so more raws are kept)
 #   3. Only then the raw is deleted (refuses paths outside INPUT_DIR)
 #
 # Files that are not yet processed, have no JSON, or fail CBZ verification
@@ -31,17 +32,16 @@ fi
 
 source .venv/bin/activate 2>/dev/null || true
 
-python3 - "$DRY_RUN" << 'PYEOF'
+python3 - "$DRY_RUN" "$0" << 'PYEOF'
 import os
+import subprocess
 import sys
-import zipfile
-import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.getcwd())
 import config
 import scripts.router as router
-# Single source of truth: the same enums the research validator uses.
-from scripts.constants import VALID_FORMATS, VALID_PUBLISHERS
+
+VERIFICAR = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "verificar_cbz.sh")
 
 DRY_RUN = sys.argv[1] == "1"
 INPUT_DIR = os.path.realpath(config.INPUT_DIR)
@@ -54,38 +54,19 @@ def json_path_for(raw: str) -> str:
 
 
 def verify_cbz(path: str) -> list[str]:
-    errors = []
-    try:
-        with zipfile.ZipFile(path) as zf:
-            bad = zf.testzip()
-            if bad:
-                errors.append(f"corrupt entry: {bad}")
-            names = zf.namelist()
-            if "ComicInfo.xml" not in names:
-                errors.append("ComicInfo.xml missing")
-            elif names[0] != "ComicInfo.xml":
-                errors.append(f"ComicInfo.xml not first entry: {names[0]}")
-            else:
-                try:
-                    root = ET.fromstring(zf.read("ComicInfo.xml"))
+    """Run the real verificar_cbz.sh — single source of truth.
 
-                    def get(tag):
-                        el = root.find(tag)
-                        return el.text.strip() if el is not None and el.text else ""
-
-                    if not get("Summary") or len(get("Summary")) < 30:
-                        errors.append("Summary empty or too short")
-                    if not get("Title"):
-                        errors.append("Title empty")
-                    if get("Publisher") and get("Publisher") not in VALID_PUBLISHERS:
-                        errors.append(f"Publisher invalid: {get('Publisher')}")
-                    if get("Format") and get("Format") not in VALID_FORMATS:
-                        errors.append(f"Format invalid: {get('Format')}")
-                except ET.ParseError as e:
-                    errors.append(f"XML parse error: {e}")
-    except zipfile.BadZipFile as e:
-        errors.append(f"not a valid CBZ: {e}")
-    return errors
+    The previous inline copy mirrored only its weak checks (integrity,
+    ComicInfo, Summary/Title/Publisher/Format), so a raw could be deleted
+    while its CBZ still failed the stricter checks (Title "Series #N",
+    Volume, Year, Writer roles, Tags vs Characters, PageCount surplus).
+    """
+    proc = subprocess.run([VERIFICAR, path], capture_output=True, text=True)
+    if proc.returncode == 0:
+        return []
+    linhas = [l.strip() for l in (proc.stdout + proc.stderr).splitlines() if l.strip()]
+    erros = [l[2:] if l.startswith("- ") else l for l in linhas[1:]]
+    return erros or ["verification failed"]
 
 
 raws = []
