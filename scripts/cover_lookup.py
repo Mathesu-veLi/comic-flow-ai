@@ -25,7 +25,7 @@ import argparse
 import json
 import os
 import sys
-import tempfile
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -93,9 +93,6 @@ def _detect_scan_group_in_ocr(text: str) -> bool:
 def _upload_to_catbox(image_path: str) -> str | None:
     """Upload image to catbox.moe and return the public URL, or None on failure."""
     try:
-        import urllib.request
-        import urllib.parse
-
         with open(image_path, "rb") as f:
             image_data = f.read()
 
@@ -139,8 +136,6 @@ def _try_serpapi(image_path: str, scan_group: bool) -> dict | None:
         return None
 
     try:
-        import urllib.parse
-
         public_url = _upload_to_catbox(image_path)
         if not public_url:
             return None
@@ -258,20 +253,11 @@ def _run_google_lens_scraper(image_path: str, mode: str) -> dict | None:
 # ---------------------------------------------------------------------------
 
 def _assess_confidence(urls: list[str], ocr: str | None) -> str:
-    if urls and (ocr or _has_number_in_text(ocr)):
-        return "high"
     if urls:
         return "high"
     if ocr:
         return "low"
     return "none"
-
-
-def _has_number_in_text(text: str | None) -> bool:
-    if not text:
-        return False
-    import re
-    return bool(re.search(r"\b\d+\b", text))
 
 
 # ---------------------------------------------------------------------------
