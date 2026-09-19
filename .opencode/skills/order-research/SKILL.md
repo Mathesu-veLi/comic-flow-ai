@@ -5,7 +5,7 @@ description: How to place comics in the reading-order tracks — unit granularit
 
 # Order research — propose changes for ONE series group (or backfill ONE track)
 
-Data lives in `ordem/` (JSON, versioned). You only write a **proposal**; scripts validate it and the orchestrator applies it after the user approves. Disk is the truth for what the user owns — never write that into the data.
+Data lives in `ordem/` (JSON, local only — gitignored). You only write a **proposal**; scripts validate it and the orchestrator applies it after the user approves. Disk is the truth for what the user owns — never write that into the data.
 
 ## Mental model (read this once)
 

@@ -1,6 +1,6 @@
 # Reading order — characters and BIG events
 
-Complete reading orders (every prerequisite, even the non-essential ones) for **characters** (Batman, Hal Jordan…) and **big events** (Crise nas Infinitas Terras…). The data lives in `ordem/` (JSON, versioned in git); the library on disk is the only source for "what the user owns".
+Complete reading orders (every prerequisite, even the non-essential ones) for **characters** (Batman, Hal Jordan…) and **big events** (Crise nas Infinitas Terras…). The data lives in `ordem/` (JSON, **local only — gitignored**, since it records what the user owns); the library on disk is the only source for "what the user owns".
 
 ## Scope
 
@@ -26,6 +26,9 @@ ordem/alvos.json              targets = tracks (a character or a big event)
 ordem/trilhas/<alvo>.json     {"sequencia": ["unit-id", …]}   the reading order of ONE track
 ordem/unidades/<group>.json   units (what to read) and their cross-track checkpoints
 ```
+
+The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
+(it reflects the user's own collection).
 
 - **Track = ordered list.** The order *is* the list; there are no "next chapter" edges. Inserting a comic = "after X" (`inserir` in a proposal).
 - **A unit can sit in several tracks** (an event, a crossover, a team-up). One unit, one file on disk, listed wherever it belongs: `lendas-lv-av` is in Hal Jordan's *and* Oliver Queen's track.

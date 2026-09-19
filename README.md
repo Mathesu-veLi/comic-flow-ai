@@ -48,7 +48,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
-├── ordem/                       ← ordens de leitura: alvos.json, trilhas/ (ordem), unidades/ (JSON versionado)
+├── ordem/                       ← ordens de leitura (dados locais, fora do git): alvos.json, trilhas/, unidades/
 ├── docs/
 │   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
 │   ├── download.md              ← download por link: fontes, hosts, estado (para os agentes)
