@@ -213,7 +213,7 @@ Peça ao orquestrador em linguagem natural:
 ./scripts/cli/baixar.sh "https://terabox.com/s/1AbC..."     # pasta do TeraBox (precisa de TERABOX_NDUS)
 ```
 
-Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Detalhes e parâmetros por host: `docs/download.md`.
+Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Use `--serie`/`--volume` quando a fonte não trouxer a série no nome, `--ids 1-12,15` para baixar só parte e `--refazer` para ignorar o estado anterior. Detalhes e parâmetros por host: `docs/download.md`.
 
 ### Scripts individuais (linha de comando)
 
