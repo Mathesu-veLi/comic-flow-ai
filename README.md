@@ -275,6 +275,10 @@ Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infini
 ./scripts/cli/ordem.sh sync-komga --aplicar       # cria/atualiza as listas no Komga
 ./scripts/cli/ordem.sh lacunas                    # trilhas incompletas, propostas, fontes fracas e trilhas que não chegam à era
 ./scripts/cli/ordem.sh era                        # cada trilha de personagem x era atual (DC All In): onde parou e o que falta
+./scripts/cli/ordem.sh cobertura "Batman"         # o que do personagem ainda não está em nenhuma trilha
+./scripts/cli/ordem.sh validar                    # consistência dos dados (0 erros obrigatório)
+./scripts/cli/ordem.sh alvos                      # alvos e era atual
+./scripts/cli/ordem.sh completa <alvo>            # marca uma trilha pré-requisito como completa
 ```
 
 Detalhes, formato dos dados e fluxo pós-pipeline: `docs/reading-order.md`.
