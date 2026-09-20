@@ -89,7 +89,8 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
     │   ├── orchestrator.md      ← primário: fila, lote, limpeza
     │   ├── cover-reader.md      ← subagente de visão (1 por lote)
     │   ├── issue-researcher.md  ← subagente de pesquisa (1 por arquivo)
-    │   └── order-planner.md     ← subagente de ordem de leitura (1 por série, opcional)
+    │   ├── order-planner.md     ← subagente de ordem de leitura (1 por série, opcional)
+    │   └── commit.md            ← agente de commits (histórico atômico)
     └── skills/
         ├── comic-download/      ← diagnóstico de falhas do baixar.sh, sob demanda pelo orchestrator
         ├── cover-reading/       ← carregada sob demanda pelo cover-reader
