@@ -215,24 +215,48 @@ Peça ao orquestrador em linguagem natural:
 
 Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Use `--serie`/`--volume` quando a fonte não trouxer a série no nome, `--ids 1-12,15` para baixar só parte e `--refazer` para ignorar o estado anterior. Detalhes e parâmetros por host: `docs/download.md`.
 
-### Scripts individuais (linha de comando)
+### Comandos (linha de comando)
+
+Referência completa de todos os wrappers — flags, códigos de saída e armadilhas: [`scripts/cli/README.md`](scripts/cli/README.md).
+
+**Pipeline de lote**
 
 ```bash
 ./scripts/cli/descompactar_lote.sh --dry-run     # zip-lote → raws em input/<nome>/ (automático no preparar_lote)
+./scripts/cli/preparar_lote.sh <raw>…            # fase 1: skip-check, capas, wikitext, montagens, brief
+./scripts/cli/gravar_sidecars.sh <manifest> <covers.json>
+./scripts/cli/converter_lote.sh <pesquisa.json>…
+./scripts/cli/limpar_input.sh --dry-run          # apaga o raw só se o CBZ passar no verificar_cbz.sh
+```
 
-# Ver modelo do JSON de pesquisa
+**Manutenção da biblioteca**
+
+```bash
+./scripts/cli/reparar_cbz.sh --audit             # ComicInfo fora de ordem, Volume divergente, Title placeholder
+./scripts/cli/restaurar_cbz.sh --audit <cbz> <backup>
+./scripts/cli/auditar_anos.sh                    # sufixo de ano x series.json/CBZs
+./scripts/cli/acentos.sh --dry-run               # acentuação pt_BR (hunspell)
+./scripts/cli/gerar_series_json.sh --audit       # pastas sem series.json
+./scripts/cli/migrar_pastas.sh --audit           # nome da pasta x series.json
+./scripts/cli/limpar_orfaos.sh --dry-run         # .cbz.tmp, backups e pastas vazias
+```
+
+Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/migrar) e `--aplicar` (limpar órfãos) exigem caminho ou manifesto explícito. O `acentos.sh` só propõe — a correção passa pelo `reparar_cbz.sh --aplicar` com o manifesto TSV.
+
+**Pesquisa e diagnósticos**
+
+```bash
+./scripts/cli/buscar.sh "consulta"               # busca web da fase de pesquisa
+./scripts/cli/exportar_thinking.sh --latest      # raciocínio, ferramentas e tempos de uma sessão
+```
+
+**Scripts Python diretos**
+
+```bash
 python3 scripts/pesquisar.py modelo
-
-# Verificar se um arquivo já foi processado
 python3 scripts/pesquisar.py verificar /mnt/HDD/.../input/Batman\ #007.cbr
-
-# Resolver destino de um JSON preenchido
 python3 scripts/router.py resolve /mnt/HDD/.../cache/pesquisas/batman_007.json
-
-# Processar manualmente um arquivo
 python3 scripts/process_cbz.py <arquivo_bruto> <pesquisa.json>
-
-# Disparar rescan no Komga
 python3 scripts/trigger_komga_scan.py
 ```
 
