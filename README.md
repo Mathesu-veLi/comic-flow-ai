@@ -279,6 +279,11 @@ Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infini
 ./scripts/cli/ordem.sh validar                    # consistência dos dados (0 erros obrigatório)
 ./scripts/cli/ordem.sh alvos                      # alvos e era atual
 ./scripts/cli/ordem.sh completa <alvo>            # marca uma trilha pré-requisito como completa
+
+# fluxo do @order-planner
+./scripts/cli/ordem.sh novos <cbz>…               # o que não está em trilha nenhuma
+./scripts/cli/ordem.sh aplicar <proposta> --dry-run
+./scripts/cli/ordem.sh aprovar <id>…
 ```
 
 Detalhes, formato dos dados e fluxo pós-pipeline: `docs/reading-order.md`.
