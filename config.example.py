@@ -7,6 +7,7 @@ Linux example:
 
 Windows example:
     COMICS_ROOT = r"D:\Comics"
+    (the CLI wrappers are bash — run them from WSL or Git Bash)
 """
 
 COMICS_ROOT     = "/mnt/HDD/Document/comics"
