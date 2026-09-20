@@ -267,6 +267,7 @@ python3 scripts/trigger_komga_scan.py
 Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infinitas Terras); eventos pequenos continuam só como `StoryArc`. Cada personagem/evento é uma **trilha** (lista ordenada em `ordem/trilhas/`); uma unidade pode exigir outra trilha **até um ponto** (ex.: antes de Lanterna Verde #36, o Superman até *A Morte e o Retorno*, tudo expandido). Vira uma lista `Ordem · <nome>` por trilha no Komga via API (só a trilha do personagem, sem pré-requisitos expandidos) e uma página `index.html` offline, sem mexer nos CBZs.
 
 ```bash
+# consulta e navegação
 ./scripts/cli/ordem.sh comecar "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
 ./scripts/cli/ordem.sh baixar  "Batman"           # só o que falta, na ordem
 ./scripts/cli/ordem.sh ate lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
