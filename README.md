@@ -30,7 +30,7 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 
 ## Como funciona
 
-1. **Você** joga arquivos brutos em `input/`
+1. **Você** joga arquivos brutos em `input/` — zip-lotes (`.zip` cujos membros são todos raws) são expandidos automaticamente para `input/<nome>/` e apagados após extração verificada
 2. **O orquestrador** escaneia a fila e processa lotes de até 10 arquivos do mesmo grupo
 3. Para cada lote, **scripts fazem o trabalho mecânico** e **subagentes só o que exige julgamento**:
    - `preparar_lote.sh` — pula o que já foi processado, extrai as capas, baixa e interpreta o wikitext do fandom (em paralelo), monta as montagens de capa/código de barras e gera um *brief* por arquivo
@@ -212,6 +212,8 @@ Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está
 ### Scripts individuais (linha de comando)
 
 ```bash
+./scripts/cli/descompactar_lote.sh --dry-run     # zip-lote → raws em input/<nome>/ (automático no preparar_lote)
+
 # Ver modelo do JSON de pesquisa
 python3 scripts/pesquisar.py modelo
 
