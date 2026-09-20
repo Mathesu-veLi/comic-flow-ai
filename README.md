@@ -2,6 +2,30 @@
 
 Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos DC Comics, convertendo arquivos brutos (CBR, CBZ, PDF) em CBZs padronizados com metadados `ComicInfo.xml`, prontos para o [Komga](https://komga.org/).
 
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+[![Komga](https://img.shields.io/badge/Komga-compat%C3%ADvel-6f42c1)](https://komga.org/)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue)](https://www.python.org/)
+[![Agentes](https://img.shields.io/badge/agentes-OpenCode-111)](https://opencode.ai)
+
+### O que ele faz
+
+- 🗂️ **Organiza sozinho** — cada edição vai para `Núcleo/Personagem/Série (AAAA-)`, sem renomear à mão
+- 🔎 **Pesquisa com agentes** — fandom, capa e código de barras viram um `ComicInfo.xml` completo em português
+- ⬇️ **Baixa por link** — MediaFire, Mega, 4shared e TeraBox, com retomada e sem duplicar o que já existe
+- 🧭 **Ordens de leitura** — trilhas por personagem/evento, com pré-requisitos entre trilhas e listas no Komga
+- 🩺 **Auditorias** — lacunas, duplicatas, `series.json` e rescan automático no Komga
+
+## Sumário
+
+- [Como funciona](#como-funciona)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Instalação](#instalação)
+- [Uso](#uso)
+- [Ordens de leitura](#ordens-de-leitura)
+- [Estrutura de pastas da biblioteca](#estrutura-de-pastas-da-biblioteca)
+- [Metadados](#metadados)
+- [Licença](#licença)
+
 ---
 
 ## Como funciona
