@@ -80,6 +80,10 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── estrutura-pastas.md      ← regras de estrutura de pastas
 │   ├── reading-order.md         ← ordens de leitura (personagens e grandes eventos)
 │   └── research-workflow.md     ← protocolo de pesquisa do agente
+├── tests/                       ← pytest (config falso; nunca toca a biblioteca real)
+├── requirements.txt             ← dependências de execução
+├── requirements-dev.txt         ← dependências dos testes
+├── LICENSE                      ← MIT
 └── .opencode/
     ├── agents/
     │   ├── orchestrator.md      ← primário: fila, lote, limpeza
