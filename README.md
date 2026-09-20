@@ -53,7 +53,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 ~/dc-comics-ai/
 ├── config.py                    ← configuração local (nunca commitar)
 ├── config.example.py            ← template de configuração
-├── opencode.json                ← configuração do OpenCode
+├── opencode.json                ← configuração do OpenCode (default_agent, agente build)
 ├── prompts/
 │   └── build.txt                ← system prompt do agente build
 ├── scripts/
