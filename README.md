@@ -143,7 +143,7 @@ sudo pacman -S megatools aria2 # só para baixar por link: Mega (megadl) e TeraB
 
 O `curl_cffi` (MediaFire/4shared/TeraBox) vem no `requirements.txt`. Para links do **TeraBox**, preencha `TERABOX_NDUS` no `config.py` com o cookie `ndus` de uma conta logada (DevTools → Application → Cookies); a variável de ambiente `NDUS` serve de alternativa. Nunca commite esse valor.
 
-O agente cria e ativa o venv automaticamente na primeira execução.
+O agente cria e ativa o venv automaticamente na primeira execução (`./scripts/cli/setup_venv.sh`).
 
 ### 3. Visão (sem plugin)
 
