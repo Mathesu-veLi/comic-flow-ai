@@ -57,6 +57,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 ├── prompts/
 │   └── build.txt                ← system prompt do agente build
 ├── scripts/
+│   ├── cli/                     ← wrappers .sh usados pelos agentes (referência: scripts/cli/README.md)
 │   ├── router.py                ← roteamento determinístico de destino
 │   ├── pesquisar.py             ← gerenciamento de JSONs de pesquisa
 │   ├── extrair_capa.py          ← extração de capa (classificação via `read`)
