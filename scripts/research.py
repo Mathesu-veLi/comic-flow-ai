@@ -344,7 +344,7 @@ def cache_set(serie: str, number: str, data: dict) -> None:
 # Commands
 # ---------------------------------------------------------------------------
 
-def cmd_modelo(args):
+def cmd_model(args):
     """Print the JSON template to stdout, optionally with a format preset applied."""
     data = json.loads(json.dumps(TEMPLATE))
     fmt = getattr(args, "formato", None)
@@ -377,7 +377,7 @@ def _is_pristine_template(data) -> bool:
     return meta == expected
 
 
-def cmd_criar(args):
+def cmd_create(args):
     """Create a blank research JSON for the given raw file."""
     original = args.file
     dest = json_path_for(original)
@@ -569,7 +569,7 @@ def _report_cross_checks(items: list) -> bool:
     return not errors
 
 
-def cmd_validar(args):
+def cmd_validate(args):
     """Validate research JSON(s). Exits with code 1 on failure.
 
     One path: prints "OK" or "ERRO: …" lines (legacy behaviour).
@@ -626,7 +626,7 @@ def cmd_validar(args):
     sys.exit(0 if all_ok else 1)
 
 
-def cmd_validar_batch(args):
+def cmd_validate_batch(args):
     """
     Validate all research JSONs in a directory.
 
@@ -706,7 +706,7 @@ def cmd_cache(args):
             print(os.path.basename(f).replace(".json", ""))
 
 
-def cmd_verificar(args):
+def cmd_verify(args):
     """
     Check if the CBZ for a raw file already exists on disk.
     Exit 0: not yet processed (or no research JSON).
@@ -1204,7 +1204,7 @@ def main():
 
     p_modelo = sub.add_parser("modelo", help="Print JSON template (optionally with format preset)")
     p_modelo.add_argument("--formato", choices=FORMATS, help="Apply a format preset to the template")
-    p_modelo.set_defaults(func=cmd_modelo)
+    p_modelo.set_defaults(func=cmd_model)
 
     p_criar = sub.add_parser("criar", help="Create blank JSON for a raw file")
     p_criar.add_argument("file", help="Path to the raw file")
@@ -1212,19 +1212,19 @@ def main():
         "--formato", choices=FORMATS,
         help="Apply a format preset (single-issue, annual, one-shot, tpb, hardcover, absolute, omnibus, graphic-novel)"
     )
-    p_criar.set_defaults(func=cmd_criar)
+    p_criar.set_defaults(func=cmd_create)
 
     p_val = sub.add_parser("validar", help="Validate a single research JSON")
     p_val.add_argument("json", nargs="+", help="Path(s) to the JSON file(s)")
-    p_val.set_defaults(func=cmd_validar)
+    p_val.set_defaults(func=cmd_validate)
 
     p_batch = sub.add_parser("validar-batch", help="Validate all JSONs in a directory at once")
     p_batch.add_argument("dir", help="Directory containing *.json files")
-    p_batch.set_defaults(func=cmd_validar_batch)
+    p_batch.set_defaults(func=cmd_validate_batch)
 
     p_ver = sub.add_parser("verificar", help="Check if CBZ already exists on disk")
     p_ver.add_argument("file", help="Path to the original raw file")
-    p_ver.set_defaults(func=cmd_verificar)
+    p_ver.set_defaults(func=cmd_verify)
 
     p_cache = sub.add_parser("cache", help="Manage per-issue research cache")
     cache_sub = p_cache.add_subparsers(dest="subcmd", required=True)
