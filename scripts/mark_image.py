@@ -127,7 +127,7 @@ def _apply_crops(img, specs, index):
     return img
 
 
-def _faixa(img, spec, index):
+def _range(img, spec, index):
     """--faixa <lado>:<fração> = KEEP that band of the image (the inverse of
     --recorte, which REMOVES the band). `--faixa top:0.20` keeps the top 20%.
 
@@ -155,9 +155,9 @@ def _faixa(img, spec, index):
     return img.crop(box)
 
 
-def _apply_faixas(img, specs, index):
+def _apply_ranges(img, specs, index):
     for spec in specs or []:
-        img = _faixa(img, spec, index)
+        img = _range(img, spec, index)
     return img
 
 
@@ -220,9 +220,9 @@ def _resize_to_width(img, target_w):
     return img.resize(new_size)
 
 
-def cmd_marcar(args):
+def cmd_mark(args):
     img = _load_image(args.image)
-    img = _apply_faixas(img, args.faixa, 0)
+    img = _apply_ranges(img, args.faixa, 0)
     if args.recorte:
         img = _apply_crops(img, args.recorte, 0)
     marked = _mark(img, args.label, args.cor)
@@ -234,7 +234,7 @@ def cmd_marcar(args):
     print(out_path)
 
 
-def cmd_montagem(args):
+def cmd_montage(args):
     images = args.image
     labels = [l.strip() for l in args.rotulos.split(",") if l.strip()]
     cores = [c.strip() for c in args.cores.split(",") if c.strip()]
@@ -248,7 +248,7 @@ def cmd_montagem(args):
     loaded = []
     for i, path in enumerate(images):
         img = _load_image(path)
-        img = _apply_faixas(img, args.faixa, i)
+        img = _apply_ranges(img, args.faixa, i)
         img = _apply_crops(img, args.recorte or [], i)
         loaded.append(img)
 
@@ -289,7 +289,7 @@ def main():
     p1.add_argument("--out", default=DEFAULT_OUT_DIR, help=f"Output dir (default {DEFAULT_OUT_DIR})")
     p1.add_argument("--recorte", action="append", help="Crop spec lado:fraÇÃO REMOVE that band (repeatable)")
     p1.add_argument("--faixa", action="append", help="Crop spec lado:fração KEEP that band (repeatable)")
-    p1.set_defaults(func=cmd_marcar)
+    p1.set_defaults(func=cmd_mark)
 
     p2 = sub.add_parser("montagem", help="Stack several images into ONE image (fewer reads)")
     p2.add_argument("image", nargs="+", help="Source images")
@@ -298,7 +298,7 @@ def main():
     p2.add_argument("--out", default="", help="Output file (default /tmp/opencode/marcas/montagem.png)")
     p2.add_argument("--recorte", action="append", help="Crop spec [índice:]lado:fração REMOVE that band (repeatable)")
     p2.add_argument("--faixa", action="append", help="Crop spec [índice:]lado:fração KEEP that band (repeatable)")
-    p2.set_defaults(func=cmd_montagem)
+    p2.set_defaults(func=cmd_montage)
 
     args = parser.parse_args()
     try:
