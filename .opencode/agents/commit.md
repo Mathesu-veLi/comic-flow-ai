@@ -63,8 +63,19 @@ bundle "while I'm here" edits into an unrelated commit.
    git log -1 --format='%cI %h %s'
    ```
 2. Pick the next timestamp **strictly greater** than that, walking forward in time.
-   Respect your global commit.md's working windows (day-of-week windows, spacing,
-   never multiples of 10) — the windows are not restated here on purpose.
+   The canonical rules live in `~/.config/opencode/agents/commit.md`
+   (`$HOME/.config/opencode/agents/commit.md`). They are restated here so this agent
+   never depends on locating that file (a previous run reported "no global commit.md
+   was found" and invented a 09:00–23:59 window):
+
+   - **Mon–Thu:** 09:00–11:00 and 20:00–22:00
+   - **Fri:** 09:00–11:00 and 20:00–02:00
+   - **Sat:** 13:00–02:00
+   - **Sun:** 15:00–20:00
+   - Never outside those windows and never at a minute multiple of 10
+     (`:00`, `:10`, `:20`, …).
+   - Spacing by size: small (≤3 files) 10–15 min, medium (4–10) 15–30 min,
+     large (11+) 30+ min; weekends +50% (min 15). Never less than 10 min.
 3. Export BOTH dates so author and committer match:
    ```bash
    GIT_AUTHOR_DATE='2026-10-20T21:27:41-03:00' \
