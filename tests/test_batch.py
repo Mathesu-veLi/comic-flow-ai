@@ -113,7 +113,7 @@ def test_expand_zip_lote_extracts_and_deletes(tmp_path):
     _mkzip(z, {"Asa Noturna #079 (2021).cbr": b"x",
                "sub/Asa Noturna #080 (2021).pdf": b"y",
                "__MACOSX/._Asa Noturna #079 (2021).cbr": b"junk"})
-    res = batch.expandir_zips_lote(str(tmp_path))
+    res = batch.expand_batch_zips(str(tmp_path))
     assert res == {"expandidos": 1, "mantidos": 0, "ignorados": 0, "erros": 0}
     assert not z.exists()  # verified extraction → zip deleted
     dest = tmp_path / "Asa Noturna (2016)"
@@ -124,7 +124,7 @@ def test_expand_zip_lote_extracts_and_deletes(tmp_path):
 def test_expand_image_zip_stays_a_single_raw(tmp_path):
     z = tmp_path / "capas.zip"
     _mkzip(z, {"a.jpg": b"x", "b.png": b"y", "readme.txt": b"t", "__MACOSX/._a.jpg": b"j"})
-    res = batch.expandir_zips_lote(str(tmp_path))
+    res = batch.expand_batch_zips(str(tmp_path))
     assert res["mantidos"] == 1 and res["expandidos"] == 0 and res["erros"] == 0
     assert z.exists() and not (tmp_path / "capas").exists()
 
@@ -132,7 +132,7 @@ def test_expand_image_zip_stays_a_single_raw(tmp_path):
 def test_expand_mixed_zip_reported_not_expanded(tmp_path):
     z = tmp_path / "misto.zip"
     _mkzip(z, {"x.cbr": b"x", "img/y.png": b"p"})
-    res = batch.expandir_zips_lote(str(tmp_path))
+    res = batch.expand_batch_zips(str(tmp_path))
     assert res["ignorados"] == 1 and res["expandidos"] == 0 and res["erros"] == 0
     assert z.exists() and not (tmp_path / "misto").exists()
 
@@ -140,7 +140,7 @@ def test_expand_mixed_zip_reported_not_expanded(tmp_path):
 def test_expand_zip_slip_rejected(tmp_path):
     z = tmp_path / "evil.zip"
     _mkzip(z, {"../escape.cbr": b"x"})
-    res = batch.expandir_zips_lote(str(tmp_path))
+    res = batch.expand_batch_zips(str(tmp_path))
     assert res["erros"] == 1 and z.exists()
     assert not (tmp_path / "escape.cbr").exists()
     assert not (tmp_path / "evil").exists()
@@ -149,7 +149,7 @@ def test_expand_zip_slip_rejected(tmp_path):
 def test_expand_name_collision_aborts_that_zip(tmp_path):
     z = tmp_path / "dup.zip"
     _mkzip(z, {"a/x.cbr": b"1", "b/x.cbr": b"2"})
-    res = batch.expandir_zips_lote(str(tmp_path))
+    res = batch.expand_batch_zips(str(tmp_path))
     assert res["erros"] == 1 and z.exists()
     assert not (tmp_path / "dup").exists()
 
@@ -162,7 +162,7 @@ def test_expand_nested_zip_loops_to_fixpoint(tmp_path):
         zf.writestr("Lanterna #001.pdf", b"p")
     outer = tmp_path / "batch.zip"
     _mkzip(outer, {"inner.zip": buf.getvalue(), "Lanterna #002.cbr": b"q"})
-    res = batch.expandir_zips_lote(str(tmp_path))
+    res = batch.expand_batch_zips(str(tmp_path))
     assert res["expandidos"] == 2 and res["erros"] == 0
     assert (tmp_path / "batch" / "Lanterna #002.cbr").read_bytes() == b"q"
     assert (tmp_path / "batch" / "inner" / "Lanterna #001.pdf").read_bytes() == b"p"
@@ -172,7 +172,7 @@ def test_expand_nested_zip_loops_to_fixpoint(tmp_path):
 def test_expand_dry_run_reports_but_keeps_everything(tmp_path):
     z = tmp_path / "batch.zip"
     _mkzip(z, {"x.cbr": b"x"})
-    res = batch.expandir_zips_lote(str(tmp_path), dry_run=True)
+    res = batch.expand_batch_zips(str(tmp_path), dry_run=True)
     assert res["expandidos"] == 1 and z.exists()
     assert not (tmp_path / "batch").exists()
 

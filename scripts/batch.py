@@ -209,7 +209,7 @@ def _parse_overrides(items) -> dict:
     return out
 
 
-def _parse_coleta(items) -> dict:
+def _parse_collection(items) -> dict:
     """--coleta 'IDX=Prefix_ N1 N2 …' -> {idx: (prefix, [numbers])}."""
     out = {}
     for item in items or []:
@@ -221,7 +221,7 @@ def _parse_coleta(items) -> dict:
     return out
 
 
-def coleta_sheet(prefix: str, numbers: list, overrides: dict, out_dir: str, label: str) -> dict:
+def collection_sheet(prefix: str, numbers: list, overrides: dict, out_dir: str, label: str) -> dict:
     """One combined cheat sheet for a collected edition (TPB/Omnibus).
 
     Fetches every collected issue and concatenates its per-issue sheet into a
@@ -356,7 +356,7 @@ def _set_sidecar_section(brief_path: str, blob: str) -> None:
         fh.write(head + "\n\n## Cover sidecar\n\n```json\n" + blob + "\n```\n")
 
 
-def cmd_preparar(args) -> int:
+def cmd_prepare(args) -> int:
     t_all = time.time()
     cfg = _cfg()
     from scripts import research
@@ -366,7 +366,7 @@ def cmd_preparar(args) -> int:
     if len(files) > MAX_FILES:
         log(f"ERRO: max {MAX_FILES} files per batch (got {len(files)})")
         return 1
-    zres = expandir_zips_lote()
+    zres = expand_batch_zips()
     if zres["expandidos"]:
         log(f"[t] zips-lote expandidos: {zres['expandidos']} — se um raw vinha de zip, "
             f"use o arquivo extraído em input/<stem>/")
@@ -374,7 +374,7 @@ def cmd_preparar(args) -> int:
     lote_dir = os.path.join(LOTES_DIR, lote_id)
     os.makedirs(lote_dir, exist_ok=True)
     overrides = _parse_overrides(args.wiki_title)
-    coleta = _parse_coleta(args.coleta)
+    coleta = _parse_collection(args.coleta)
     series_info = None
     if args.serie:
         series_info = research.cache_get(args.serie, "series_info")
@@ -411,7 +411,7 @@ def cmd_preparar(args) -> int:
                 if e["idx"] in coleta:
                     cprefix, cnums = coleta[e["idx"]]
                     wiki_f[e["idx"]] = pool.submit(
-                        coleta_sheet, cprefix, cnums, overrides, lote_dir, f"{e['idx']:02d}")
+                        collection_sheet, cprefix, cnums, overrides, lote_dir, f"{e['idx']:02d}")
                 elif e["number"]:
                     wiki_f[e["idx"]] = pool.submit(
                         wikitext_job, args.wiki_prefix or "", e["number"], overrides, lote_dir, f"#{e['number']}")
@@ -645,7 +645,7 @@ def _expand_zip(path, dry_run=False):
     return "EXPANDIU", f"{len(raws)} raw(s) -> {stem}/"
 
 
-def expandir_zips_lote(root=None, dry_run=False) -> dict:
+def expand_batch_zips(root=None, dry_run=False) -> dict:
     """Expand every zip-lote under INPUT_DIR (fixpoint: nested zips loop too).
 
     A *zip-lote* holds ONLY convertible raws (junk such as __MACOSX/.DS_Store
@@ -673,8 +673,8 @@ def expandir_zips_lote(root=None, dry_run=False) -> dict:
     return res
 
 
-def cmd_descompactar(args) -> int:
-    res = expandir_zips_lote(dry_run=getattr(args, "dry_run", False))
+def cmd_extract(args) -> int:
+    res = expand_batch_zips(dry_run=getattr(args, "dry_run", False))
     log("--- zips-lote ---")
     log(f"expandidos: {res['expandidos']} · mantidos (só imagens): {res['mantidos']} · "
         f"ignorados (misto): {res['ignorados']} · erros: {res['erros']}")
@@ -778,7 +778,7 @@ def main() -> None:
                    help="series name: inlines the cached series_info into every brief")
     a.add_argument("--sem-montagem", action="store_true", help="skip image montages (VISION_MODE=none)")
     a.add_argument("--id", default="")
-    a.set_defaults(fn=cmd_preparar)
+    a.set_defaults(fn=cmd_prepare)
 
     w = sub.add_parser("wikitext")
     w.add_argument("numbers", nargs="+")
@@ -799,7 +799,7 @@ def main() -> None:
 
     d = sub.add_parser("descompactar")
     d.add_argument("--dry-run", action="store_true", help="classify only, extract nothing")
-    d.set_defaults(fn=cmd_descompactar)
+    d.set_defaults(fn=cmd_extract)
 
     args = p.parse_args()
     try:
