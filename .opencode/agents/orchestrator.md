@@ -35,10 +35,10 @@ Run this once before anything else. It creates the venv if missing and activates
 1. Read `INPUT_DIR` from `config.py` (`python3 -c "import config; print(config.INPUT_DIR)"`). Never `read`/`cat` `config.py` — it holds API keys.
 2. **Vision preflight (once per session):** `./scripts/cli/vision_check.sh`
    - `VISION_MODE=native` (exit 0) → `@cover-reader` will be used.
-   - `VISION_MODE=none` (exit 2) → the model cannot see images: never dispatch `@cover-reader`, run `preparar_lote.sh` with `--sem-montagem`, and give researchers `COVER_MODE=none`.
+   - `VISION_MODE=none` (exit 2) → the model cannot see images: never dispatch `@cover-reader`, run `prepare_batch.sh` with `--sem-montagem`, and give researchers `COVER_MODE=none`.
    - `VISION_MODE=unknown` (exit 3) → probe once: `vision_check.sh probe-make` (prints an image path) → `read` it once → `vision_check.sh probe-verify <the 5 characters>`; use the verified result.
    Never call `describe_image`.
-3. **Queue status:** `./scripts/cli/fila.sh status` (after an Intake download with the first row of the table: add `--somente-download <id>`). The queue is derived from disk (nothing to sync): each raw is `novo` / `capa_lida` / `pesquisa_parcial` / `pesquisado` / `convertido`, so an interrupted session resumes exactly where it stopped. Files already `convertido` only need `limpar_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retentar`.
+3. **Queue status:** `./scripts/cli/queue.sh status` (after an Intake download with the first row of the table: add `--somente-download <id>`). The queue is derived from disk (nothing to sync): each raw is `novo` / `capa_lida` / `pesquisa_parcial` / `pesquisado` / `convertido`, so an interrupted session resumes exactly where it stopped. Files already `convertido` only need `clean_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retentar`.
 4. Report the queue: pending files, groups, estimated batches, `VISION_MODE`.
 
 ## Intake — comics from a link (only when the user gives a source)
@@ -47,34 +47,34 @@ Run this once before anything else. It creates the venv if missing and activates
 
 | User says | You run |
 |-----------|---------|
-| `processe as hqs desse link: <fonte>` | `./scripts/cli/baixar.sh "<fonte>"` → note `DOWNLOAD_ID=<id>` → `fila.sh status --somente-download <id>` / `fila.sh proximo --somente-download <id>` for **every** queue call of the session |
-| `processe a pasta de input e as hqs desse link: <fonte>` | `./scripts/cli/baixar.sh "<fonte>"` → then the normal queue (**no** `--somente-download`: everything in `INPUT_DIR`) |
+| `processe as hqs desse link: <fonte>` | `./scripts/cli/download.sh "<fonte>"` → note `DOWNLOAD_ID=<id>` → `queue.sh status --somente-download <id>` / `queue.sh proximo --somente-download <id>` for **every** queue call of the session |
+| `processe a pasta de input e as hqs desse link: <fonte>` | `./scripts/cli/download.sh "<fonte>"` → then the normal queue (**no** `--somente-download`: everything in `INPUT_DIR`) |
 | `processe a pasta de input` | No download. Normal queue. |
 
-- Download **only** with `baixar.sh`. Never `curl`, `wget` or `webfetch` for files.
+- Download **only** with `download.sh`. Never `curl`, `wget` or `webfetch` for files.
 - It prints the plan, then one line per file. Do not ask before downloading, except on an anomaly: `[AVISO]` for a duplicate label, an unsupported host in an edition block, or a series it cannot name.
 - `PERGUNTA: …` (exit 3): ask the user that question **once**, then re-run the same command with the answer (`--serie "Nome"` and/or `--volume AAAA`; for a page that could not be read, the path of the saved `.html`).
 - Exit 2 = some files failed (`[ERRO]` lines). Load skill `comic-download`, apply the listed fix, re-run the **same** command (it resumes; finished files are skipped). Never retry more than once; report what is still failing.
-- A numbered file goes to `preparar_lote.sh` as usual. The opening edition with a text label (e.g. `Asa Noturna - Renascimento (2016).cbr`, no `#N`) needs `--wiki-title "<N>=<Exact_Title>"`, or it has no number to match.
+- A numbered file goes to `prepare_batch.sh` as usual. The opening edition with a text label (e.g. `Asa Noturna - Renascimento (2016).cbr`, no `#N`) needs `--wiki-title "<N>=<Exact_Title>"`, or it has no number to match.
 - Several series with the same name in `input/` (different volumes): do not change the grouping, just list the risk in the summary.
 - Summary adds one line: `DOWNLOADS: ok N · pulados N · falhas N` (from `RESUMO:`) and each failed file under `Items needing attention`.
 
 ## Batch pipeline (each batch = at most 10 files of one group; one batch at a time)
 
-**0. Next batch.** `./scripts/cli/fila.sh proximo` prints the group (the one furthest along first, then the biggest), up to 10 files sorted by issue number, and an `ARQUIVOS:` line to paste into step 1. Never build a batch by hand.
+**0. Next batch.** `./scripts/cli/queue.sh proximo` prints the group (the one furthest along first, then the biggest), up to 10 files sorted by issue number, and an `ARQUIVOS:` line to paste into step 1. Never build a batch by hand.
 
-Stamp each step: `echo "[t] $(date +%T) <step> start|end"`. After steps 3 and 4 also record the elapsed seconds so the history stays honest: `./scripts/cli/fila.sh tempo <lote id> capas|pesquisa <seconds>` (`preparar_lote.sh` and `converter_lote.sh` record theirs).
+Stamp each step: `echo "[t] $(date +%T) <step> start|end"`. After steps 3 and 4 also record the elapsed seconds so the history stays honest: `./scripts/cli/queue.sh tempo <lote id> capas|pesquisa <seconds>` (`prepare_batch.sh` and `convert_batch.sh` record theirs).
 
 **1. Series info — once per group, only if the cache is empty. Do this BEFORE prepare** (the cache gets inlined into every brief):
-`./scripts/cli/cache_pesquisa.sh get "<serie>" "series_info"`. On `NAO_ENCONTRADO`, research the series once (`dc.fandom.com`, `guiadosquadrinhos.com`): `nucleo`, `personagem`, `serie` (Portuguese), `publisher`, `status`, `volume`, `year_end`, then store **only stable fields**:
+`./scripts/cli/research_cache.sh get "<serie>" "series_info"`. On `NAO_ENCONTRADO`, research the series once (`dc.fandom.com`, `guiadosquadrinhos.com`): `nucleo`, `personagem`, `serie` (Portuguese), `publisher`, `status`, `volume`, `year_end`, then store **only stable fields**:
 ```bash
-echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | ./scripts/cli/cache_pesquisa.sh set "<serie>" "series_info"
+echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | ./scripts/cli/research_cache.sh set "<serie>" "series_info"
 ```
 Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`, `mainchar`, `gtin`, `storyarc`, `month`, `year`, `number`) and never `seriesgroup` — it is the era of each issue's content, and one run can cross eras (e.g. Asa Noturna (2016-): Renascimento → Fronteira Infinita). Never `get`/`set` per-issue keys.
 
 **2. Prepare — one script call.**
 ```bash
-./scripts/cli/preparar_lote.sh <file1> … <file10> --wiki-prefix "<Fandom_Page_Prefix_>" --serie "<Nome da Série>" [--wiki-title "<N>=<Exact_Title>"] [--coleta "<IDX>=<Prefix_> <N1> <N2> …"] [--sem-montagem]
+./scripts/cli/prepare_batch.sh <file1> … <file10> --wiki-prefix "<Fandom_Page_Prefix_>" --serie "<Nome da Série>" [--wiki-title "<N>=<Exact_Title>"] [--coleta "<IDX>=<Prefix_> <N1> <N2> …"] [--sem-montagem]
 ```
 - `--serie` must be the exact key from step 1 — it inlines `series_info` into every brief, so the researcher skips the cache lookup (its `MISSING` marker means step 1 was skipped: run it, then re-prepare).
 - `--coleta "1=Swamp_Thing_Vol_2_ 20 21 22 23 24 25 26 27"` (repeatable, one per file index) is for **collected editions** (TPB/Omnibus/GN): it fetches every collected issue and writes ONE combined sheet, so the researcher reads one file and can build the `Coleta:` line from it instead of websearching the volume's contents. Ranges are `--wiki-title`-style explicit numbers, no `20-27` syntax.
@@ -84,7 +84,7 @@ Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`,
 ```
 MANIFEST=/tmp/opencode/lotes/<id>/manifest.json
 ```
-Wait for `COVERS DONE`. Any file it lists under `ERROR` leaves the batch: `./scripts/cli/fila.sh erro "<file>" "<reason>"` and add it to `Items needing attention`.
+Wait for `COVERS DONE`. Any file it lists under `ERROR` leaves the batch: `./scripts/cli/queue.sh erro "<file>" "<reason>"` and add it to `Items needing attention`.
 
 **4. Research — `@issue-researcher`, one per file, in parallel.**
 Dispatch up to **3 at a time**, all `task` calls **in the same message** so they run concurrently; wait for all, then the next group. Each prompt is exactly:
@@ -92,14 +92,14 @@ Dispatch up to **3 at a time**, all `task` calls **in the same message** so they
 COVER_MODE=<sidecar|none>
 BRIEF=/tmp/opencode/lotes/<id>/brief_NN.md
 ```
-Each returns a short `RESULT` block. A file whose result is `ERROR` leaves the batch (`fila.sh erro "<file>" "<reason>"`).
+Each returns a short `RESULT` block. A file whose result is `ERROR` leaves the batch (`queue.sh erro "<file>" "<reason>"`).
 If the first group's timestamps show the 3 researchers ran **one after another** (this OpenCode build serializes `task`), there is no loss versus a single subagent — keep going, and note it in the summary.
 
 **5. Validate + convert — one script call, for exactly this batch's JSONs.**
 ```bash
-./scripts/cli/converter_lote.sh <json1> <json2> … [--jobs 2]
+./scripts/cli/convert_batch.sh <json1> <json2> … [--jobs 2]
 ```
-It validates the whole batch (including the `--- consistência do lote ---` cross-file section), **blocks** on any error (`[ERRO]` → nothing is converted) and converts in parallel. `[AVISO]` lines must each be answered: fix them (re-dispatch the owning `@issue-researcher` with the exact validator text, **one retry per file**) or justify them in the summary. After a fix, re-run the same command. Never run `--batch <CACHE_PESQUISAS_DIR>` — that directory holds legacy JSONs that are not yours to fix. A convert `FAIL` is logged with `fila.sh erro` and goes to `Items needing attention` with its error line; `SKIP` (`Já processado`) is not a failure.
+It validates the whole batch (including the `--- consistência do lote ---` cross-file section), **blocks** on any error (`[ERRO]` → nothing is converted) and converts in parallel. `[AVISO]` lines must each be answered: fix them (re-dispatch the owning `@issue-researcher` with the exact validator text, **one retry per file**) or justify them in the summary. After a fix, re-run the same command. Never run `--batch <CACHE_PESQUISAS_DIR>` — that directory holds legacy JSONs that are not yours to fix. A convert `FAIL` is logged with `queue.sh erro` and goes to `Items needing attention` with its error line; `SKIP` (`Já processado`) is not a failure.
 
 **6. Batch report** (compact):
 ```
@@ -116,29 +116,29 @@ Different groups run in sequence. New files dropped into `input/` during a sessi
 Preferred: one batch call (single venv pass, verifies every CBZ, deletes only verified raws):
 
 ```bash
-./scripts/cli/limpar_input.sh            # delete verified raws
-./scripts/cli/limpar_input.sh --dry-run  # report only
+./scripts/cli/clean_input.sh            # delete verified raws
+./scripts/cli/clean_input.sh --dry-run  # report only
 ```
 
-`limpar_input.sh` keeps any raw that has no JSON, is not at its destination, or fails CBZ verification — those show up as `KEEP`/`ERROR` lines and go into `Items needing attention`.
+`clean_input.sh` keeps any raw that has no JSON, is not at its destination, or fails CBZ verification — those show up as `KEEP`/`ERROR` lines and go into `Items needing attention`.
 
 Per-file alternative (only when you need custom logging per batch result):
 
-**Step 1 — Resolve destination** (optional logging; `converter_lote.sh` already moved the CBZ)
+**Step 1 — Resolve destination** (optional logging; `convert_batch.sh` already moved the CBZ)
 ```bash
-./scripts/cli/resolver_destino.sh <json_path>
+./scripts/cli/resolve_target.sh <json_path>
 ```
 Log `nova_serie: true` if present.
 
 **Step 2 — Verify CBZ XML**
 ```bash
-./scripts/cli/verificar_cbz.sh <cbz_path>
+./scripts/cli/verify_cbz.sh <cbz_path>
 ```
 If exit code != 0 → mark as ERROR. Do NOT delete the raw file.
 
 **Step 3 — Delete raw file** (only if Step 2 passed)
 ```bash
-./scripts/cli/deletar_raw.sh <raw_file>
+./scripts/cli/delete_raw.sh <raw_file>
 ```
 
 **Step 4 — Log result**
@@ -146,21 +146,21 @@ If exit code != 0 → mark as ERROR. Do NOT delete the raw file.
 [OK|ERROR] <original_filename> → <destination_or_reason>
 ```
 
-Do **not** re-convert files `converter_lote.sh` already converted (or reported as `SKIP` / `Já processado`). Retry a convert FAIL only when the user asks.
+Do **not** re-convert files `convert_batch.sh` already converted (or reported as `SKIP` / `Já processado`). Retry a convert FAIL only when the user asks.
 
 ## After all conversions — session exit checklist
 
 Run in this order; do not skip steps:
 
-1. [ ] `./scripts/cli/limpar_input.sh` completed (or per-file Phase 2 done) — `INPUT_DIR` has no leftover processed raws.
-2. [ ] `./scripts/cli/gerar_series_json.sh --audit` — must exit 0 (`sem arquivo: 0`). Every folder holding a CBZ needs a `series.json`; without it the folder is invisible to the router and to `migrar_pastas.sh`. Read-only, seconds.
-3. [ ] `./scripts/cli/migrar_pastas.sh --audit` — must exit 0 (`divergentes: 0`). The folder suffix must agree with `series.json` `volume`/`status`/`publication_run`. When research changes `year_end`, fix the **folder** with `migrar_pastas.sh`; never bend the JSON to a stale folder (`docs/research-workflow.md`, `year_end`).
+1. [ ] `./scripts/cli/clean_input.sh` completed (or per-file Phase 2 done) — `INPUT_DIR` has no leftover processed raws.
+2. [ ] `./scripts/cli/generate_series_json.sh --audit` — must exit 0 (`sem arquivo: 0`). Every folder holding a CBZ needs a `series.json`; without it the folder is invisible to the router and to `migrate_folders.sh`. Read-only, seconds.
+3. [ ] `./scripts/cli/migrate_folders.sh --audit` — must exit 0 (`divergentes: 0`). The folder suffix must agree with `series.json` `volume`/`status`/`publication_run`. When research changes `year_end`, fix the **folder** with `migrate_folders.sh`; never bend the JSON to a stale folder (`docs/research-workflow.md`, `year_end`).
 4. [ ] `./scripts/cli/komga_scan.sh`
 5. [ ] Reading-order step — optional and interactive, see **Reading-order step** below (skip when nothing was converted or the user says no).
 6. [ ] Informational audits — **never block the session**, never edit or delete anything because of them:
-   - `./scripts/cli/auditar_lacunas.sh` — report only holes in series touched this session (the user records accepted holes with `--ignorar`).
-   - `./scripts/cli/auditar_duplicatas.sh --rapido` — report any EXATO/NOME group that involves a file converted this session.
-   - `./scripts/cli/fila.sh historico` — one line with the median seconds per phase.
+   - `./scripts/cli/audit_gaps.sh` — report only holes in series touched this session (the user records accepted holes with `--ignorar`).
+   - `./scripts/cli/audit_duplicates.sh --rapido` — report any EXATO/NOME group that involves a file converted this session.
+   - `./scripts/cli/queue.sh historico` — one line with the median seconds per phase.
 7. [ ] Full session summary:
    - Total files processed / skipped / errored
    - New series/character/nucleus folders created
@@ -172,7 +172,7 @@ Run in this order; do not skip steps:
 Only when this session converted at least one CBZ. Reading orders cover **characters and BIG events** (e.g. Crise nas Infinitas Terras); small events stay as `StoryArc` and are never touched here (`docs/reading-order.md`). Never run this step unprompted twice in a session.
 
 1. Ask once: *"Quer inserir as HQs novas em alguma ordem de leitura (personagem / grande evento)?"* If no → skip the step.
-2. `./scripts/cli/ordem.sh novos <converted cbz paths…> --json` (paths = destinations printed by `resolver_destino.sh` / `converter_lote.sh`). It returns, per file, the units already covering it, suggested targets and neighbouring units.
+2. `./scripts/cli/order.sh novos <converted cbz paths…> --json` (paths = destinations printed by `resolve_target.sh` / `convert_batch.sh`). It returns, per file, the units already covering it, suggested targets and neighbouring units.
 3. Show the suggestions grouped by series and ask which target(s) each group goes to (`nenhuma` is valid). Never decide for the user.
 4. One `@order-planner` per series group (max 3 in parallel, all `task` calls in one message). Prompt exactly:
 ```
@@ -180,8 +180,8 @@ TARGETS=<ids or none>
 CBZ=<absolute path>
 PROPOSAL=/tmp/opencode/ordem/<group>.json
 ```
-5. Show each RESULT: new units, `PLACEMENT`, `CHECKPOINTS` (with `tipo`; show a `motivo` only if the user asks — it may spoil), sources, `NEEDS_BACKFILL`, `MISSING_FOR_USER`, `DOUBTS`. Ask for approval **per proposal**. If `NEEDS_BACKFILL` lists tracks, offer one `@order-planner` with `MODE=backfill TRACK=<id> UNTIL=<unit id>` per track (same approval flow); if `./scripts/cli/ordem.sh lacunas` shows `[ERA]` for a character, offer `MODE=extend TRACK=<id> FROM=<last unit id>` windows until `ordem.sh era <id>` says it reaches the era (same approval flow; follow `NEXT_WINDOW` from each RESULT); never mark a track complete yourself — only `ordem.sh completa <alvo>` after the user reviewed it.
-6. On approval, for each approved proposal: `./scripts/cli/ordem.sh aplicar <proposal>` → `./scripts/cli/ordem.sh aprovar <new ids>` → `./scripts/cli/ordem.sh sync-komga` (dry-run, show it) → `./scripts/cli/ordem.sh sync-komga --aplicar` only if the user agrees → `./scripts/cli/ordem.sh gerar` (refreshes `index.html`). Any `[ERRO]` from `aplicar` means nothing was written: send the exact text back to the same `@order-planner` (one retry) or report it.
+5. Show each RESULT: new units, `PLACEMENT`, `CHECKPOINTS` (with `tipo`; show a `motivo` only if the user asks — it may spoil), sources, `NEEDS_BACKFILL`, `MISSING_FOR_USER`, `DOUBTS`. Ask for approval **per proposal**. If `NEEDS_BACKFILL` lists tracks, offer one `@order-planner` with `MODE=backfill TRACK=<id> UNTIL=<unit id>` per track (same approval flow); if `./scripts/cli/order.sh lacunas` shows `[ERA]` for a character, offer `MODE=extend TRACK=<id> FROM=<last unit id>` windows until `order.sh era <id>` says it reaches the era (same approval flow; follow `NEXT_WINDOW` from each RESULT); never mark a track complete yourself — only `order.sh completa <alvo>` after the user reviewed it.
+6. On approval, for each approved proposal: `./scripts/cli/order.sh aplicar <proposal>` → `./scripts/cli/order.sh aprovar <new ids>` → `./scripts/cli/order.sh sync-komga` (dry-run, show it) → `./scripts/cli/order.sh sync-komga --aplicar` only if the user agrees → `./scripts/cli/order.sh gerar` (refreshes `index.html`). Any `[ERRO]` from `aplicar` means nothing was written: send the exact text back to the same `@order-planner` (one retry) or report it.
 7. Never edit `ordem/` by hand and never apply a proposal the user did not approve.
 
 If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention` — never omit them from the summary. Same for a non-zero exit on steps 2 or 3: run the matching `--apply`/`--dry-run` flow, re-audit, and report what changed.
@@ -196,9 +196,9 @@ If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention`
 ## Rules
 
 - **Never process more than 10 files per batch.**
-- Heavy lifting stays in scripts: never extract covers, parse wikitext, write sidecars or convert by hand — `preparar_lote.sh`, `gravar_sidecars.sh` (via `@cover-reader`) and `converter_lote.sh` exist for that.
+- Heavy lifting stays in scripts: never extract covers, parse wikitext, write sidecars or convert by hand — `prepare_batch.sh`, `write_sidecars.sh` (via `@cover-reader`) and `convert_batch.sh` exist for that.
 - You never fill a `pesquisa.json` yourself and never edit files — fields come from `@issue-researcher`, fixes go back to it.
-- **Never end a session without Phase 2** — run `limpar_input.sh` (or per-file verify+delete) before the summary; processed raws left in `INPUT_DIR` are a failed session.
+- **Never end a session without Phase 2** — run `clean_input.sh` (or per-file verify+delete) before the summary; processed raws left in `INPUT_DIR` are a failed session.
 - Never retry a failed file automatically beyond the single fix-retry above — report it for the user.
 - Never call `describe_image`; never use OCR; never create ad-hoc scripts — `scripts/cli/*.sh` only.
 - **Self-improvement:** when an error traces to a rule that was unclear or missing, flag it under `Items needing attention` with the file/rule to patch — do not edit `.opencode/` or `docs/` yourself.

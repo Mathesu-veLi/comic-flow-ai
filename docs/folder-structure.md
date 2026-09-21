@@ -234,7 +234,7 @@ Formato Mylar (compatível com Komga):
 ```
 
 **Campos importantes:**
-- `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs. A conversão grava `null` enquanto o total é desconhecido; `gerar_series_json.sh --apply` preenche o campo a partir do manifesto.
+- `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs. A conversão grava `null` enquanto o total é desconhecido; `generate_series_json.sh --apply` preenche o campo a partir do manifesto.
 - `status`: `"Continuing"` para séries em publicação, `"Ended"` para séries encerradas. Quando `Ended`, `year_end` deve indicar o ano da última edição (gera o sufixo `(YYYY-YYYY)`); se a série começou e terminou no mesmo ano, `year_end == volume` e a pasta fica `(YYYY)`.
 - `publication_run`: reproduz o sufixo da pasta — `"2025"` para `(2025-)` e para `(YYYY)` de série encerrada, `"1990-2004"` para `(1990-2004)`. `process_cbz.py` grava ele junto do `series.json`.
 - `character` e `nucleus`: campos internos do projeto, não usados pelo Komga.
@@ -244,7 +244,7 @@ returns `nova_serie: false` there, because those folders are not series
 folders. `_crossovers/` folders **do** get one: the router treats the first
 file in a new crossover folder as a new series.
 
-Use `./scripts/cli/gerar_series_json.sh --audit` to find series folders that
+Use `./scripts/cli/generate_series_json.sh --audit` to find series folders that
 are missing theirs.
 
 ### Corrigindo uma pasta retroativamente
@@ -254,10 +254,10 @@ existe no disco, o nome da pasta e o `series.json` precisam ser corrigidos
 juntos. Não faça isso na mão — use:
 
 ```bash
-./scripts/cli/migrar_pastas.sh --audit                          # o que está divergente
-./scripts/cli/migrar_pastas.sh --dry-run manifest.json          # planejar
-./scripts/cli/migrar_pastas.sh --apply   manifest.json          # executar
-./scripts/cli/migrar_pastas.sh --audit                          # precisa sair limpo
+./scripts/cli/migrate_folders.sh --audit                          # o que está divergente
+./scripts/cli/migrate_folders.sh --dry-run manifest.json          # planejar
+./scripts/cli/migrate_folders.sh --apply   manifest.json          # executar
+./scripts/cli/migrate_folders.sh --audit                          # precisa sair limpo
 ./scripts/cli/komga_scan.sh                                     # rescan
 ```
 
@@ -275,8 +275,8 @@ The orchestrator skips files with these extensions when scanning for work:
 - Any file without an extension recognized as an archive (`.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`)
 
 A `.zip` is not always a single raw: if **every** non-junk member is a convertible
-raw (`.cbr/.cbz/.rar/.pdf/.zip`), it is a *zip-lote* — `descompactar_lote.sh`
-(also run automatically at the head of `preparar_lote.sh`) extracts it into
+raw (`.cbr/.cbz/.rar/.pdf/.zip`), it is a *zip-lote* — `extract_batch.sh`
+(also run automatically at the head of `prepare_batch.sh`) extracts it into
 `input/<stem>/` and deletes the zip after a verified extraction. A zip of images
 is **not** expanded: it stays one raw that `process_cbz.py` opens at conversion.
 Mixed zips (raws + images) are reported and left untouched for a human decision.

@@ -127,7 +127,7 @@ series (authoritative: `docs/research-workflow.md` → Step 7).
   Coleta: Green Lantern (1960) #76-#80, The Flash (1959) #217-#219
   ```
 
-  Original series names with year and issue range; multiple series comma-separated; no prose after it. The first entry should carry `#N1` when issues are involved (the TPB `number` ordering in `research-workflow.md` Step 1 parses it). **Enforced** by `pesquisar.py::_validate` — `validar_json.sh` and the conversion refuse a collected, non-scan summary without the line.
+  Original series names with year and issue range; multiple series comma-separated; no prose after it. The first entry should carry `#N1` when issues are involved (the TPB `number` ordering in `research-workflow.md` Step 1 parses it). **Enforced** by `research.py::_validate` — `validate_json.sh` and the conversion refuse a collected, non-scan summary without the line.
 - The collected content is **researched, never invented** (guiadosquadrinhos.com, the volume's editorial/publisher page, Amazon synopsis — `research-workflow.md` Step 3). When it genuinely cannot be confirmed, register in `notas`: `Coleta não confirmada: <motivo>` — that escape is the only way a collected non-scan passes without the line.
 - **Scans are exempt** — a scan is a rip of a foreign edition, not this rule's target. Scan is detected by the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename. Invariant: every scan is researched with `publisher: "DC Comics"` (original US publisher), so a Brazilian publisher (Panini, Eaglemoss, Abril) proves the file is **not** a scan — though `DC Comics` alone does not prove the opposite.
 
@@ -181,7 +181,7 @@ Format: `"Bruce Wayne, Selina Kyle, Barbara Gordon, Gotham City, Asilo Arkham"`
   original, alias or `Evento DC: …`) nor of a story/arc (`A Guy and His G'nort`,
   `Year of the Villain: Doom Rising`, `Emerald Twilight` …). Events go in `StoryArc`,
   stories in `Title`; tags are only searchable entities (people, teams, places,
-  organizations, concepts). Enforced by `pesquisar.py::_validate` against
+  organizations, concepts). Enforced by `research.py::_validate` against
   `EVENT_TAG_DENY` (`scripts/constants.py`).
 - **No era names.** The era is already the `SeriesGroup` — a tag repeating it is redundant.
   Never in `Tags`: `Renascimento`, `Dawn of DC`/`Alvorecer DC`, `Fronteira Infinita`/
@@ -194,14 +194,14 @@ The single most prominent character or team of this issue. **Use the codename** 
 Example: `"Batman"`, `"Lanterna Verde"`, `"Liga da Justiça"`
 
 ### `GTIN`
-Barcode of **this specific edition**. Accepted formats (validated by `pesquisar.py::_validate`):
+Barcode of **this specific edition**. Accepted formats (validated by `research.py::_validate`):
 
 - **13 digits** — EAN-13 / ISBN-13 (Brazilian editions, books)
 - **12 digits** — UPC-A (American single issues)
 
 The check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989…`) and any other length fail validation. Prefer the barcode digits in the cover sidecar — @cover-reader read this edition's own back cover once per batch (see `docs/research-workflow.md` Step 5); researchers never read images. A 10-digit ISBN-10 converts to ISBN-13. Only fill if it matches this exact edition (series + number + year); leave empty if uncertain — wrong GTINs are worse than no GTIN.
 
-**Scan-group files always get `gtin: ""`.** A scan is not a trackable product: `preparar_lote.sh` builds no barcode montage for it and no ISBN/ASIN/GTIN lookup is ever done. Research GTIN/ISBN only for legitimate Brazilian editions (Panini, Eaglemoss, Editora Abril…).
+**Scan-group files always get `gtin: ""`.** A scan is not a trackable product: `prepare_batch.sh` builds no barcode montage for it and no ISBN/ASIN/GTIN lookup is ever done. Research GTIN/ISBN only for legitimate Brazilian editions (Panini, Eaglemoss, Editora Abril…).
 
 ### `LanguageISO`
 Always `pt-br`. Set automatically by `process_cbz.py` — do not set in the JSON.
@@ -262,7 +262,7 @@ De acordo com a documentação do Komga, os seguintes campos são importados do 
 
 **Deve ser o total de edições publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem na coleção.
 
-O Komga usa esse campo para mostrar "X de Y" na interface (ex: "3 de 715 edições"). O `series.json` criado automaticamente pela conversão grava `null` enquanto o total não foi pesquisado; `gerar_series_json.sh --apply` aceita `total_issues` no manifesto.
+O Komga usa esse campo para mostrar "X de Y" na interface (ex: "3 de 715 edições"). O `series.json` criado automaticamente pela conversão grava `null` enquanto o total não foi pesquisado; `generate_series_json.sh --apply` aceita `total_issues` no manifesto.
 
 **Errado:** `total_issues: 3` para Batman (1940-2011) — o usuário tem 3 CBZs, mas a série tem 715 edições.
 **Correto:** `total_issues: 715` — total de edições publicadas.

@@ -29,11 +29,11 @@ BRIEF=/tmp/opencode/lotes/<id>/brief_NN.md
 The brief is a **self-contained packet**: `RAW_FILE`, `JSON_PATH`, `ISSUE_NUMBER_IN_FILENAME`, `SCAN_BY_FILENAME`, plus inline `## series_info`, `## WIKITEXT_SHEET` and `## Cover sidecar`. If `BRIEF` is missing, stop and say so.
 
 ## First action
-Load the skill `issue-research` and follow it: one `read` of the packet (it has everything) → `criar_json.sh` → compose the whole JSON and `write` it in one call → `validar_json.sh` until exit 0 → short `RESULT` block.
+Load the skill `issue-research` and follow it: one `read` of the packet (it has everything) → `create_json.sh` → compose the whole JSON and `write` it in one call → `validate_json.sh` until exit 0 → short `RESULT` block.
 
 ## Rules
 - Issue fields are never copied from another issue or from the series cache (only the stable series fields are).
 - Never invent data — empty beats wrong.
 - You do not look at images (no `read` of images, no `describe_image`, no OCR); `@cover-reader` already did.
-- Never convert to CBZ, never delete raws, never run `limpar_input.sh`.
+- Never convert to CBZ, never delete raws, never run `clean_input.sh`.
 - Never create ad-hoc scripts — `scripts/cli/*.sh` only.

@@ -6,10 +6,10 @@
 #                     tem de existir no dicionário pt_BR)
 #   # comentário em linha própria
 #
-# Uso: ACENTOS_REGRAS=docs/migracoes/2026-09-26-acentos-regras.txt \
-#        ./scripts/cli/acentos.sh --dry-run
-#      ./scripts/cli/acentos.sh --manifesto <out.json> \
-#        docs/migracoes/2026-09-26-acentos-regras.txt
+# Uso: ACENTOS_REGRAS=docs/migrations/2026-09-26-accents-regras.txt \
+#        ./scripts/cli/accents.sh --dry-run
+#      ./scripts/cli/accents.sh --manifesto <out.json> \
+#        docs/migrations/2026-09-26-accents-regras.txt
 
 # --------------------------------------------------------------- whitelist ---
 # Nomes próprios, termos em inglês, códigos e títulos: o hunspell aceita uma
@@ -114,7 +114,7 @@ vitimas vítimas
 # --------------------------------- Pendente A: decidida lendo o contexto ---
 # 2026-09-27: as 14 palavras ambíguas (43 ocorrências) foram decididas uma a
 # uma, lendo a frase de cada ComicInfo.xml. 33 corrigidas via manifesto
-# docs/migracoes/2026-09-27-acentos-manual.json; as 3 abaixo estão CERTAS como
+# docs/migrations/2026-09-27-accents-manual.json; as 3 abaixo estão CERTAS como
 # estão e entram na whitelist para não voltarem a aparecer como pendentes.
 #
 # Corrigidas (33):

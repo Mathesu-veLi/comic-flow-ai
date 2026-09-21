@@ -33,7 +33,7 @@
     { "tag": "Series", "de": "Armageddon - Inferno", "para": "Armageddon: Inferno", "cbz": ["#001", "#002", "#003", "#004"] }
   ],
   "ferramentas": [
-    "gerar_series_json.sh --apply /tmp/opencode/series-novos.json",
-    "reparar_cbz.sh --aplicar /tmp/opencode/series-comicinfo.json"
+    "generate_series_json.sh --apply /tmp/opencode/series-novos.json",
+    "repair_cbz.sh --aplicar /tmp/opencode/series-comicinfo.json"
   ]
 }

@@ -1,7 +1,7 @@
 {
-  "motivo": "Normalização de acentuação dos ComicInfo.xml (spylls/hunspell pt_BR): só letras idênticas com diacríticos corrigidos; caixa, pontuação e espaços preservados. Modo 'substituir' — se o valor antigo não estiver mais no CBZ, reparar_cbz.sh recusa.",
+  "motivo": "Normalização de acentuação dos ComicInfo.xml (spylls/hunspell pt_BR): só letras idênticas com diacríticos corrigidos; caixa, pontuação e espaços preservados. Modo 'substituir' — se o valor antigo não estiver mais no CBZ, repair_cbz.sh recusa.",
   "data": "2026-09-26",
-  "regras": "docs/migracoes/2026-09-26-acentos-regras.txt",
+  "regras": "docs/migrations/2026-09-26-accents-regras.txt",
   "fonte": "/tmp/opencode/acentos-dry-run.tsv",
   "items": [
     {

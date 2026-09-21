@@ -1,12 +1,12 @@
 ---
 name: comic-download
-description: Diagnose and fix failures of baixar.sh (MediaFire, Mega, 4shared, TeraBox downloads into INPUT_DIR). Load only when baixar.sh printed [ERRO] or exited 2.
+description: Diagnose and fix failures of download.sh (MediaFire, Mega, 4shared, TeraBox downloads into INPUT_DIR). Load only when download.sh printed [ERRO] or exited 2.
 ---
 
-# comic-download — what to do when `baixar.sh` fails
+# comic-download — what to do when `download.sh` fails
 
 Read the `[ERRO] <file>: <reason>` lines. Find the reason below, do the action, re-run the **same**
-`./scripts/cli/baixar.sh "<fonte>"` command. It resumes: valid files are skipped, only failures are retried.
+`./scripts/cli/download.sh "<fonte>"` command. It resumes: valid files are skipped, only failures are retried.
 Never edit `config.py` (read-only for you): when it must change, tell the user exactly what to set.
 Never print or ask for the cookie in chat. Full detail: `docs/download.md`.
 

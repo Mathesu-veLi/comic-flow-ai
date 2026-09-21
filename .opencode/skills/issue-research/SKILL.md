@@ -13,8 +13,8 @@ Everything below applies to **your single file only**. Never copy issue fields (
 
 1. `read` the BRIEF once. It inlines the cover sidecar, the `series_info` cache and the wikitext sheet — open no other input file (`COVER_MODE=sidecar`; with `none` there is no sidecar — see Missing vision).
 2. Take the **stable** series fields from the packet's `## series_info` block: `nucleo`, `personagem`, `serie`, `publisher`, `status`, `volume`, `year_end`, `format`, `oneshot`, `crossover` — copy them verbatim. If that block says `MISSING`, stop and report it — the orchestrator owns series-level research. `seriesgroup` is never in the cache: derive it per issue (see Field rules).
-3. `./scripts/cli/criar_json.sh --formato <fmt> "<RAW_FILE>"` (skip if `JSON_PATH` already exists). Presets: `single-issue`, `annual`, `one-shot`, `tpb`, `hardcover`, `absolute`, `omnibus`, `graphic-novel`. Publisher is never pre-filled.
-4. **Write the whole JSON in ONE `write` call.** Compose every field first, then issue a single `write` that creates `JSON_PATH` with the complete object — never assemble it from a sequence of `edit`s (each extra call is latency and a chance to drift). Then `./scripts/cli/validar_json.sh "<JSON_PATH>"`; fix each error with one targeted `edit` and re-run until exit 0. Never skip validation.
+3. `./scripts/cli/create_json.sh --formato <fmt> "<RAW_FILE>"` (skip if `JSON_PATH` already exists). Presets: `single-issue`, `annual`, `one-shot`, `tpb`, `hardcover`, `absolute`, `omnibus`, `graphic-novel`. Publisher is never pre-filled.
+4. **Write the whole JSON in ONE `write` call.** Compose every field first, then issue a single `write` that creates `JSON_PATH` with the complete object — never assemble it from a sequence of `edit`s (each extra call is latency and a chance to drift). Then `./scripts/cli/validate_json.sh "<JSON_PATH>"`; fix each error with one targeted `edit` and re-run until exit 0. Never skip validation.
 5. Reply with the result block (bottom). Do **not** convert — the orchestrator converts the whole batch.
 
 ## JSON shape (complete — never grep the project source to reconstruct it)
@@ -59,7 +59,7 @@ No sidecar exists because the model cannot see images. Take title from `StoryTit
   - **Collected formats (TPB, Hardcover, Omnibus, Absolute, Graphic Novel):** end `summary` with a blank line + last line `Coleta: <Série> (ano) #N1-#N2` (multiple series comma-separated) stating what the volume collects — research the content first (guiadosquadrinhos / editorial page / Amazon synopsis of that volume; never invent); unconfirmable → `Coleta não confirmada: <motivo>` in `notas`.
     - When the packet's `## WIKITEXT_SHEET` starts with `# Coleta —` it already holds every collected issue's number, title, credits and date: derive `Coleta:` from it first and only search the web to confirm the range's edges. No coleta sheet → websearch the volume's contents.
   - **Scans are exempt** (sidecar `scan_group` / marker in the raw filename; invariant: every scan carries `publisher: "DC Comics"`).
-  - `validar_json.sh` blocks a collected non-scan summary without the line.
+  - `validate_json.sh` blocks a collected non-scan summary without the line.
 - `characters` — real names only from `Appearing1` (strip codenames like Green Lantern / Lanterna Verde / Arsenal — those go to `tags`/`mainchar`).
 - `tags` — must include every character (case-insensitive) plus codenames, locations, items.
   - **Never put in `tags`:** the issue's own title, a story-arc name, an EVENT name (PT canonical, English original or alias), or an ERA name (e.g. `A Noite dos Homens-Monstro`, `Zero Hour`, `Year of the Villain: Doom Rising`, `Renascimento`, `Dawn of DC`).
@@ -129,17 +129,17 @@ Not used by default (prior batches returned `confidence=none` on GibiHQ/Os Impos
   | wikipedia.org | historical context |
   | leagueofcomicgeeks.com | US UPC/barcode — currently HTTP 403 → use `websearch` snippets |
   | comicvine.gamespot.com | US barcode field — currently HTTP 403 → use `websearch` snippets |
-- GTIN: 12-digit UPC-A or 13-digit EAN-13/ISBN-13 with a valid check digit (enforced by `validar_json.sh`).
+- GTIN: 12-digit UPC-A or 13-digit EAN-13/ISBN-13 with a valid check digit (enforced by `validate_json.sh`).
 - Never create ad-hoc scripts — `scripts/cli/*.sh` only. Parallelize independent `websearch`/`webfetch` calls in one message.
 - Never call `describe_image`; never use OCR to see an image. You do not look at images at all — @cover-reader already did.
 
 ## More constraints
 - `series` field and folder names must be in Portuguese when an official Brazilian title exists
 - `title` must be in Portuguese — priority: (1) title from the cover sidecar, (2) translate from dc.fandom `StoryTitle1` + record `Título original: '…'` in `notas` — never `"Série #N"`, never English.
-  - **`validar_json.sh` enforces this** (English-only words / ≥50% of the words outside the pt_BR dictionary ⇒ exit 1, batch blocked); the only escape for a title that really is English (proper noun/brand) is `Título em inglês mantido: '<motivo>'` in `notas`.
+  - **`validate_json.sh` enforces this** (English-only words / ≥50% of the words outside the pt_BR dictionary ⇒ exit 1, batch blocked); the only escape for a title that really is English (proper noun/brand) is `Título em inglês mantido: '<motivo>'` in `notas`.
   - Fallback when `StoryTitle1` is empty (routine for annuals/specials): use the official DC solicitation headline (dc.com / previewsworld.com / CBR solicit — one search per series, not per issue — the orchestrator may already have noted it), translate it to PT-BR and record `Título oficial da solicitação: '…'` in `notas`; never invent one and never OCR it off the cover.
 - CBZ filenames must not contain scan group markers (ZonaFantasma, HQsOnline, etc.)
-- Cross-file consistency (same series with divergent `volume`/`year_end`/`status`, duplicate `filename`, …) is checked **by the orchestrator** over the whole batch via `converter_lote.sh`. Keep the stable series fields exactly as `series_info` gives them, so your JSON agrees with your siblings'.
+- Cross-file consistency (same series with divergent `volume`/`year_end`/`status`, duplicate `filename`, …) is checked **by the orchestrator** over the whole batch via `convert_batch.sh`. Keep the stable series fields exactly as `series_info` gives them, so your JSON agrees with your siblings'.
 
 ## Result block (your final message — keep it this short)
 ```

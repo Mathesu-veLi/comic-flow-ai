@@ -28,7 +28,7 @@ MANIFEST=/tmp/opencode/lotes/<id>/manifest.json
 Preparation (cover extraction, montages, labels) is already done. Do not extract, mark or crop images yourself unless the skill's fallback tells you to.
 
 ## First action
-Load the skill `cover-reading` and follow it exactly: 2–3 `read`s (one image per message) → one `covers.json` → `./scripts/cli/gravar_sidecars.sh` → fallback only for the files it flags → final `COVERS DONE` block.
+Load the skill `cover-reading` and follow it exactly: 2–3 `read`s (one image per message) → one `covers.json` → `./scripts/cli/write_sidecars.sh` → fallback only for the files it flags → final `COVERS DONE` block.
 
 ## Rules
 - Model vision comes through `read`. Never call `describe_image`, never use OCR, never "detect" vision.

@@ -33,15 +33,15 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 1. **Você** joga arquivos brutos em `input/` — zip-lotes (`.zip` cujos membros são todos raws) são expandidos automaticamente para `input/<nome>/` e apagados após extração verificada
 2. **O orquestrador** escaneia a fila e processa lotes de até 10 arquivos do mesmo grupo
 3. Para cada lote, **scripts fazem o trabalho mecânico** e **subagentes só o que exige julgamento**:
-   - `preparar_lote.sh` — pula o que já foi processado, extrai as capas, baixa e interpreta o wikitext do fandom (em paralelo), monta as montagens de capa/código de barras e gera um *brief* por arquivo
-   - `@cover-reader` — **1 despacho por lote**, só visão: 2–3 `read`s nas montagens → `covers.json` → `gravar_sidecars.sh`
+   - `prepare_batch.sh` — pula o que já foi processado, extrai as capas, baixa e interpreta o wikitext do fandom (em paralelo), monta as montagens de capa/código de barras e gera um *brief* por arquivo
+   - `@cover-reader` — **1 despacho por lote**, só visão: 2–3 `read`s nas montagens → `covers.json` → `write_sidecars.sh`
    - `@issue-researcher` — **1 por arquivo, 3 em paralelo**: pesquisa e preenche o `pesquisa.json` e valida
-   - `converter_lote.sh` — valida o lote inteiro (bloqueia se houver erro) e converte em paralelo (2 jobs) com `ComicInfo.xml`
+   - `convert_batch.sh` — valida o lote inteiro (bloqueia se houver erro) e converte em paralelo (2 jobs) com `ComicInfo.xml`
 4. **O orquestrador** limpa o `input/`, audita pastas e `series.json` e dispara o rescan do **Komga**
 
 ```
-orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─┬─ @issue-researcher #1 ─┐
-                                                                         ├─ @issue-researcher #2 ─┼─ converter_lote.sh ─ limpar_input ─ Komga
+orquestrador ─ prepare_batch.sh ─ series_info (cache) ─ @cover-reader ─┬─ @issue-researcher #1 ─┐
+                                                                         ├─ @issue-researcher #2 ─┼─ convert_batch.sh ─ limpar_input ─ Komga
                                                                          └─ @issue-researcher #3 ─┘
 ```
 
@@ -59,17 +59,17 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 ├── scripts/
 │   ├── cli/                     ← wrappers .sh usados pelos agentes (referência: scripts/cli/README.md)
 │   ├── router.py                ← roteamento determinístico de destino
-│   ├── pesquisar.py             ← gerenciamento de JSONs de pesquisa
-│   ├── extrair_capa.py          ← extração de capa (classificação via `read`)
+│   ├── research.py             ← gerenciamento de JSONs de pesquisa
+│   ├── extract_cover.py          ← extração de capa (classificação via `read`)
 │   ├── vision_check.py          ← detecta se o LLM aceita imagem (VISION_MODE)
-│   ├── lote.py                  ← preparar / wikitext / sidecars / converter (em lote)
-│   ├── fila.py                  ← fila retomável (fase derivada do disco) + histórico de tempos
-│   ├── baixar.py                ← baixa HQs de um link para o input/ (módulos dl_*.py: fonte, MediaFire, Mega, 4shared, TeraBox)
-│   ├── biblioteca.py            ← helpers somente-leitura sobre a biblioteca em disco
-│   ├── auditar_lacunas.py       ← edições faltando, padding misto, nomes estranhos
-│   ├── auditar_duplicatas.py    ← duplicatas por bytes, por nome e por capa
-│   ├── ordem.py                 ← ordens de leitura (CLI); módulos ordem_grafo/disco/saidas/komga
-│   ├── trocar_modelo.py         ← troca o modelo dos agentes num lugar só
+│   ├── batch.py                  ← preparar / wikitext / sidecars / converter (em lote)
+│   ├── download_queue.py                  ← fila retomável (fase derivada do disco) + histórico de tempos
+│   ├── download.py                ← baixa HQs de um link para o input/ (módulos dl_*.py: fonte, MediaFire, Mega, 4shared, TeraBox)
+│   ├── library.py            ← helpers somente-leitura sobre a biblioteca em disco
+│   ├── audit_gaps.py       ← edições faltando, padding misto, nomes estranhos
+│   ├── audit_duplicates.py    ← duplicatas por bytes, por nome e por capa
+│   ├── reading_order.py                 ← ordens de leitura (CLI); módulos ordem_grafo/disco/saidas/komga
+│   ├── switch_model.py         ← troca o modelo dos agentes num lugar só
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
@@ -77,7 +77,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
 ├── docs/
 │   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
 │   ├── download.md              ← download por link: fontes, hosts, estado (para os agentes)
-│   ├── estrutura-pastas.md      ← regras de estrutura de pastas
+│   ├── folder-structure.md      ← regras de estrutura de pastas
 │   ├── reading-order.md         ← ordens de leitura (personagens e grandes eventos)
 │   └── research-workflow.md     ← protocolo de pesquisa do agente
 ├── tests/                       ← pytest (config falso; nunca toca a biblioteca real)
@@ -92,7 +92,7 @@ orquestrador ─ preparar_lote.sh ─ series_info (cache) ─ @cover-reader ─�
     │   ├── order-planner.md     ← subagente de ordem de leitura (1 por série, opcional)
     │   └── commit.md            ← agente de commits (histórico atômico)
     └── skills/
-        ├── comic-download/      ← diagnóstico de falhas do baixar.sh, sob demanda pelo orchestrator
+        ├── comic-download/      ← diagnóstico de falhas do download.sh, sob demanda pelo orchestrator
         ├── cover-reading/       ← carregada sob demanda pelo cover-reader
         ├── issue-research/      ← carregada sob demanda pelo issue-researcher
         └── order-research/      ← carregada sob demanda pelo order-planner
@@ -137,7 +137,7 @@ pip install -r requirements.txt
 
 Dependências de sistema (CachyOS / Arch):
 ```bash
-sudo pacman -S unrar poppler hunspell-pt-br   # CBR, PDF e dicionário pt_BR (acentos.sh)
+sudo pacman -S unrar poppler hunspell-pt-br   # CBR, PDF e dicionário pt_BR (accents.sh)
 sudo pacman -S megatools aria2 # só para baixar por link: Mega (megadl) e TeraBox (aria2c)
 ```
 
@@ -159,7 +159,7 @@ O resultado (`VISION_MODE=native|none`) decide o fluxo do lote: `native` → o o
 
 **Se você instalou o plugin antes** (`opencode plugin github:gitawego/opencode-vision --global`), remova `"github:gitawego/opencode-vision"` do array `plugin` em `~/.config/opencode/opencode.json` e reinicie o OpenCode.
 
-**Trocar de modelo (somente gratuitos):** `./scripts/cli/trocar_modelo.sh <provider/model> [agente ...]` atualiza `.opencode/agents/*.md` e `opencode.json` e revalida a visão. Só aceita ids `*-free` (OpenCode Zen) ou `*:free` (OpenRouter); `--permitir-pago` força outro. Dá para usar modelos diferentes por agente (ex.: só o `cover-reader` precisa de visão). Fallbacks gratuitos sugeridos: `opencode/mimo-v2.5-free` (OpenCode Zen) e um modelo `:free` com visão no OpenRouter — confirme a modalidade de imagem com `./scripts/cli/vision_check.sh` depois de trocar.
+**Trocar de modelo (somente gratuitos):** `./scripts/cli/switch_model.sh <provider/model> [agente ...]` atualiza `.opencode/agents/*.md` e `opencode.json` e revalida a visão. Só aceita ids `*-free` (OpenCode Zen) ou `*:free` (OpenRouter); `--permitir-pago` força outro. Dá para usar modelos diferentes por agente (ex.: só o `cover-reader` precisa de visão). Fallbacks gratuitos sugeridos: `opencode/mimo-v2.5-free` (OpenCode Zen) e um modelo `:free` com visão no OpenRouter — confirme a modalidade de imagem com `./scripts/cli/vision_check.sh` depois de trocar.
 
 ### 4. SerpApi (opcional, mas recomendado)
 
@@ -188,10 +188,10 @@ O agente `orchestrator` é o padrão. Basta iniciar uma sessão e ele vai escane
 
 O disco é a fonte de verdade: nada abaixo mantém um banco paralelo.
 
-- `./scripts/cli/fila.sh status|proximo [--somente-download <id>] [--retentar]` — a fase de cada arquivo do `input/` (`novo` → `capa_lida` → `pesquisa_parcial` → `pesquisado` → `convertido`) é **derivada** de sidecars, `pesquisa.json` e do CBZ já existente; só falhas (`fila_erros.json`, bloqueia após 2) e tempos por fase (`logs/lotes.jsonl`, `fila.sh historico`) são gravados. `--somente-download` limita a fila ao que veio de um `baixar.sh`; `--retentar` remove o bloqueio de falhas. Sessão interrompida retoma de onde parou.
-- `./scripts/cli/auditar_lacunas.sh` — buracos em séries numeradas (≥5 edições; `Volume N` conta como edição N), padding de dígitos misto (o validador exige 3) e nomes estranhos. Buracos aceitos: `--ignorar "<pasta relativa>" 29-31,34` (gravado em `.data/lacunas_ignoradas.json`).
-- `./scripts/cli/auditar_duplicatas.sh [--rapido]` — mesmos bytes, mesmo número na mesma série (`#01` × `#001`) ou capa parecida (dHash); sugere qual manter, **nunca apaga**. Heurística: edição brasileira (Panini/Abril/Eaglemoss) > `DC Comics`, depois mais páginas, depois maior arquivo.
-- `pip install -r requirements-dev.txt && ./scripts/cli/testar.sh` — testes de regressão do validador (uma regra de negócio por teste) e dos helpers; usam um `config` falso e nunca tocam a biblioteca real. Rode após qualquer mudança em `pesquisar.py`/`constants.py`.
+- `./scripts/cli/queue.sh status|proximo [--somente-download <id>] [--retentar]` — a fase de cada arquivo do `input/` (`novo` → `capa_lida` → `pesquisa_parcial` → `pesquisado` → `convertido`) é **derivada** de sidecars, `pesquisa.json` e do CBZ já existente; só falhas (`fila_erros.json`, bloqueia após 2) e tempos por fase (`logs/lotes.jsonl`, `queue.sh historico`) são gravados. `--somente-download` limita a fila ao que veio de um `download.sh`; `--retentar` remove o bloqueio de falhas. Sessão interrompida retoma de onde parou.
+- `./scripts/cli/audit_gaps.sh` — buracos em séries numeradas (≥5 edições; `Volume N` conta como edição N), padding de dígitos misto (o validador exige 3) e nomes estranhos. Buracos aceitos: `--ignorar "<pasta relativa>" 29-31,34` (gravado em `.data/lacunas_ignoradas.json`).
+- `./scripts/cli/audit_duplicates.sh [--rapido]` — mesmos bytes, mesmo número na mesma série (`#01` × `#001`) ou capa parecida (dHash); sugere qual manter, **nunca apaga**. Heurística: edição brasileira (Panini/Abril/Eaglemoss) > `DC Comics`, depois mais páginas, depois maior arquivo.
+- `pip install -r requirements-dev.txt && ./scripts/cli/test.sh` — testes de regressão do validador (uma regra de negócio por teste) e dos helpers; usam um `config` falso e nunca tocam a biblioteca real. Rode após qualquer mudança em `research.py`/`constants.py`.
 
 **Segurança:** os agentes têm `read` e `bash` negados para `config.py` (chaves de API). Isso reduz o risco, mas não é um sandbox.
 
@@ -208,9 +208,9 @@ Peça ao orquestrador em linguagem natural:
 **Como salvar a página do fórum:** abra o tópico no navegador → botão direito → **"Salvar página como…"** (HTML completo, ~170 KB) → informe o caminho do `.html`. Não use `view-source:`.
 
 ```bash
-./scripts/cli/baixar.sh ~/Downloads/topico.html --dry-run   # só mostra o plano (nº, host, nome, baixar/pular)
-./scripts/cli/baixar.sh ~/Downloads/topico.html             # baixa; reexecutar retoma de onde parou
-./scripts/cli/baixar.sh "https://terabox.com/s/1AbC..."     # pasta do TeraBox (precisa de TERABOX_NDUS)
+./scripts/cli/download.sh ~/Downloads/topico.html --dry-run   # só mostra o plano (nº, host, nome, baixar/pular)
+./scripts/cli/download.sh ~/Downloads/topico.html             # baixa; reexecutar retoma de onde parou
+./scripts/cli/download.sh "https://terabox.com/s/1AbC..."     # pasta do TeraBox (precisa de TERABOX_NDUS)
 ```
 
 Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Use `--serie`/`--volume` quando a fonte não trouxer a série no nome, `--ids 1-12,15` para baixar só parte e `--refazer` para ignorar o estado anterior. Detalhes e parâmetros por host: `docs/download.md`.
@@ -222,39 +222,39 @@ Referência completa de todos os wrappers — flags, códigos de saída e armadi
 **Pipeline de lote**
 
 ```bash
-./scripts/cli/descompactar_lote.sh --dry-run     # zip-lote → raws em input/<nome>/ (automático no preparar_lote)
-./scripts/cli/preparar_lote.sh <raw>…            # fase 1: skip-check, capas, wikitext, montagens, brief
-./scripts/cli/gravar_sidecars.sh <manifest> <covers.json>
-./scripts/cli/converter_lote.sh <pesquisa.json>…
-./scripts/cli/limpar_input.sh --dry-run          # apaga o raw só se o CBZ passar no verificar_cbz.sh
+./scripts/cli/extract_batch.sh --dry-run     # zip-lote → raws em input/<nome>/ (automático no preparar_lote)
+./scripts/cli/prepare_batch.sh <raw>…            # fase 1: skip-check, capas, wikitext, montagens, brief
+./scripts/cli/write_sidecars.sh <manifest> <covers.json>
+./scripts/cli/convert_batch.sh <pesquisa.json>…
+./scripts/cli/clean_input.sh --dry-run          # apaga o raw só se o CBZ passar no verify_cbz.sh
 ```
 
 **Manutenção da biblioteca**
 
 ```bash
-./scripts/cli/reparar_cbz.sh --audit             # ComicInfo fora de ordem, Volume divergente, Title placeholder
-./scripts/cli/restaurar_cbz.sh --audit <cbz> <backup>
-./scripts/cli/auditar_anos.sh                    # sufixo de ano x series.json/CBZs
-./scripts/cli/acentos.sh --dry-run               # acentuação pt_BR (hunspell)
-./scripts/cli/gerar_series_json.sh --audit       # pastas sem series.json
-./scripts/cli/migrar_pastas.sh --audit           # nome da pasta x series.json
-./scripts/cli/limpar_orfaos.sh --dry-run         # .cbz.tmp, backups e pastas vazias
+./scripts/cli/repair_cbz.sh --audit             # ComicInfo fora de ordem, Volume divergente, Title placeholder
+./scripts/cli/restore_cbz.sh --audit <cbz> <backup>
+./scripts/cli/audit_years.sh                    # sufixo de ano x series.json/CBZs
+./scripts/cli/accents.sh --dry-run               # acentuação pt_BR (hunspell)
+./scripts/cli/generate_series_json.sh --audit       # pastas sem series.json
+./scripts/cli/migrate_folders.sh --audit           # nome da pasta x series.json
+./scripts/cli/clean_orphans.sh --dry-run         # .cbz.tmp, backups e pastas vazias
 ```
 
-Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/migrar) e `--aplicar` (limpar órfãos) exigem caminho ou manifesto explícito. O `acentos.sh` só propõe — a correção passa pelo `reparar_cbz.sh --aplicar` com o manifesto TSV.
+Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/migrar) e `--aplicar` (limpar órfãos) exigem caminho ou manifesto explícito. O `accents.sh` só propõe — a correção passa pelo `repair_cbz.sh --aplicar` com o manifesto TSV.
 
 **Pesquisa e diagnósticos**
 
 ```bash
-./scripts/cli/buscar.sh "consulta"               # busca web da fase de pesquisa
-./scripts/cli/exportar_thinking.sh --latest      # raciocínio, ferramentas e tempos de uma sessão
+./scripts/cli/search.sh "consulta"               # busca web da fase de pesquisa
+./scripts/cli/export_thinking.sh --latest      # raciocínio, ferramentas e tempos de uma sessão
 ```
 
 **Scripts Python diretos**
 
 ```bash
-python3 scripts/pesquisar.py modelo
-python3 scripts/pesquisar.py verificar /mnt/HDD/.../input/Batman\ #007.cbr
+python3 scripts/research.py modelo
+python3 scripts/research.py verificar /mnt/HDD/.../input/Batman\ #007.cbr
 python3 scripts/router.py resolve /mnt/HDD/.../cache/pesquisas/batman_007.json
 python3 scripts/process_cbz.py <arquivo_bruto> <pesquisa.json>
 python3 scripts/trigger_komga_scan.py
@@ -268,22 +268,22 @@ Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infini
 
 ```bash
 # consulta e navegação
-./scripts/cli/ordem.sh comecar "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
-./scripts/cli/ordem.sh baixar  "Batman"           # só o que falta, na ordem
-./scripts/cli/ordem.sh ate lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
-./scripts/cli/ordem.sh gerar                      # index.html (visual), .md e .cbl em .data/ordem/
-./scripts/cli/ordem.sh sync-komga --aplicar       # cria/atualiza as listas no Komga
-./scripts/cli/ordem.sh lacunas                    # trilhas incompletas, propostas, fontes fracas e trilhas que não chegam à era
-./scripts/cli/ordem.sh era                        # cada trilha de personagem x era atual (DC All In): onde parou e o que falta
-./scripts/cli/ordem.sh cobertura "Batman"         # o que do personagem ainda não está em nenhuma trilha
-./scripts/cli/ordem.sh validar                    # consistência dos dados (0 erros obrigatório)
-./scripts/cli/ordem.sh alvos                      # alvos e era atual
-./scripts/cli/ordem.sh completa <alvo>            # marca uma trilha pré-requisito como completa
+./scripts/cli/order.sh comecar "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
+./scripts/cli/order.sh baixar  "Batman"           # só o que falta, na ordem
+./scripts/cli/order.sh ate lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
+./scripts/cli/order.sh gerar                      # index.html (visual), .md e .cbl em .data/ordem/
+./scripts/cli/order.sh sync-komga --aplicar       # cria/atualiza as listas no Komga
+./scripts/cli/order.sh lacunas                    # trilhas incompletas, propostas, fontes fracas e trilhas que não chegam à era
+./scripts/cli/order.sh era                        # cada trilha de personagem x era atual (DC All In): onde parou e o que falta
+./scripts/cli/order.sh cobertura "Batman"         # o que do personagem ainda não está em nenhuma trilha
+./scripts/cli/order.sh validar                    # consistência dos dados (0 erros obrigatório)
+./scripts/cli/order.sh alvos                      # alvos e era atual
+./scripts/cli/order.sh completa <alvo>            # marca uma trilha pré-requisito como completa
 
 # fluxo do @order-planner
-./scripts/cli/ordem.sh novos <cbz>…               # o que não está em trilha nenhuma
-./scripts/cli/ordem.sh aplicar <proposta> --dry-run
-./scripts/cli/ordem.sh aprovar <id>…
+./scripts/cli/order.sh novos <cbz>…               # o que não está em trilha nenhuma
+./scripts/cli/order.sh aplicar <proposta> --dry-run
+./scripts/cli/order.sh aprovar <id>…
 ```
 
 Detalhes, formato dos dados e fluxo pós-pipeline: `docs/reading-order.md`.
@@ -310,7 +310,7 @@ DC Comics/
 
 **Núcleos sem personagem (atuais):** Lanternas, Liga da Justiça, Titãs, Lobo, Caçador de Marte, Katar Hol, Vigilante, Slade Wilson, Vril Dox, Zatanna.
 
-Veja `docs/estrutura-pastas.md` para as regras completas.
+Veja `docs/folder-structure.md` para as regras completas.
 
 ---
 
@@ -324,7 +324,7 @@ Publicadores aceitos: `DC Comics` | `Panini Comics` | `Eaglemoss Collections` | 
 
 O `series.json` gerado pelo pipeline usa o formato Mylar (compatível com Komga). Veja `docs/comicinfo.md` para a estrutura completa.
 
-**Regra importante:** `total_issues` deve ser o total de edições publicadas da série (ComicVine), não a quantidade que o usuário tem na coleção. O arquivo criado automaticamente pela conversão nasce com `null` (desconhecido); preencha quando o total for pesquisado (`gerar_series_json.sh --apply` aceita o campo no manifesto).
+**Regra importante:** `total_issues` deve ser o total de edições publicadas da série (ComicVine), não a quantidade que o usuário tem na coleção. O arquivo criado automaticamente pela conversão nasce com `null` (desconhecido); preencha quando o total for pesquisado (`generate_series_json.sh --apply` aceita o campo no manifesto).
 
 ---
 

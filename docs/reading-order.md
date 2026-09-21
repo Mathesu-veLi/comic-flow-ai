@@ -17,7 +17,7 @@ Small events may still appear as units inside a character track; they never beco
 - A list can only hold books that exist; the order must also list what the user does **not** have yet.
 - A position number cannot say *what must be read first, and from whose story*.
 
-So the order lives outside the CBZs and is published through the Komga API (`ordem.sh sync-komga`).
+So the order lives outside the CBZs and is published through the Komga API (`order.sh sync-komga`).
 
 ## Model (v2): tracks + checkpoints
 
@@ -51,7 +51,7 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 - `status`: `proposto` (written by an agent) → `aprovado` (the user confirmed). `aprovar` refuses units whose only source is `conhecimento geral`.
 - **Completeness rule:** every checkpoint is traced back through *its* track to the true origin, as units in that track. Superman's track must exist from his origin up to the checkpoint; use `@order-planner` with `MODE=backfill`.
 
-## Commands (`scripts/cli/ordem.sh`)
+## Commands (`scripts/cli/order.sh`)
 
 | Command | Does |
 |---|---|
@@ -75,7 +75,7 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 `ordem/alvos.json` carries the era every **character** track must reach: today *DC All In* (since 2024-10; its second act, *DC Next Level*, started 2026-03). Fields: `id`, `nome`, `inicio` (`YYYY-MM`), `fonte` (URLs), `paralelas` (name fragments of parallel continuities, e.g. `absolut` = the Absolute line, which is not a continuation of a character's main track and is listed apart).
 
 - A track **reaches the era** when one of its units has `data` >= `inicio`. A year alone (`2024`) counts as January, so units of the era need `YYYY-MM`.
-- `ordem.sh era` / `lacunas` show where each track stops and which books of the era on disk are in no unit.
+- `order.sh era` / `lacunas` show where each track stops and which books of the era on disk are in no unit.
 - To move a track forward, run `@order-planner` with `MODE=extend` in windows of ~3 years (`FROM` = last unit, follow `NEXT_WINDOW`), approve each proposal, repeat until `era` says it reaches. When the era changes (e.g. a new initiative), edit `era_atual` by hand and the same flow applies again.
 
 ## The visual page (`index.html`)
@@ -101,7 +101,7 @@ One self-contained file (no server, no internet). Home: one card per track with 
 
 ## After the pipeline (orchestrator, optional)
 
-`komga_scan.sh` → ask the user → `ordem.sh novos` → user picks targets → `@order-planner` (one per series group) writes a proposal → user approves → `aplicar` → `aprovar` → `sync-komga` (dry-run, then `--aplicar`) → `gerar`. The agent never edits `ordem/`.
+`komga_scan.sh` → ask the user → `order.sh novos` → user picks targets → `@order-planner` (one per series group) writes a proposal → user approves → `aplicar` → `aprovar` → `sync-komga` (dry-run, then `--aplicar`) → `gerar`. The agent never edits `ordem/`.
 
 ## Sources for research
 
@@ -109,7 +109,7 @@ Curated orders (comicbookreadingorders.com, CBL-ReadingLists/DC) are seed and cr
 
 ## Known limits
 
-- The Komga endpoints (`/api/v1/books`, `/api/v1/readlists`) are used as documented but not exercised against the user's server: if a call is rejected, check `/swagger-ui.html` and adjust `scripts/ordem_komga.py`. Komga cannot show links between lists, so each list holds only the own track; to read across tracks use `ordem.sh comecar "<alvo>"` or `index.html` (prerequisites expanded). The list summary only says where the prerequisites live.
-- Every character track stops long before the current era today (`ordem.sh era` shows where). Extending them is a research job for `@order-planner` `MODE=extend`, not something the scripts can do.
-- Tracks other than Hal Jordan's are still skeletal (Superman has one unit). Run `@order-planner` with `MODE=backfill` per track, review, then `ordem.sh completa <alvo>`.
+- The Komga endpoints (`/api/v1/books`, `/api/v1/readlists`) are used as documented but not exercised against the user's server: if a call is rejected, check `/swagger-ui.html` and adjust `scripts/order_komga.py`. Komga cannot show links between lists, so each list holds only the own track; to read across tracks use `order.sh comecar "<alvo>"` or `index.html` (prerequisites expanded). The list summary only says where the prerequisites live.
+- Every character track stops long before the current era today (`order.sh era` shows where). Extending them is a research job for `@order-planner` `MODE=extend`, not something the scripts can do.
+- Tracks other than Hal Jordan's are still skeletal (Superman has one unit). Run `@order-planner` with `MODE=backfill` per track, review, then `order.sh completa <alvo>`.
 - Several seed units are `proposto`/`conhecimento geral`; verify before approving.

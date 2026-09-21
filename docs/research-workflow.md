@@ -9,18 +9,18 @@ This document defines the step-by-step research protocol the `@issue-researcher`
 Before any web research, the agent has these inputs:
 
 1. **The raw filename** — often contains series name, issue number, and year.
-2. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json`), when present — written by @cover-reader via `gravar_sidecars.sh` after its cover `read`. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it — researchers never read images** (no image `read`, no OCR); the sidecar is the only cover input.
+2. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json`), when present — written by @cover-reader via `write_sidecars.sh` after its cover `read`. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it — researchers never read images** (no image `read`, no OCR); the sidecar is the only cover input.
 3. **Cover lookup** (`cover_lookup.py`) — last resort only, never a default input (see *Using cover lookup results*): its JSON carries `source_urls`, `confidence` and `scan_group_logo`; the `raw_ocr` field it may contain is unusable — OCR is banned for every agent.
 
 ### Badge ↔ filename check
 
-Enforced by @cover-reader + `gravar_sidecars.sh`: badge ≠ the issue number in the filename → `MISMATCH` (wrong-issue cover, no sidecar) or `REEXTRACT` (ad/splash as first page), with a single fix retry; still wrong → the file leaves the batch with an ERROR. If you received a BRIEF for a file, its badge check already passed — never research or fill a JSON from a wrong-issue cover.
+Enforced by @cover-reader + `write_sidecars.sh`: badge ≠ the issue number in the filename → `MISMATCH` (wrong-issue cover, no sidecar) or `REEXTRACT` (ad/splash as first page), with a single fix retry; still wrong → the file leaves the batch with an ERROR. If you received a BRIEF for a file, its badge check already passed — never research or fill a JSON from a wrong-issue cover.
 
 ### Reading a whole batch of covers (2–3 reads — @cover-reader, not you)
 
-`preparar_lote.sh` already extracted every cover, cut the top/bottom bands and stacked them into `montagem_top.jpg` / `montagem_bottom.jpg` (plus `montagem_barcode.jpg` for legitimate editions). @cover-reader does **2–3 `read`s for the batch** (one image per message, labels verified against `MONTAGE_LABELS`) and writes the sidecars — the full procedure lives in `.opencode/skills/cover-reading/SKILL.md`, which is authoritative. Researchers never touch this step.
+`prepare_batch.sh` already extracted every cover, cut the top/bottom bands and stacked them into `montagem_top.jpg` / `montagem_bottom.jpg` (plus `montagem_barcode.jpg` for legitimate editions). @cover-reader does **2–3 `read`s for the batch** (one image per message, labels verified against `MONTAGE_LABELS`) and writes the sidecars — the full procedure lives in `.opencode/skills/cover-reading/SKILL.md`, which is authoritative. Researchers never touch this step.
 
-**Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):** a `read` can return an *earlier* image instead of the requested one — wrong content, wrong dimensions; detection = label/border mismatch. Filename rotation alone does **not** fix it. @cover-reader's recipe, **max 2 retries**: re-run `preparar_lote.sh <same files> --id <new-id>` (fresh directory, fresh pixels) → `read` once; still stale → stop and report the gap. Never burn more reads on the same montage.
+**Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):** a `read` can return an *earlier* image instead of the requested one — wrong content, wrong dimensions; detection = label/border mismatch. Filename rotation alone does **not** fix it. @cover-reader's recipe, **max 2 retries**: re-run `prepare_batch.sh <same files> --id <new-id>` (fresh directory, fresh pixels) → `read` once; still stale → stop and report the gap. Never burn more reads on the same montage.
 
 **Interior pages carry no story title.** Darkseid Club scans of *Asa Noturna* print only the scanlation header (`EDIÇÃO #NNN` + credits) inside — no story-title card (confirmed on #087, #088, #106). Do not spend reads hunting for a printed title: page 1 is a re-print of the cover (Asa Noturna #079–088) and page 2 is often a scan-group ad byte-identical across consecutive issues. Translate fandom `StoryTitle1` instead.
 
@@ -59,7 +59,7 @@ Key decisions at this step:
 > **Fandom dates are cover dates, not on-sale dates.** The `Day`/`Month`/`Year` fields in the dc.fandom issue wikitext are the **cover date** (e.g. *Nightwing* #111: cover 20/04/2024, on-sale 20/02/2024; #118: cover 16/12/2024, on-sale 16/10/2024). Existing research JSONs in this library use the fandom value for `year`/`month`, so **keep using it** for a series mid-run, but note the real release date in `notas` when it differs (VerseDB, dc.com previews and review dates give the on-sale date). Two consecutive issues may legitimately share the same cover month (#118 and #119 both 12/2024) — that is a real DC double-ship, not a data error.
 
 - **Is it a series or a one-shot?** If the publisher released (or plans) multiple numbered volumes, it is a series. Otherwise, one-shot.
-- **Who is the nucleus and character?** See `estrutura-pastas.md`. For `Lanternas`, `personagem` is still required (it goes into `characters`, `tags`, `mainchar`, and `series.json`), but it does **not** create a character subfolder — series go directly under `Lanternas/`. For other Lanternas multi-character works, pick the character with the most narrative focus.
+- **Who is the nucleus and character?** See `folder-structure.md`. For `Lanternas`, `personagem` is still required (it goes into `characters`, `tags`, `mainchar`, and `series.json`), but it does **not** create a character subfolder — series go directly under `Lanternas/`. For other Lanternas multi-character works, pick the character with the most narrative focus.
 - **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an independent series? → `crossover: true`.
 - **Is the series ongoing or ended?** Set `status` accordingly.
 
@@ -84,7 +84,7 @@ Key decisions at this step:
 - Must be 4 digits and **not earlier than `volume`**.
 - If the series began and ended in the same year, `year_end == volume` → folder becomes `(YYYY)`.
 - Leave `year_end` **empty** when `status` is `"Continuing"` (validator rejects it there).
-- **Never bend `year_end` to fit an existing folder.** If the library already holds the series under a suffix that disagrees with the run you just researched (e.g. `Superman (1987-2002)` while fandom has Superman Vol 2 running 1987–2006), the **folder** is what is wrong: keep the researched `year_end` and fix the folder with `migrar_pastas.sh` (see `docs/estrutura-pastas.md` → "Corrigindo uma pasta retroativamente"). Conforming the JSON to a stale folder stores wrong data permanently and re-splits the series on the next issue that arrives.
+- **Never bend `year_end` to fit an existing folder.** If the library already holds the series under a suffix that disagrees with the run you just researched (e.g. `Superman (1987-2002)` while fandom has Superman Vol 2 running 1987–2006), the **folder** is what is wrong: keep the researched `year_end` and fix the folder with `migrate_folders.sh` (see `docs/folder-structure.md` → "Corrigindo uma pasta retroativamente"). Conforming the JSON to a stale folder stores wrong data permanently and re-splits the series on the next issue that arrives.
 
 Where to look: the "Publication Dates" line on comics.org / dc.fandom.com series page, or the last issue's entry on Comic Vine.
 
@@ -154,7 +154,7 @@ Sources for `title` (in order of preference):
 
 Rules:
 - Never leave `title` in English when a Portuguese form exists (translated splash, official BR edition, or a faithful translation of the original).
-- **Enforced:** `validar_json.sh` rejects an untranslated `title` (English-only words, or ≥50% of the words outside the pt_BR dictionary) and the batch cannot convert until it is fixed. The only escape hatch for a title that genuinely is English (proper noun, brand, untranslatable arc name) is this note in `notas`: `Título em inglês mantido: '<motivo>'`.
+- **Enforced:** `validate_json.sh` rejects an untranslated `title` (English-only words, or ≥50% of the words outside the pt_BR dictionary) and the batch cannot convert until it is fixed. The only escape hatch for a title that genuinely is English (proper noun, brand, untranslatable arc name) is this note in `notas`: `Título em inglês mantido: '<motivo>'`.
 - Keep series/arc chapter markers in Portuguese (`Parte 1`, `Capítulo Um`), not `Part 1` / `Chapter One`.
 - `writer` contains only writers. Never mix with pencillers.
 - If credits are not found after checking both sources, leave fields empty. Never invent credits.
@@ -182,7 +182,7 @@ Coleta: <Série original> (ano) #N1-#N2
 
 Multiple series comma-separated (`Coleta: Green Lantern (1960) #76-#80, The Flash (1959) #217-#219`); the first entry carries `#N1` when issues are involved — the TPB `number` ordering (Step 1) parses it. **Research the collected content first, never invent it**: (1) guiadosquadrinhos.com (403 → `websearch` snippets), (2) the volume's editorial page (Panini/Eaglemoss/DC), (3) the Amazon/product synopsis of that exact volume (`websearch`), (4) fandom/League of Comic Geeks contents list. If the exact content still cannot be confirmed, register in `notas`: `Coleta não confirmada: <motivo>`.
 
-**Scans are exempt** — a scan is a rip of a foreign edition; detection is the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename (invariant: every scan carries `publisher: "DC Comics"`, the original US publisher — a Brazilian publisher proves non-scan, `DC Comics` alone proves nothing). **`validar_json.sh` enforces the line**: a collected, non-scan summary without `Coleta:` (and without the escape nota) blocks validation and conversion.
+**Scans are exempt** — a scan is a rip of a foreign edition; detection is the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename (invariant: every scan carries `publisher: "DC Comics"`, the original US publisher — a Brazilian publisher proves non-scan, `DC Comics` alone proves nothing). **`validate_json.sh` enforces the line**: a collected, non-scan summary without `Coleta:` (and without the escape nota) blocks validation and conversion.
 
 Never leave `summary` empty. Never use a summary shorter than 30 characters.
 
@@ -199,8 +199,8 @@ Sources:
 Rules:
 - `characters`: major characters with speaking roles or plot relevance. **Always use real names** (e.g., `"Bruce Wayne, Selina Kyle"`). No codenames, no parenthetical format. **Never mix codename + real name** for the same character — if `Bruce Wayne` is listed, do NOT also list `Batman`.
 - `tags`: **all characters from `characters` (real names)** + supporting characters, locations, organizations, key concepts. Tags CAN repeat characters from Characters — Komga does not index the `Characters` field, so every searchable character must appear in Tags too. Use consistent Portuguese accentuation (e.g., `Caçador de Marte`, not `Cacador de Marte`).
-  **Never put a title in `tags`** — neither the issue's own `title` nor its story-arc name (`A Noite dos Homens-Monstro`, `O Intocável`, `Tecnologia de Ponta` …). Tags are for bulk-searchable *entities* (people, teams, places, organizations, concepts); titles live in `title` (+ `Título original` in `notas`). `validar_json.sh` rejects a tag that is (or contains) the issue title.
-  **Never put an EVENT name in `tags` either** — not the PT canonical, not the English original, not an alias (`Hora Zero`, `Zero Hour`, `Brightest Day`, `Year of the Villain: Doom Rising`, `Green Lantern: Emerald Twilight` …). Events go in `storyarc` (or nowhere); `pesquisar.py::_validate` rejects them against `EVENT_TAG_DENY` (`scripts/constants.py`).
+  **Never put a title in `tags`** — neither the issue's own `title` nor its story-arc name (`A Noite dos Homens-Monstro`, `O Intocável`, `Tecnologia de Ponta` …). Tags are for bulk-searchable *entities* (people, teams, places, organizations, concepts); titles live in `title` (+ `Título original` in `notas`). `validate_json.sh` rejects a tag that is (or contains) the issue title.
+  **Never put an EVENT name in `tags` either** — not the PT canonical, not the English original, not an alias (`Hora Zero`, `Zero Hour`, `Brightest Day`, `Year of the Villain: Doom Rising`, `Green Lantern: Emerald Twilight` …). Events go in `storyarc` (or nowhere); `research.py::_validate` rejects them against `EVENT_TAG_DENY` (`scripts/constants.py`).
   **Never put an ERA name in `tags`** — the era already lives in `seriesgroup`; a tag like `Renascimento`, `Dawn of DC`, `Alvorecer DC`, `Infinite Frontier` or `Pós-Crise` is redundant. Rejected against `SERIESGROUP_TAG_DENY` (`scripts/constants.py`).
 - `mainchar`: the single most prominent character or team. **Use codename** (e.g., `"Batman"`, not `"Bruce Wayne"`).
 
@@ -222,9 +222,9 @@ Goal: fill `gtin` if found.
 
 **Scans skip this step entirely.** If the file comes from a scan group (Darkseid Club, HQsOnline, GibiHQ, Zona Fantasma, Os Impossíveis…) it is a rip of a foreign edition, not a product you can identify by barcode: **no barcode page reads, no ISBN/ASIN/GTIN web lookups** — write `gtin: ""` plus a one-line `notas` ("scan sem contracapa/código de barras") and move on. Only a **legitimate Brazilian edition** (Panini, Eaglemoss, Editora Abril, or any other licensed BR printing) is worth researching, because there the EAN/ISBN identifies your actual product.
 
-**Barcode reads belong to @cover-reader:** `preparar_lote.sh` builds one `montagem_barcode.jpg` per batch (legitimate editions only), @cover-reader reads it once and the digits land in each file's cover sidecar. Researchers never read images. When a sidecar barcode is missing or fails the check digit: try one web source, then leave `""`. Do not spend more effort chasing digits.
+**Barcode reads belong to @cover-reader:** `prepare_batch.sh` builds one `montagem_barcode.jpg` per batch (legitimate editions only), @cover-reader reads it once and the digits land in each file's cover sidecar. Researchers never read images. When a sidecar barcode is missing or fails the check digit: try one web source, then leave `""`. Do not spend more effort chasing digits.
 
-**Accepted value** (enforced by `validar_json.sh` → `pesquisar.py::_validate`):
+**Accepted value** (enforced by `validate_json.sh` → `research.py::_validate`):
 
 - **13 digits** — EAN-13 / ISBN-13 (Brazilian editions, books, Panini/Eaglemoss)
 - **12 digits** — UPC-A (American single issues)
@@ -276,7 +276,7 @@ Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **or
 - **Fill it even when this batch (or this series) is the only part of the event you have downloaded.** Example: the event spans *Novos Titãs* #5–6, *Asa Noturna* #10 and *Batman* #3, and only the Asa Noturna issue is in the input → it still gets `storyarc` filled. That string is what lets the missing issues be downloaded later and tagged with the exact same value.
 - **One canonical spelling.** The value must be byte-identical across every series involved (same case, accents and wording), so `storyarc` acts as a join key. Record the original/English name and the source in `notas`.
 - **Verify before filling — never assume.** Confirm from a reading order, the fandom `Event` field or an official event table that the issue is a genuine part/tie-in of a multi-series event (not merely published while the event ran) and that the story really leaves its own series. If the evidence is only "published during the event", leave it empty.
-- **Do not confuse with Case 1** (`docs/estrutura-pastas.md`): titles with two co-protagonists (e.g. *Batman e Superman*) get their own folder under `_crossovers/` and `"crossover": true` — that is a series, not a `storyarc`.
+- **Do not confuse with Case 1** (`docs/folder-structure.md`): titles with two co-protagonists (e.g. *Batman e Superman*) get their own folder under `_crossovers/` and `"crossover": true` — that is a series, not a `storyarc`.
 - **Standalone issues and single-series arcs** → `storyarc` empty. Never invent an event name just to fill the field.
 - **A tie-in that is its own series** (its `Series` name already contains the event name, e.g. `Terrores dos Cavaleiros: Asa Noturna`, `Batman: Contagio` as a solo mini) → `storyarc` empty: the folder/series already groups it, and a reading list mirroring one single series is noise. This overrides "fill it even when only one series is downloaded" — that rule is for tie-ins **inside regular series** (e.g. an `Asa Noturna` issue of Knight Terrors).
 - **Collected editions qualify too when they are the event's content on disk.** A TPB/Omnibus/Graphic Novel that compiles the event (or foundational issues readers need for it) keeps `storyarc` filled — the reading list must stay complete even when the event only exists in the library as a compiled volume (e.g. the *Zero Hora* TPB, *Flash de Dois Mundos* #123 and *Lanterna Verde* #040 inside the *Crise nas Infinitas Terras* list). All other rules (registry, byte-identical, no `Tags`) apply unchanged.
@@ -285,7 +285,7 @@ Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **or
 
 ## Validation before submitting
 
-Before calling `pesquisar.py validar`, verify:
+Before calling `research.py validar`, verify:
 
 - [ ] `filename` follows the standardized pattern (`Serie #NNN`, zero-padded, no scan group names, no original filename fragments)
 - [ ] `serie` is in Portuguese (not the English original title)
@@ -303,10 +303,10 @@ Before calling `pesquisar.py validar`, verify:
 - [ ] At least one URL in `fontes`
 - [ ] `nucleo` and `personagem` match the folder structure rules
 
-After batch validation passes, the **orchestrator** converts the batch with `converter_lote.sh` (which runs, per file, the equivalent of):
+After batch validation passes, the **orchestrator** converts the batch with `convert_batch.sh` (which runs, per file, the equivalent of):
 
 ```bash
-./scripts/cli/converter_cbz.sh "<raw_file>" "<pesquisa.json>"
+./scripts/cli/convert_cbz.sh "<raw_file>" "<pesquisa.json>"
 ```
 
 `ERRO: Já processado` means the CBZ already exists — skip and continue. Any other converter failure is a batch error to report; do not leave a validated JSON unconverted unless conversion itself failed. The orchestrator only verifies CBZs, deletes raws, and triggers `komga_scan.sh` after all batches return.
@@ -329,7 +329,7 @@ O `series.json` criado automaticamente pelo pipeline usa o formato Mylar (compat
 | Batman - Asilo do Coringa I (2008) | 5 | Minisserie de 5 edições |
 
 **Errado:** `total_issues` com a quantidade de CBZs que o usuário tem.
-**Correto:** `total_issues` com o total de edições já publicadas da série. A conversão grava `null` quando o total é desconhecido; use `gerar_series_json.sh --apply` (campo `total_issues` do manifesto) para completá-lo.
+**Correto:** `total_issues` com o total de edições já publicadas da série. A conversão grava `null` quando o total é desconhecido; use `generate_series_json.sh --apply` (campo `total_issues` do manifesto) para completá-lo.
 
 ### `status`
 
@@ -338,7 +338,7 @@ O `series.json` criado automaticamente pelo pipeline usa o formato Mylar (compat
 
 `year_end` acompanha o `status`: preenchido quando `Ended`, vazio quando `Continuing`. É ele que decide se a pasta vira `Nome (YYYY-YYYY)` ou `Nome (YYYY)` (quando início e fim são o mesmo ano).
 
-Se uma pasta existente discordar do período pesquisado no fandom, **a errada é a pasta** — mantenha o `year_end` pesquisado e corrija a pasta com `migrar_pastas.sh` (nunca o contrário).
+Se uma pasta existente discordar do período pesquisado no fandom, **a errada é a pasta** — mantenha o `year_end` pesquisado e corrija a pasta com `migrate_folders.sh` (nunca o contrário).
 
 ### Nomes em português
 
