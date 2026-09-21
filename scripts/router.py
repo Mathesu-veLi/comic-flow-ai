@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config  # noqa: E402
 
-from scripts import biblioteca as bib  # noqa: E402
+from scripts import library as bib # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -290,7 +290,7 @@ def resolve(pesquisa: dict) -> dict:
 
     Read-only by design: this never creates a folder. `nova_serie` is derived
     from the filesystem, so a resolve that pre-created the destination folder
-    (e.g. a resolver_destino.sh preflight) would make a later conversion see
+    (e.g. a resolve_target.sh preflight) would make a later conversion see
     `nova_serie: false` and skip series.json creation. The destination folder
     is created by process_cbz.py Step 9, at the moment the CBZ is moved.
     """

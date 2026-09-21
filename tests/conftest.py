@@ -75,5 +75,5 @@ def valid():
 
 @pytest.fixture
 def errors():
-    from scripts.pesquisar import _validate
+    from scripts.research import _validate
     return _validate

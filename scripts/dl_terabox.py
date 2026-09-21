@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, urlparse
 
 from scripts import constants as C
 from scripts.cli.progress import log
-from scripts.dl_comum import DownloadError, redact, sanitize, stem_of
+from scripts.dl_common import DownloadError, redact, sanitize, stem_of
 
 APP_ID = "250528"
 BASE = "https://www.terabox.app"
@@ -159,7 +159,7 @@ def scan(share_info: dict, tokens: dict, surl: str, dir_override: str = "", sess
         entries, root_dir = share_info.get("list") or [], ""
         if not entries:
             raise DownloadError("não consegui descobrir a pasta raiz da share — informe --dir <pasta>", retry=False)
-    from scripts.fila import EXTS
+    from scripts.download_queue import EXTS
     remotes, skipped, seen = [], [], set()
     stack = [(e, root_dir) for e in entries]
     while stack:

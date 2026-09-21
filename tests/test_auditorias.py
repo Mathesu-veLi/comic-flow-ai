@@ -8,9 +8,9 @@ import zipfile
 import pytest
 from PIL import Image, ImageDraw
 
-from scripts import auditar_duplicatas as dup
-from scripts import auditar_lacunas as lac
-from scripts import biblioteca as bib
+from scripts import audit_duplicates as dup
+from scripts import audit_gaps as lac
+from scripts import library as bib
 
 
 # ---------------------------------------------------------------- helpers

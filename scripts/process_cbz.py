@@ -17,7 +17,7 @@ from xml.etree import ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import scripts.router as router
-import scripts.pesquisar as pesquisar
+import scripts.research as research
 from scripts.logger import get_logger
 from scripts.constants import Status
 
@@ -325,7 +325,7 @@ def process(raw_file, json_path):
     log.step("Step 1 — Validating research JSON")
     with open(json_path) as f:
         pesquisa = json.load(f)
-    errors = pesquisar._validate(pesquisa)
+    errors = research._validate(pesquisa)
     if errors:
         raise RuntimeError("JSON inválido:\n" + "\n".join(errors))
     log.ok("JSON valid")
@@ -382,7 +382,7 @@ def process(raw_file, json_path):
 
     # Step 10: series.json
     # Idempotent, and deliberately NOT gated on `nova_serie`: resolve() may
-    # already have been called for this JSON (resolver_destino.sh preflight),
+    # already have been called for this JSON (resolve_target.sh preflight),
     # which used to leave the folder existing and silently skip this step.
     # `_oneshots` / `_crossovers` are not series folders — no series.json there.
     is_special = os.path.basename(os.path.normpath(series_folder)) in {"_oneshots", "_crossovers"}

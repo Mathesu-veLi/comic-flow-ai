@@ -5,16 +5,16 @@
 #   pip install -r requirements.txt
 
 Pillow>=10.0.0          # image processing: EXIF fix, JPEG conversion, sequential rename
-pypdf>=4.0.0            # PDF page count (extrair_pagina.py --info / page addressing)
+pypdf>=4.0.0            # PDF page count (extract_page.py --info / page addressing)
 pdf2image>=1.16.0       # PDF page extraction (requires poppler on the system)
-curl_cffi>=0.7.0        # baixar.sh: MediaFire/4shared/TeraBox with a real browser TLS fingerprint
-spylls>=0.1.7           # pure-Python hunspell — pt_BR dictionary (acentos.sh, pesquisar.py title check)
+curl_cffi>=0.7.0        # download.sh: MediaFire/4shared/TeraBox with a real browser TLS fingerprint
+spylls>=0.1.7           # pure-Python hunspell — pt_BR dictionary (accents.sh, research.py title check)
 
 # System dependencies (install via pacman on CachyOS / Arch):
 #   sudo pacman -S unrar poppler hunspell-pt-br
 # hunspell-pt-br ships /usr/share/hunspell/pt_BR.{dic,aff}, without which
-# acentos.sh has no dictionary and pesquisar.py skips its English-title check.
+# accents.sh has no dictionary and research.py skips its English-title check.
 #
-# Download por link (baixar.sh) also needs, on the system:
+# Download por link (download.sh) also needs, on the system:
 #   sudo pacman -S megatools aria2
 # megatools (megadl) -> Mega links; aria2 (aria2c) -> TeraBox shares.

@@ -6,7 +6,7 @@ import html
 import re
 
 from scripts import constants as C
-from scripts.dl_comum import DownloadError, cf_get, stream_to_part
+from scripts.dl_common import DownloadError, cf_get, stream_to_part
 
 LINK_RE = re.compile(r"https?://(?:[\w-]+\.)?4shared\.com/(?:download|get)/[^\"'\s<>]+")
 

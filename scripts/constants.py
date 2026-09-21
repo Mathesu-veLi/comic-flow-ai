@@ -71,7 +71,7 @@ COLLECTED_FORMATS = {
 #   * valor fora do registro → erro de validação. Se o evento for legítimo e
 #     multi-série, adicione o canônico aqui (é o único lugar que muda).
 #
-# Use em scripts/pesquisar.py::_validate (anti-drift de join key: o valor precisa
+# Use em scripts/research.py::_validate (anti-drift de join key: o valor precisa
 # ser byte-idêntico em todas as séries envolvidas).
 STORYARC_EVENTS: dict[str, tuple[str, ...]] = {
     # --- eventos clássicos DC (canônico PT-BR) -----------------------------
@@ -158,7 +158,7 @@ STORYARC_TAG_DENY: tuple[str, ...] = (
 def _tag_norm(s: str) -> str:
     return " ".join(str(s).replace("&", "and").split()).casefold()
 
-# Conjunto para o validador (pesquisar._validate): canônicos + aliases do
+# Conjunto para o validador (research._validate): canônicos + aliases do
 # registro + "Evento DC: <canônico>" + a lista negra acima.
 EVENT_TAG_DENY: set[str] = (
     {_tag_norm(c) for c in STORYARC_CANONICAL.values()}
@@ -185,7 +185,7 @@ SERIESGROUP_TAG_DENY_SET: set[str] = {
 }
 
 # ---------------------------------------------------------------------------
-# Download por link (scripts/baixar.py) — only these hosts are ever contacted.
+# Download por link (scripts/download.py) — only these hosts are ever contacted.
 # Key = registrable domain (subdomains match too); value = handler name.
 # ---------------------------------------------------------------------------
 DOWNLOAD_HOSTS = {

@@ -1,4 +1,4 @@
-"""Regression tests for scripts/pesquisar.py::_validate — one test per business rule.
+"""Regression tests for scripts/research.py::_validate — one test per business rule.
 Each test mutates a known-good JSON and asserts the specific error appears (or not)."""
 
 import pytest
@@ -7,7 +7,7 @@ from conftest import gtin13
 
 
 def _has_pt_dict() -> bool:
-    from scripts.pesquisar import _pt_dictionary
+    from scripts.research import _pt_dictionary
     return _pt_dictionary() is not None
 
 

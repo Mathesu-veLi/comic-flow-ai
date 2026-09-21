@@ -8,8 +8,8 @@ import subprocess
 import tempfile
 
 from scripts import constants as C
-from scripts.dl_comum import DownloadError, downloads_dir
-from scripts.dl_fonte import mega_parts
+from scripts.dl_common import DownloadError, downloads_dir
+from scripts.dl_source import mega_parts
 
 HINT = "megadl não encontrado — instale: sudo pacman -S megatools"
 

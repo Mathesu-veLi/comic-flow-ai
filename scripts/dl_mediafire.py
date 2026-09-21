@@ -9,7 +9,7 @@ import re
 
 from scripts import constants as C
 from scripts.cli.progress import log
-from scripts.dl_comum import DownloadError, cf_get, stream_to_part
+from scripts.dl_common import DownloadError, cf_get, stream_to_part
 
 CDN_RE = re.compile(r'href="(https?://download[^"]+)"')
 

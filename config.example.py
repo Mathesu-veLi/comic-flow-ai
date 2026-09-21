@@ -23,7 +23,7 @@ KOMGA_BASE_URL   = "http://localhost:25600"
 KOMGA_API_KEY    = ""
 KOMGA_LIBRARY_ID = ""
 
-# TeraBox login cookie `ndus` (only for `baixar.sh` with a TeraBox share link).
+# TeraBox login cookie `ndus` (only for `download.sh` with a TeraBox share link).
 # Browser: log in to TeraBox -> DevTools -> Application -> Cookies -> copy `ndus`.
 # The environment variable NDUS is the fallback when this is empty. Never commit it.
 TERABOX_NDUS = ""
