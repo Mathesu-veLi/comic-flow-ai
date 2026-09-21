@@ -79,8 +79,8 @@ def test_batch_never_exceeds_ten(fake_config, capsys):
 def test_errors_block_after_two_failures_and_retry_flag(fake_config, capsys):
     add(fake_config, "Asa Noturna #001 (2021).cbz")
     add(fake_config, "Batman #001 (2020).cbz")
-    download_queue.cmd_erro("Asa Noturna #001 (2021).cbz", "badge mismatch")
-    download_queue.cmd_erro("Asa Noturna #001 (2021).cbz", "badge mismatch")
+    download_queue.cmd_error("Asa Noturna #001 (2021).cbz", "badge mismatch")
+    download_queue.cmd_error("Asa Noturna #001 (2021).cbz", "badge mismatch")
     capsys.readouterr()
     download_queue.cmd_proximo(10, False)
     assert "GRUPO: Batman" in capsys.readouterr().out
@@ -93,7 +93,7 @@ def test_errors_block_after_two_failures_and_retry_flag(fake_config, capsys):
 
 def test_errors_for_vanished_files_are_forgotten(fake_config):
     path = add(fake_config, "Asa Noturna #001 (2021).cbz")
-    download_queue.cmd_erro(path, "x")
+    download_queue.cmd_error(path, "x")
     os.remove(path)
     download_queue.snapshot()
     assert download_queue.load_errors() == {}

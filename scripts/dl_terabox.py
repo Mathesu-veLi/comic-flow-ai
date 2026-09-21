@@ -199,7 +199,7 @@ def resolve_names(remotes: list) -> None:
             r.stem = sanitize(f"{r.stem} [{r.fs_id}]")
 
 
-def abrir(url: str, dir_override: str = "", session_factory=None) -> Share:
+def open_file(url: str, dir_override: str = "", session_factory=None) -> Share:
     """Everything up to the file list. Raises DownloadError (retry=False when retrying is pointless)."""
     surl = extract_surl(url)
     if not surl:
@@ -283,7 +283,7 @@ def download_aria2(dlink: str, part: str, label: str = "") -> None:
         raise DownloadError(f"aria2c falhou (código {proc.returncode}){': ' + tail[:140] if tail else ''}")
 
 
-def baixar(share: Share, remote: Remote, part: str, label: str = "", verbose: bool = False) -> None:
+def download(share: Share, remote: Remote, part: str, label: str = "", verbose: bool = False) -> None:
     dlink = get_dlink(share, remote.fs_id)
     if verbose:
         log(f"  [dlink] obtido para fs_id={remote.fs_id}")

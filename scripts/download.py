@@ -74,7 +74,7 @@ def plan_page(text: str, args) -> tuple:
 
 
 def plan_terabox(url: str, args) -> tuple:
-    share = dl_terabox.abrir(url, args.dir or "")
+    share = dl_terabox.open_file(url, args.dir or "")
     indir = K.input_dir()
     rows = []
     for r in share.remotes:
@@ -111,13 +111,13 @@ def _download_one(row: dict, share, indir: str, verbose: bool) -> str:
 
     def attempt():
         if host == "mediafire":
-            dl_mediafire.baixar(url, part, label, verbose=verbose)
+            dl_mediafire.download(url, part, label, verbose=verbose)
         elif host == "4shared":
-            dl_4shared.baixar(url, part, label, verbose=verbose)
+            dl_4shared.download(url, part, label, verbose=verbose)
         elif host == "mega":
-            dl_mega.baixar(url, part, label, verbose=verbose)
+            dl_mega.download(url, part, label, verbose=verbose)
         elif host == "terabox":
-            dl_terabox.baixar(share, row["remote"], part, label, verbose=verbose)
+            dl_terabox.download(share, row["remote"], part, label, verbose=verbose)
         else:
             raise K.DownloadError(f"host sem suporte: {host}", retry=False)
         try:

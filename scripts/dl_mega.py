@@ -18,7 +18,7 @@ def requires():
     return None if shutil.which("megadl") else HINT
 
 
-def baixar(url: str, part: str, label: str = "", verbose: bool = False) -> None:
+def download(url: str, part: str, label: str = "", verbose: bool = False) -> None:
     ident = mega_parts(url)
     if not ident:
         if "/folder/" in url or "#F!" in url:

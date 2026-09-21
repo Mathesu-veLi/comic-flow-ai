@@ -186,7 +186,7 @@ def cmd_proximo(n: int, retry: bool, only_stems: set | None = None) -> int:
     return 0
 
 
-def cmd_erro(name: str, motivo: str) -> int:
+def cmd_error(name: str, motivo: str) -> int:
     errs = load_errors()
     name = os.path.basename(name)
     cur = errs.get(name, {"tentativas": 0})
@@ -249,7 +249,7 @@ def main() -> None:
         n = int(rest[rest.index("--n") + 1]) if "--n" in rest else 10
         rc = cmd_proximo(n, "--retentar" in rest, only)
     elif cmd == "erro" and len(rest) >= 2:
-        rc = cmd_erro(rest[0], " ".join(rest[1:]))
+        rc = cmd_error(rest[0], " ".join(rest[1:]))
     elif cmd == "limpar-erros":
         save_errors({})
         print("erros limpos")

@@ -145,7 +145,7 @@ def test_finalize_extension_follows_content(tmp_path):
 def test_space_guard_blocks_before_downloading(cfg, monkeypatch, capsys):
     monkeypatch.setattr(K, "free_mb", lambda d: 5.0)
     called = []
-    monkeypatch.setattr(dl_mediafire, "baixar", lambda *a, **k: called.append(1))
+    monkeypatch.setattr(dl_mediafire, "download", lambda *a, **k: called.append(1))
     assert download.main([FIXTURE]) == 1
     assert "pouco espaço livre" in capsys.readouterr().out and called == []
 
@@ -173,19 +173,19 @@ def test_mediafire_cdn_and_stream(tmp_path):
         assert url == "https://download1.mediafire.com/x/y.cbr?a=1&b=2" and kw.get("stream") is True
         return Resp(body=RAR)
     part = str(tmp_path / "n.part")
-    dl_mediafire.baixar("http://www.mediafire.com/file/ID/n.cbr", part, get=get)
+    dl_mediafire.download("http://www.mediafire.com/file/ID/n.cbr", part, get=get)
     assert open(part, "rb").read() == RAR
 
 
 def test_mediafire_page_without_cdn_link_is_error(tmp_path):
     with pytest.raises(K.DownloadError, match="CDN"):
-        dl_mediafire.baixar("u", str(tmp_path / "p"), get=lambda u, **k: Resp(text="<html>gone</html>"))
+        dl_mediafire.download("u", str(tmp_path / "p"), get=lambda u, **k: Resp(text="<html>gone</html>"))
 
 
 def test_mega_missing_binary_hint(monkeypatch, tmp_path):
     monkeypatch.setattr("shutil.which", lambda n: None)
     with pytest.raises(K.DownloadError, match="pacman -S megatools") as e:
-        dl_mega.baixar("https://mega.nz/file/AbCdEf12#KeyKey", str(tmp_path / "p"))
+        dl_mega.download("https://mega.nz/file/AbCdEf12#KeyKey", str(tmp_path / "p"))
     assert e.value.retry is False
 
 
@@ -201,7 +201,7 @@ def test_mega_downloads_in_temp_dir_and_moves(cfg, monkeypatch, tmp_path):
         return R()
     monkeypatch.setattr("subprocess.run", fake_run)
     part = str(tmp_path / "n.part")
-    dl_mega.baixar("https://mega.co.nz/#!AbCdEf12!KeyKeyKey", part)
+    dl_mega.download("https://mega.co.nz/#!AbCdEf12!KeyKeyKey", part)
     assert open(part, "rb").read() == RAR
     assert os.listdir(os.path.join(cfg.DATA_DIR, "downloads")) == []   # temp dir removed
 
@@ -212,10 +212,10 @@ def test_4shared_best_effort(tmp_path):
             return Resp(text='<a href="https://www.4shared.com/download/abc/x.cbr">go</a>')
         return Resp(body=RAR)
     p = str(tmp_path / "p")
-    dl_4shared.baixar("https://www.4shared.com/rar/abc/x.html", p, get=get)
+    dl_4shared.download("https://www.4shared.com/rar/abc/x.html", p, get=get)
     assert os.path.getsize(p) == len(RAR)
     with pytest.raises(K.DownloadError, match="não validado"):
-        dl_4shared.baixar("u", p, get=lambda u, **k: Resp(text="nada"))
+        dl_4shared.download("u", p, get=lambda u, **k: Resp(text="nada"))
 
 
 # ------------------------------------------------------------------ download.main: skip / resume
@@ -232,7 +232,7 @@ def fake_mediafire(fail=()):
 
 def test_download_then_resume(cfg, monkeypatch, capsys):
     fake, calls = fake_mediafire(fail={"Asa Noturna #005 (2016)"})
-    monkeypatch.setattr(dl_mediafire, "baixar", fake)
+    monkeypatch.setattr(dl_mediafire, "download", fake)
     assert download.main([FIXTURE]) == 2
     out = capsys.readouterr().out
     assert "RESUMO: ok 5 · pulados 0 · falhas 1" in out and "[ERRO] Asa Noturna #005 (2016): HTTP 500" in out
@@ -243,7 +243,7 @@ def test_download_then_resume(cfg, monkeypatch, capsys):
     assert state["itens"]["Asa Noturna #005 (2016)"]["estado"] == "falha"
     # second run: only the failed one is fetched
     fake2, calls2 = fake_mediafire()
-    monkeypatch.setattr(dl_mediafire, "baixar", fake2)
+    monkeypatch.setattr(dl_mediafire, "download", fake2)
     assert download.main([FIXTURE]) == 0
     out = capsys.readouterr().out
     assert calls2 == ["Asa Noturna #005 (2016)"] and "RESUMO: ok 1 · pulados 5 · falhas 0" in out
@@ -252,9 +252,9 @@ def test_download_then_resume(cfg, monkeypatch, capsys):
 
 
 def test_html_response_is_rejected_and_not_kept(cfg, monkeypatch, capsys):
-    def html_dl(url, part, label="", get=None, verbose=False):
+    def html_download(url, part, label="", get=None, verbose=False):
         open(part, "wb").write(b"<html>" + b"x" * 3000)
-    monkeypatch.setattr(dl_mediafire, "baixar", html_dl)
+    monkeypatch.setattr(dl_mediafire, "download", html_download)
     assert download.main([FIXTURE, "--ids", "1"]) == 2
     assert "HTML" in capsys.readouterr().out and os.listdir(cfg.INPUT_DIR) == []
 
@@ -269,7 +269,7 @@ def make_lib(cfg, folder, *files):
 def test_preskip_uses_volume_not_just_number(cfg, monkeypatch, capsys):
     make_lib(cfg, "Asa Noturna (1996-2009)", "Asa Noturna #001.cbz", "Asa Noturna #022.cbz")
     fake, calls = fake_mediafire()
-    monkeypatch.setattr(dl_mediafire, "baixar", fake)
+    monkeypatch.setattr(dl_mediafire, "download", fake)
     assert download.main([FIXTURE, "--dry-run"]) == 0
     assert "pular 0" in capsys.readouterr().out          # other volume must not cause a skip
     make_lib(cfg, "Asa Noturna (2016-)", "Asa Noturna #01.cbz", "Asa Noturna #039.cbz")
@@ -372,7 +372,7 @@ def test_terabox_pagination_recursion_filter_and_collisions(cfg, monkeypatch):
     root = [entry("1", "comics", isdir="1", path="/comics")]
     tree["/comics"] = big + [entry("2", "Extras", isdir="1", path="/comics/Extras")]
     sess = tb_setup(monkeypatch, tree, root)
-    share = T.abrir("https://terabox.com/s/1AbC123")
+    share = T.open_file("https://terabox.com/s/1AbC123")
     assert ("/comics", "1") in sess.list_calls and ("/comics", "2") in sess.list_calls   # paginated
     assert ("/comics/Extras/Fundo", "1") in sess.list_calls                                # recursed
     assert len(share.remotes) == 130 + 1 + 1
@@ -388,16 +388,16 @@ def test_terabox_pagination_recursion_filter_and_collisions(cfg, monkeypatch):
 def test_terabox_dir_override_and_root_required(cfg, monkeypatch):
     sess = tb_setup(monkeypatch, {"/pasta": [entry("1", "A #01.cbr")]}, root=[])
     with pytest.raises(K.DownloadError, match="--dir") as e:
-        T.abrir("https://terabox.com/s/1AbC123")
+        T.open_file("https://terabox.com/s/1AbC123")
     assert e.value.retry is False
-    share = T.abrir("https://terabox.com/s/1AbC123", dir_override="/pasta")
+    share = T.open_file("https://terabox.com/s/1AbC123", dir_override="/pasta")
     assert [r.stem for r in share.remotes] == ["A #01"] and sess.list_calls == [("/pasta", "1")]
 
 
 def test_terabox_empty_cookie_is_clear_error(cfg, monkeypatch):
     monkeypatch.setattr(T, "_session", lambda auth: pytest.fail("no request without cookie"))
     with pytest.raises(K.DownloadError, match="TERABOX_NDUS"):
-        T.abrir("https://terabox.com/s/1AbC123")
+        T.open_file("https://terabox.com/s/1AbC123")
 
 
 def test_terabox_cookie_from_config_then_env(cfg, monkeypatch):

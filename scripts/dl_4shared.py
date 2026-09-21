@@ -15,7 +15,7 @@ def requires():
     return None
 
 
-def baixar(url: str, part: str, label: str = "", get=None, verbose: bool = False) -> None:
+def download(url: str, part: str, label: str = "", get=None, verbose: bool = False) -> None:
     get = get or cf_get
     r = get(url, timeout=C.DOWNLOAD_PAGE_TIMEOUT, allow_redirects=True)
     if r.status_code != 200:

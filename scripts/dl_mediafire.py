@@ -31,7 +31,7 @@ def cdn_link(url: str, get=None, verbose: bool = False) -> str:
     return html.unescape(found[0])
 
 
-def baixar(url: str, part: str, label: str = "", get=None, verbose: bool = False) -> None:
+def download(url: str, part: str, label: str = "", get=None, verbose: bool = False) -> None:
     get = get or cf_get
     direct = cdn_link(url, get, verbose)
     if verbose:
