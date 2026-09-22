@@ -136,7 +136,7 @@ def _steps(parts: list, fallback_end: int) -> tuple:
     return preamble, steps
 
 
-def _modelo(s) -> str:
+def _model(s) -> str:
     """`session.model` is stored as JSON text: {'providerID': …, 'id'/'modelID': …}."""
     m = s.get("model")
     if isinstance(m, str):
@@ -158,7 +158,7 @@ def render(sid: str, s: dict, preamble: list, steps: list, full: bool, tools: bo
         f"# Thinking — {s['agent'] or 'session'} `{sid}`",
         "",
         f"- **título:** {s['title'] or '—'}",
-        f"- **modelo:** {_modelo(s)}",
+        f"- **modelo:** {_model(s)}",
         f"- **início:** {_iso(s['time_created'])} · **fim:** {_iso(s['time_updated'])}"
         f" · **duração:** {dur_ms / 1000:.0f}s",
         f"- **steps:** {len(steps)} · **reasoning:** {n_reason} blocos"
