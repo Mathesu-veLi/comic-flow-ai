@@ -15,7 +15,7 @@ from scripts.order_graph import TIPOS_RELACAO
 ROTULO = {"tem": "TEM", "parcial": "PARCIAL", "falta": "FALTA"}
 
 
-def _faltam(ln: dict, limite: int = 3) -> str:
+def _missing(ln: dict, limite: int = 3) -> str:
     f = ln["faltam"]
     if not f or ln["estado"] == "tem":
         return ""
@@ -23,7 +23,7 @@ def _faltam(ln: dict, limite: int = 3) -> str:
     return f"faltam: {mostra}"
 
 
-def agrupar(linhas: list) -> list:
+def group(linhas: list) -> list:
     """[('linha', row) | ('grupo', raiz_id, raiz_titulo, [rows])] — contiguous prerequisites of one unit."""
     blocos, atual = [], None
     for ln in linhas:
@@ -38,31 +38,31 @@ def agrupar(linhas: list) -> list:
     return blocos
 
 
-def _cabecalho_grupo(raiz_titulo: str, rows: list) -> str:
+def _group_header(raiz_titulo: str, rows: list) -> str:
     trilhas = sorted({r["trilha_nome"] for r in rows})
     falta = sum(1 for r in rows if r["estado"] != "tem")
     estado = f"{falta} incompleto(s)" if falta else "tudo na biblioteca"
     return f"↪ antes de «{raiz_titulo}»: {len(rows)} de outra(s) trilha(s) — {', '.join(trilhas)} ({estado})"
 
 
-def _rotulo_via(via: dict | None) -> str:
+def _via_label(via: dict | None) -> str:
     if not via:
         return ""
     opc = " (opcional)" if via["opcional"] else ""
     return f"{via['trilha_nome']} até «{via['ate_titulo']}» — {via['rotulo']}{opc}"
 
 
-def render_texto(consulta: dict, motivos: bool = False) -> str:
+def render_text(consulta: dict, motivos: bool = False) -> str:
     alvo, r = consulta["alvo"], consulta["resumo"]
     modo = "completa (pré-requisitos expandidos)" if consulta["completa"] else "só a trilha"
     out = [f"Para começar: {alvo['nome']}  [{alvo['tipo']}] — {modo}",
            f"{r['total']} unidades ({r['externas']} de outras trilhas) · "
            f"TEM {r['tem']} · PARCIAL {r['parcial']} · FALTA {r['falta']}", ""]
     n = 0
-    for bloco in agrupar(consulta["linhas"]):
+    for bloco in group(consulta["linhas"]):
         rows = [bloco[1]] if bloco[0] == "linha" else bloco[3]
         if bloco[0] == "grupo":
-            out.append(f"     {_cabecalho_grupo(bloco[2], rows)}")
+            out.append(f"     {_group_header(bloco[2], rows)}")
         for ln in rows:
             n += 1
             marca = "*" if ln["status"] == "proposto" else " "
@@ -70,11 +70,11 @@ def render_texto(consulta: dict, motivos: bool = False) -> str:
             alt = f"  (edição: {ln['edicao']})" if ln["edicao"] != "principal" else ""
             out.append(f"{n:>3}. {ROTULO[ln['estado']]:<7}{marca}{tag} {ln['titulo']}{alt}  [{ln['id']}]")
             if ln["via"] and ln is rows[0]:
-                out.append(f"       exigido por: {_rotulo_via(ln['via'])}")
+                out.append(f"       exigido por: {_via_label(ln['via'])}")
             if motivos and ln["motivo"]:
                 out.append(f"       motivo (spoiler): {ln['motivo']}")
-            if _faltam(ln):
-                out.append(f"       {_faltam(ln)}")
+            if _missing(ln):
+                out.append(f"       {_missing(ln)}")
     out.append("")
     prox = next((ln for ln in consulta["linhas"] if ln["estado"] != "tem"), None)
     out.append(f"Primeiro a baixar: {prox['titulo']} [{prox['id']}]" if prox else "Nada falta: tudo na biblioteca.")
@@ -83,7 +83,7 @@ def render_texto(consulta: dict, motivos: bool = False) -> str:
     return "\n".join(out)
 
 
-def render_baixar(consulta: dict) -> str:
+def render_download(consulta: dict) -> str:
     out = [f"Para baixar ({consulta['alvo']['nome']}), na ordem de leitura:"]
     n = 0
     for ln in consulta["linhas"]:
@@ -106,10 +106,10 @@ def render_checklist_md(consulta: dict, motivos: bool = False) -> str:
            f"{r['tem']} na biblioteca, {r['parcial']} parciais, {r['falta']} faltando. "
            "Sem spoilers: só títulos e o tipo da relação.", ""]
     n = 0
-    for bloco in agrupar(consulta["linhas"]):
+    for bloco in group(consulta["linhas"]):
         rows = [bloco[1]] if bloco[0] == "linha" else bloco[3]
         if bloco[0] == "grupo":
-            out += ["", f"> **{_cabecalho_grupo(bloco[2], rows)}**", ""]
+            out += ["", f"> **{_group_header(bloco[2], rows)}**", ""]
         for ln in rows:
             n += 1
             box = "x" if ln["estado"] == "tem" else " "
@@ -123,11 +123,11 @@ def render_checklist_md(consulta: dict, motivos: bool = False) -> str:
             sufixo = f" _({', '.join(extra)})_" if extra else ""
             out.append(f"{n}. [{box}] **{ln['titulo']}**{sufixo} — `{ln['id']}`")
             if ln["via"] and ln is rows[0]:
-                out.append(f"   - exigido por: {_rotulo_via(ln['via'])}")
+                out.append(f"   - exigido por: {_via_label(ln['via'])}")
             if motivos and ln["motivo"]:
                 out.append(f"   - motivo (spoiler): {ln['motivo']}")
-            if _faltam(ln):
-                out.append(f"   - {_faltam(ln)}")
+            if _missing(ln):
+                out.append(f"   - {_missing(ln)}")
         if bloco[0] == "grupo":
             out.append("")
     return "\n".join(out) + "\n"
@@ -159,7 +159,7 @@ def render_cbl(consulta: dict) -> str:
 
 
 # ---------------------------------------------------------------- HTML
-def _linha_html(ln: dict) -> dict:
+def _html_line(ln: dict) -> dict:
     via = ln["via"]
     return {"id": ln["id"], "t": ln["titulo"], "e": ln["estado"], "f": ln["faltam"], "n": len(ln["itens"]),
             "ed": ln["edicao"], "s": ln["status"], "tr": ln["trilha_id"], "trn": ln["trilha_nome"],
@@ -175,8 +175,8 @@ def payload_html(itens: list) -> dict:
         a = comp["alvo"]
         alvos.append({"id": comp["alvo_id"], "nome": a["nome"], "tipo": a["tipo"], "completa": bool(a.get("completa")),
                       "rc": comp["resumo"], "rs": solo["resumo"],
-                      "lc": [_linha_html(x) for x in comp["linhas"]],
-                      "ls": [_linha_html(x) for x in solo["linhas"]]})
+                      "lc": [_html_line(x) for x in comp["linhas"]],
+                      "ls": [_html_line(x) for x in solo["linhas"]]})
     return {"alvos": alvos, "tipos": TIPOS_RELACAO}
 
 
@@ -247,20 +247,20 @@ def render_html(itens: list) -> str:
     return HTML.replace("/*DADOS*/null", dados)
 
 
-def _escrever(path: str, texto: str) -> None:
+def _write(path: str, texto: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(texto)
 
 
-def gerar_tudo(itens: list, saida: str) -> list:
+def generate_all(itens: list, saida: str) -> list:
     """Write every view under `saida`; itens = [(completa, solo)] per target. Returns written relative paths."""
     escritos = []
     for comp, _solo in itens:
         aid = comp["alvo_id"]
         for nome, texto in ((f"{aid}.md", render_checklist_md(comp)), (f"{aid}.cbl", render_cbl(comp))):
-            _escrever(os.path.join(saida, nome), texto)
+            _write(os.path.join(saida, nome), texto)
             escritos.append(nome)
-    _escrever(os.path.join(saida, "index.html"), render_html(itens))
+    _write(os.path.join(saida, "index.html"), render_html(itens))
     escritos.append("index.html")
     return escritos

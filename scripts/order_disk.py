@@ -14,13 +14,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts import library as bib # noqa: E402
-from scripts.order_graph import edicoes_da_unidade, itens_de_refs, norm  # noqa: E402
+from scripts.order_graph import unit_editions, ref_items, norm  # noqa: E402
 
 YEAR_SUFFIX = re.compile(r"\s*\((\d{4})(?:-\d{0,4})?\)\s*$")
 NUM_OK = re.compile(r"^\d+(?:\.\d+)?$")
 
 
-def numero_key(raw: str, anual: bool) -> str:
+def number_key(raw: str, anual: bool) -> str:
     """'035' -> 'n:35'; '0.5' -> 'n:0.5'; annual -> 'a:2'. Empty when unusable."""
     raw = (raw or "").strip()
     m = re.search(r"\d+(?:\.\d+)?", raw)
@@ -31,7 +31,7 @@ def numero_key(raw: str, anual: bool) -> str:
     return f"{'a' if anual else 'n'}:{val}"
 
 
-def ler_comicinfo(path: str) -> dict:
+def read_comicinfo(path: str) -> dict:
     """Lower-cased ComicInfo fields (Series, Number, Volume, Format, Title, Year, Characters, StoryArc)."""
     try:
         with zipfile.ZipFile(path) as zf:
@@ -48,16 +48,16 @@ def _csv(valor: str) -> list:
     return [p.strip() for p in (valor or "").split(",") if p.strip()]
 
 
-def _entrada(abspath: str, rel: str, folder_rel: str) -> dict:
-    info = ler_comicinfo(abspath)
+def _input(abspath: str, rel: str, folder_rel: str) -> dict:
+    info = read_comicinfo(abspath)
     fname = os.path.basename(abspath)
     stem = os.path.splitext(fname)[0]
     pasta = os.path.basename(folder_rel)
     anual = info.get("format", "").lower() == "annual" or bool(bib.ANNUAL_RE.search(stem))
     p = bib.parse_name(fname)
-    key = numero_key(info.get("number", ""), anual)
+    key = number_key(info.get("number", ""), anual)
     if not key and p["raw"]:
-        key = numero_key(p["raw"], anual)
+        key = number_key(p["raw"], anual)
     ym = YEAR_SUFFIX.search(stem)
     pasta_serie = "" if pasta == "_oneshots" else YEAR_SUFFIX.sub("", pasta)
     do_arquivo = bib.NUM_RE.sub("", YEAR_SUFFIX.sub("", stem)).strip() if p["raw"] else ""
@@ -93,7 +93,7 @@ class Indice:
                 if chave:
                     self.por_obra.setdefault(chave, []).append(e)
 
-    def casar(self, item: dict):
+    def match(self, item: dict):
         """First matching entry for an item (issue or obra), or None."""
         if item["tipo"] == "obra":
             cands = self.por_obra.get(norm(item["obra"]), [])
@@ -107,18 +107,18 @@ class Indice:
         return cands[0] if cands else None
 
 
-def indexar(root: str) -> Indice:
+def index(root: str) -> Indice:
     entradas = []
     for rel, abspath, cbz, _other in bib.iter_series(root):
         for fname in cbz:
-            entradas.append(_entrada(os.path.join(abspath, fname), os.path.join(rel, fname), rel))
+            entradas.append(_input(os.path.join(abspath, fname), os.path.join(rel, fname), rel))
     return Indice(entradas)
 
 
 def _resolver_edicao(refs: list, indice: Indice) -> dict:
     itens, faltam = [], []
-    for item in itens_de_refs(refs):
-        e = indice.casar(item)
+    for item in ref_items(refs):
+        e = indice.match(item)
         itens.append({**item, "path": e["path"] if e else None, "rel": e["rel"] if e else None})
         if not e:
             faltam.append(item["rotulo"])
@@ -127,11 +127,11 @@ def _resolver_edicao(refs: list, indice: Indice) -> dict:
     return {"estado": estado, "faltam": faltam, "itens": itens, "_tem": tem}
 
 
-def resolver_unidade(unit: dict, indice: Indice) -> dict:
+def resolve_unit(unit: dict, indice: Indice) -> dict:
     """{'estado','faltam','itens','edicao'} — picks the first COMPLETE edition (main, then `alternativas`);
     when none is complete, the one with most items on disk (ties: the main edition)."""
     melhor, rotulo = None, "principal"
-    for nome, refs in edicoes_da_unidade(unit):
+    for nome, refs in unit_editions(unit):
         res = _resolver_edicao(refs, indice)
         if res["estado"] == "tem":
             melhor, rotulo = res, nome

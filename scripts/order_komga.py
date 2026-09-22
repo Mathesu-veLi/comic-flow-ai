@@ -39,10 +39,10 @@ class KomgaErro(RuntimeError):
 class Cliente:
     """Tiny JSON client. `abrir` is injectable so tests never touch the network."""
 
-    def __init__(self, base: str, chave: str, abrir=None):
+    def __init__(self, base: str, chave: str, open_file=None):
         self.base = base.rstrip("/")
         self.chave = chave
-        self._abrir = abrir or self._http
+        self._abrir = open_file or self._http
 
     def _http(self, metodo: str, url: str, corpo: bytes | None):
         req = urllib.request.Request(url, data=corpo, method=metodo)
@@ -70,7 +70,7 @@ def _nfc(texto: str) -> str:
     return unicodedata.normalize("NFC", texto.replace("\\", "/"))
 
 
-def mapear_livros(cliente: Cliente, library_id: str, nome_biblioteca: str) -> dict:
+def map_books(cliente: Cliente, library_id: str, nome_biblioteca: str) -> dict:
     """{path relative to the library folder: book id}, built from the books' absolute `url`."""
     marcador = f"/{_nfc(nome_biblioteca)}/"
     mapa, pagina = {}, 0
@@ -86,7 +86,7 @@ def mapear_livros(cliente: Cliente, library_id: str, nome_biblioteca: str) -> di
         pagina += 1
 
 
-def ids_da_consulta(consulta: dict, mapa: dict) -> tuple:
+def query_ids(consulta: dict, mapa: dict) -> tuple:
     """(ordered book ids found in Komga, [rel paths Komga doesn't know yet])."""
     ids, ausentes, vistos = [], [], set()
     for ln in consulta["linhas"]:
@@ -103,7 +103,7 @@ def ids_da_consulta(consulta: dict, mapa: dict) -> tuple:
     return ids, ausentes
 
 
-def _lista_existente(cliente: Cliente, nome: str):
+def _existing_list(cliente: Cliente, nome: str):
     res = cliente.req("GET", "/api/v1/readlists", {"search": nome, "unpaged": "true"})
     for lista in res.get("content", []):
         if lista.get("name") == nome:
@@ -114,7 +114,7 @@ def _lista_existente(cliente: Cliente, nome: str):
 SUFIXO_LEGADO = " — só a trilha"  # old two-list layout; removed on sync
 
 
-def resumo_lista(completa: dict) -> str:
+def summary_list(completa: dict) -> str:
     """Spoiler-free summary: where the prerequisites live (no plot, only titles and relation kinds).
     `completa` is the expanded query, used only to know which checkpoints the track has."""
     linhas = [RESUMO]
@@ -129,28 +129,28 @@ def resumo_lista(completa: dict) -> str:
     return "\n".join(linhas)
 
 
-def lista_do_alvo(completa: dict, solo: dict) -> tuple:
+def target_list(completa: dict, solo: dict) -> tuple:
     """(list name, query, summary): one list per target, own track only."""
-    return PREFIXO + completa["alvo"]["nome"], solo, resumo_lista(completa)
+    return PREFIXO + completa["alvo"]["nome"], solo, summary_list(completa)
 
 
-def _legada_nossa(cliente: Cliente, nome: str):
+def _legacy_ours(cliente: Cliente, nome: str):
     """The old 'Ordem · X — só a trilha' list, but only when this tool created it."""
-    antiga = _lista_existente(cliente, nome + SUFIXO_LEGADO)
+    antiga = _existing_list(cliente, nome + SUFIXO_LEGADO)
     if antiga is not None and str(antiga.get("summary", "")).startswith(RESUMO):
         return antiga
     return None
 
 
-def sincronizar(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False) -> list:
+def sync(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False) -> list:
     """One action line per list: criar | atualizar | igual | remover (+ counts). Writes only with aplicar.
     `itens` = [(consulta completa, consulta só da trilha)] per target; only the own-track query is published."""
     relatorio = []
     for completa, solo in itens:
-        nome, c, resumo = lista_do_alvo(completa, solo)
-        ids, ausentes = ids_da_consulta(c, mapa)
+        nome, c, resumo = target_list(completa, solo)
+        ids, ausentes = query_ids(c, mapa)
         nota = f"{len(ids)} livros" + (f", {len(ausentes)} no disco mas ainda fora do Komga (rode o scan)" if ausentes else "")
-        antiga = _legada_nossa(cliente, nome)
+        antiga = _legacy_ours(cliente, nome)
         if antiga is not None:
             if aplicar:
                 cliente.req("DELETE", f"/api/v1/readlists/{antiga['id']}")
@@ -158,7 +158,7 @@ def sincronizar(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False
         if not ids:
             relatorio.append(f"PULAR     {nome}: nenhum livro da ordem está no Komga")
             continue
-        atual = _lista_existente(cliente, nome)
+        atual = _existing_list(cliente, nome)
         corpo = {"summary": resumo, "ordered": True, "bookIds": ids}
         if atual is None:
             acao = "criar"
@@ -175,10 +175,10 @@ def sincronizar(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False
     return relatorio
 
 
-def cliente_da_config(abrir=None) -> tuple:
+def config_client(open_file=None) -> tuple:
     """(Cliente, library_id, library folder name) from config.py; raises KomgaErro if unset."""
     import config
     if not (config.KOMGA_BASE_URL and config.KOMGA_API_KEY and config.KOMGA_LIBRARY_ID):
         raise KomgaErro("KOMGA_BASE_URL / KOMGA_API_KEY / KOMGA_LIBRARY_ID não configurados em config.py")
     nome = os.path.basename(os.path.normpath(config.LIBRARY_DIR))
-    return Cliente(config.KOMGA_BASE_URL, config.KOMGA_API_KEY, abrir), config.KOMGA_LIBRARY_ID, nome
+    return Cliente(config.KOMGA_BASE_URL, config.KOMGA_API_KEY, open_file), config.KOMGA_LIBRARY_ID, nome
