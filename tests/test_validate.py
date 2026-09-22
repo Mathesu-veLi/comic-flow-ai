@@ -77,7 +77,7 @@ def test_invalid_seriesgroup(valid, errors):
 
 
 # ---- series / title language ----------------------------------------------
-def test_serie_in_english(valid, errors):
+def test_series_in_english(valid, errors):
     valid["metadados"]["serie"] = "Nightwing"
     assert has(errors(valid), "serie parece estar em inglês")
 
@@ -159,21 +159,21 @@ def tpb(valid, summary=TPB_BODY, arquivo="Asa Noturna Vol 1 (2022).cbz"):
     return valid
 
 
-def test_tpb_without_coleta_line(valid, errors):
+def test_tpb_without_collection_line(valid, errors):
     assert has(errors(tpb(valid)), "sem a linha final 'Coleta:'")
 
 
-def test_tpb_with_coleta_line(valid, errors):
+def test_tpb_with_collection_line(valid, errors):
     data = tpb(valid, TPB_BODY + "\n\nColeta: Asa Noturna (2016) #78-#83")
     assert not has(errors(data), "Coleta")
 
 
-def test_tpb_coleta_needs_blank_line(valid, errors):
+def test_tpb_collection_needs_blank_line(valid, errors):
     data = tpb(valid, TPB_BODY + "\nColeta: Asa Noturna (2016) #78-#83")
     assert has(errors(data), "sem a linha final 'Coleta:'")
 
 
-def test_tpb_coleta_escape_in_notas(valid, errors):
+def test_tpb_collection_escape_in_notes(valid, errors):
     data = tpb(valid)
     data["notas"] = "Coleta não confirmada: editora não publica o sumário"
     assert not has(errors(data), "Coleta")
@@ -184,7 +184,7 @@ def test_tpb_scan_is_exempt(valid, errors):
     assert not has(errors(data), "Coleta")
 
 
-def test_single_issue_never_needs_coleta(valid, errors):
+def test_single_issue_never_needs_collection(valid, errors):
     assert not has(errors(valid), "Coleta")
 
 
