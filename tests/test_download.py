@@ -297,7 +297,7 @@ def test_unknown_series_asks_and_url_failure_asks(cfg, monkeypatch, capsys):
 
 
 # ------------------------------------------------------------------ fila --somente-download
-def test_fila_somente_download(cfg, monkeypatch, capsys):
+def test_queue_download_only(cfg, monkeypatch, capsys):
     for n in ("Asa Noturna #001 (2016).cbr", "Asa Noturna #002 (2016).cbr", "Outra Serie #009.cbz"):
         open(os.path.join(cfg.INPUT_DIR, n), "wb").write(RAR)
     K.save_state("abc123def0", {"itens": {"Asa Noturna #001 (2016)": {}, "Asa Noturna #002 (2016)": {}}})
