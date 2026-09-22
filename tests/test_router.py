@@ -101,7 +101,7 @@ def test_oneshot_flag_beats_the_number():
     assert rel(r["destino"]) == os.path.join("_oneshots", "The Final Night #001.cbz")
 
 
-def test_missing_serie_without_number_stays_flat():
+def test_missing_series_without_number_stays_flat():
     r = router.resolve(payload(serie=None, filename="Evento Sem Serie"))
     assert rel(r["destino"]) == os.path.join("_oneshots", "Evento Sem Serie.cbz")
     assert r["nova_serie"] is False
