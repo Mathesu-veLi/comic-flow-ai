@@ -108,7 +108,7 @@ def _mkzip(path, members):
     return path
 
 
-def test_expand_zip_lote_extracts_and_deletes(tmp_path):
+def test_expand_zip_batch_extracts_and_deletes(tmp_path):
     z = tmp_path / "Asa Noturna (2016).zip"
     _mkzip(z, {"Asa Noturna #079 (2021).cbr": b"x",
                "sub/Asa Noturna #080 (2021).pdf": b"y",
