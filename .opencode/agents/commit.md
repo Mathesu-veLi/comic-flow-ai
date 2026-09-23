@@ -1,7 +1,7 @@
 ---
 description: Turns the working tree into a clean, atomic commit history following team conventions. Never pushes, never rebases, never rewrites an existing commit.
 mode: subagent
-model: opencode/mimo-v2.6-flash-free
+model: opencode/deepseek-v4.1-flash-free
 permission:
   read:
     "*": allow
