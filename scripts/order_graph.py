@@ -323,7 +323,7 @@ def validate(dados: dict) -> tuple:
     referenciadas = {pre.get("trilha") for u in unidades.values() for pre in u.get("precisa", [])}
     for aid in sorted(r for r in referenciadas if r in alvos and not alvos[r].get("completa")):
         avisos.append(f"trilha '{aid}' é pré-requisito de outras mas não está marcada como completa "
-                      f"({len(trilhas.get(aid, []))} unidade(s)) — rastreie até a origem e rode 'order.sh completa {aid}'")
+                      f"({len(trilhas.get(aid, []))} unidade(s)) — rastreie até a origem e rode 'order.sh complete {aid}'")
     for uid, u in unidades.items():
         if u.get("status") == "aprovado" and FONTE_FRACA in json.dumps(u.get("fonte", ""), ensure_ascii=False):
             avisos.append(f"unidade '{uid}': aprovada com fonte '{FONTE_FRACA}' — verificar")
