@@ -1,0 +1,462 @@
+# Language and Schema Contract
+
+This document is the binding contract for sessions 1–8. It defines how the pipeline
+handles languages, how series names are canonicalized, and how Portuguese schema keys
+move to English. When another document disagrees with this one on those subjects, this
+document wins until that document is updated.
+
+The document is descriptive: it changes no code and no configuration.
+
+## Relationship to the existing documentation
+
+The current docs hardcode Brazilian Portuguese because the current library is pt-BR:
+`docs/comicinfo.md` requires PT-BR titles and summaries, `docs/research-workflow.md`
+requires a Portuguese `serie`, and `process_cbz.py` writes `LanguageISO` as `pt-br`.
+Those rules stay valid while `LIBRARY_LANGUAGE` is `pt-BR` and `METADATA_MODE` is
+`library` (the default). This contract generalizes them; it does not repeal them.
+
+---
+
+## 1. Goal and non-goals
+
+**Goal.** One library, editions in several languages, and metadata whose language is
+explicit and reproducible. Every artifact has exactly one language role: the library
+language, the edition language, or a language-neutral identifier.
+
+| In scope | Out of scope (for now) |
+|---|---|
+| DC Comics editions in any supported language | Publishers other than DC and its licensed local publishers. The schema is publisher-neutral, but only DC-era labels and DC publisher lists ship in the initial locale packs. |
+| Canonical series identity across languages | Renaming, moving, rewriting or deleting anything that already exists in the user's library. |
+| Language detection of downloaded editions | Reading order. `ordem/` is personal, untracked data and its schema is untouched; the `ordem/` → `order/` mapping in section 5 is deferred with it. |
+| English schema keys with legacy Portuguese readers | Machine translation of series names or issue titles. |
+| Migration of cache JSONs on explicit request | Migrating CBZs, `ComicInfo.xml`, folders, `series.json` or `docs/migrations/*`. |
+
+Two rules cut across everything below:
+
+1. **No machine translation.** A series name is either a published localized name or the
+   original published name. An issue title is either a published localized title or a
+   faithful, evidence-backed translation made by the researcher from the issue's own
+   sources; it is never produced by an automatic translation service.
+2. **The library is read-only.** Existing CBZs, `ComicInfo.xml` files, series folders,
+   `series.json` files and existing metadata are never renamed, moved, rewritten or
+   deleted. The pipeline may only add new files at a resolved destination and create a
+   `series.json` in a folder it is creating.
+
+---
+
+## 2. Language model
+
+| Term | Meaning | Values |
+|---|---|---|
+| `LIBRARY_LANGUAGE` | Canonical language of the library: the language of cataloguing, display names and structural values. | BCP 47. Initial value for this repository: `pt-BR`. |
+| `EDITION_LANGUAGE` | Language of one specific edition (the physical/digital book being processed). It is a per-file property, not a global setting. | BCP 47. Defaults to `LIBRARY_LANGUAGE` when unknown. |
+| `METADATA_MODE` | Which language the free-text metadata is written in. | `library` (default) or `edition`. |
+| `SUPPORTED_LANGUAGES` | Languages that have a complete locale pack (section 7). Only these may appear as `EDITION_LANGUAGE` or as a `--language` override. | `en-US`, `pt-BR`, `de-DE` initially. |
+| `metadata.language` | Stored edition language of the research artifact. | BCP 47, canonical case (`pt-BR`). |
+| `LanguageISO` | ComicInfo field that describes the language of the edition's content. | Lowercase BCP 47 (`pt-br`, `de-de`, `en-us`). Derived from `metadata.language`. |
+
+### Casing and normalization
+
+- JSON, config and the registry use canonical BCP 47 case: `pt-BR`, `de-DE`, `en-US`.
+- `LanguageISO`, locale file names and cache keys use lowercase: `pt-br`, `de-de`, `en-us`.
+- `pt_br`, `PT-br`, `pt`, `de` are invalid. Readers normalize and reject, they never
+  guess a region.
+- `LanguageISO` is the lowercase form of `metadata.language`. When the edition language
+  is unknown, both fall back to `LIBRARY_LANGUAGE`.
+
+`LIBRARY_LANGUAGE` is required. A configuration that omits it is read as `pt-BR`, which
+is exactly today's behavior; no other fallback exists.
+
+### `METADATA_MODE`
+
+| Mode | Free-text metadata | Edition language |
+|---|---|---|
+| `library` (default) | Written in `LIBRARY_LANGUAGE`. | Recorded in `metadata.language` and `LanguageISO`, and never used to pick the metadata language. |
+| `edition` | Written in `metadata.language`; falls back to `LIBRARY_LANGUAGE` when the edition language is unknown. | Recorded in `metadata.language` and `LanguageISO`; drives the free-text fields. |
+
+The mode applies to new conversions only. Changing it never rewrites an existing CBZ or
+`ComicInfo.xml`.
+
+### Which fields follow which language
+
+| Field group | Language |
+|---|---|
+| `Series`, `AlternateSeries` | Canonical series display name (section 4). Never translated. |
+| `StoryArc`, `StoryArcNumber`, `SeriesGroup` | `LIBRARY_LANGUAGE` canonical registry value, in every mode. These are Komga join keys: a translated value would split reading lists and era groups. Other locale packs provide aliases that resolve to this canonical value. |
+| `Publisher`, `Format`, `Status` | Canonical enum value from `scripts/constants.py`. Proper names and English identifiers are never translated. |
+| `Title`, `Summary`, `Characters`, `Tags`, `MainCharacterOrTeam` | The `METADATA_MODE` language. |
+| `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer` | As published. Personal names are never translated. |
+| `Number`, `Volume`, `Year`, `Month`, `GTIN` | Language-neutral. ASCII digits only. |
+| `LanguageISO` | Lowercase edition language, independent of the mode. |
+
+`metadata.language` is stored even when `METADATA_MODE=library`: the edition language is
+information about the book, not about the catalogue.
+
+---
+
+## 3. Language detection
+
+Detection runs **after download and inside `prepare`**, before the cover read and before
+any research. The raw file is already in `INPUT_DIR` and its pages are reachable.
+
+### Sampling
+
+1. Enumerate the interior pages: exclude the first page (cover or cover reprint) and the
+   last page (back cover/ads).
+2. Discard pages that are credits, ads, scan-group headers or splash pages. A page is
+   discarded when its OCR text has fewer than 20 letters, or when it contains a marker
+   listed in the active locale pack's `skip_page_markers`.
+3. From the remaining pages, take up to **5** pages, evenly spaced and deterministically
+   chosen. The same file always yields the same sample.
+4. If fewer than 3 usable pages remain, the detection is inconclusive (see below).
+
+### OCR and identification
+
+- **Tesseract is mandatory.** Detection uses the system `tesseract` binary in text mode
+  with every installed pack of `SUPPORTED_LANGUAGES` (`eng+por+deu`), so the OCR is not
+  biased toward one language. If the binary or a required pack is missing, `prepare`
+  fails with an explicit error; it never silently skips detection.
+- **Identification uses `langid`** (language-identification library) restricted to
+  `SUPPORTED_LANGUAGES`. The library is not yet a project dependency; the session that
+  implements detection adds it to `requirements.txt` together with Tesseract's system
+  packages.
+- Each sampled page votes for one language; the vote is decided by majority across the
+  pages.
+- The winner needs **at least 3 agreeing pages** (or a strict majority when fewer than 5
+  pages were usable) **and** a mean `langid` score of **at least 0.80** for the winning
+  language. Confidence is that mean score, rounded to two decimals.
+
+### Outcomes
+
+| Situation | `metadata.language` | `language_source` | Confidence | Handling |
+|---|---|---|---|---|
+| Winner passes both thresholds | Winner | `tesseract` | Measured score | Accepted. |
+| Tie, too few pages, or score below 0.80 | Best guess, or `LIBRARY_LANGUAGE` when there is no usable text | `tesseract`, or `default` when no text was usable | Measured score, or `0.0` | Listed as `needs_review`. The batch continues. |
+| User passes `--language` | The override | `override` | `1.0` | Accepted; detection is skipped. |
+| User consents to a vision check | Vision result | `vision` | `1.0` | Accepted. |
+
+### Failure handling and consent
+
+- An inconclusive detection **never blocks the batch**. The file is processed with the
+  best guess (or `LIBRARY_LANGUAGE`), listed under `needs_review` in the `prepare`
+  summary and in the queue view, and can be corrected later with `--language`.
+- **Vision fallback is never automatic.** It runs only after an explicit user "yes" in the
+  current conversation, is limited to the pages already sampled (or the cover when the
+  pages are unreadable), and is recorded as `language_source: "vision"`. A "no" is
+  remembered for the batch and the file stays in `needs_review`.
+- The vision fallback is a language check, not a general OCR path; it never replaces
+  Tesseract for text extraction.
+
+### Override
+
+`--language <bcp47>` is an optional flag on `prepare` and on `research`.
+
+- It must be a member of `SUPPORTED_LANGUAGES`; an unsupported tag is rejected with the
+  supported list and a pointer to `docs/adding-a-language.md`.
+- It writes `language_source: "override"` and confidence `1.0` and skips detection.
+- On `research` it is the recovery path for a file whose probe is missing or wrong.
+
+### Stored fields
+
+All four fields live under `metadata` in the research artifact `<slug>.json`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `language` | string | Edition language, canonical BCP 47 case (`pt-BR`). |
+| `language_confidence` | number | Mean `langid` score of the winning pages, `0.0`–`1.0`; `1.0` for an override or a consented vision result. |
+| `language_pages` | array of integers | 1-based page numbers whose OCR text contributed to the vote. Empty when no page was usable. |
+| `language_source` | string | `tesseract`, `vision`, `override` or `default`. |
+
+The probe cache is local, untracked state at
+`.data/cache/languages/<slug>.json`; `prepare` writes it and `research` copies it into
+`metadata`. The fields above are the durable copy. The queue's five phases (section 5.3)
+are unchanged by detection.
+
+---
+
+## 4. Canonical series names
+
+A series is an entity with a stable identity, independently of the language of any one
+edition. The registry is local, untracked state under `DATA_DIR`
+(`.data/series/index.json`); it is never written into the library.
+
+### Identity record
+
+```json
+{
+  "id": "nightwing-1996",
+  "canonical_language": "pt-BR",
+  "original_language": "en-US",
+  "original_name": "Nightwing",
+  "names": {
+    "pt-BR": "Asa Noturna",
+    "en-US": "Nightwing"
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | Stable ASCII slug, assigned once at creation as `<slug(original_name)>-<volume year>`. It never changes, even when names are added or the library language changes. It is the cross-language join key. |
+| `canonical_language` | BCP 47 tag of the name that is displayed and written to `Series`. |
+| `original_language` | Language in which the work was first published. |
+| `original_name` | The name as first published. Never translated. |
+| `names` | Map of BCP 47 tag to the **published** name in that language. Only verified published names; no translations, no transliterations, no fan names. |
+
+### Display rule
+
+```
+display_name = names[canonical_language] if present else original_name
+```
+
+`display_name` is what goes into `Series`, `AlternateSeries` and the new-series folder
+name. `series.json`'s `name` follows the same rule.
+
+### New series
+
+`canonical_language` is `LIBRARY_LANGUAGE`. `names[LIBRARY_LANGUAGE]` must be a published
+localized name; when the work was never published in that language, the record keeps the
+original published name and `canonical_language` becomes `original_language`. A missing
+localized edition is not a reason to translate.
+
+### Existing series
+
+**Existing folders are never renamed by the pipeline.** When the registry is first built
+for an existing series, the folder name on disk is authoritative:
+
+1. If the folder name matches `names[L]` for a supported `L`, then
+   `canonical_language = L` (prefer `LIBRARY_LANGUAGE` on a tie).
+2. Otherwise `canonical_language = LIBRARY_LANGUAGE` and
+   `names[LIBRARY_LANGUAGE] = <folder name>`. The name that already exists becomes the
+   canonical name.
+3. Later research that finds a different published name is recorded under its own
+   language in `names`; it never rewrites the folder, `series.json` or an existing
+   `ComicInfo.xml`.
+
+The folder's year suffix — ` (YYYY-)`, ` (YYYY-YYYY)` or ` (YYYY)` — is not part of the
+series name. Compare the base name and re-apply the suffix when creating a folder.
+
+Changing `LIBRARY_LANGUAGE` never renames or relabels an existing series. New series use
+the new language; old ones keep their canonical name.
+
+---
+
+## 5. Schema mapping
+
+Readers accept Portuguese and English keys. Writers emit English only. The mapping below
+is exhaustive for the keys named in this contract; any key not listed is already English
+and keeps its name.
+
+### 5.1 Research artifact (`<slug>.json`)
+
+| Current key (PT) | New key (EN) | Type and notes |
+|---|---|---|
+| `arquivo` | `file` | Raw filename. Must exist in `INPUT_DIR` at validation. |
+| `fontes` | `sources` | Object of source URL lists. |
+| `fontes.creditos` | `sources.credits` | List of URLs. |
+| `fontes.sinopse` | `sources.synopsis` | List of URLs. |
+| `fontes.personagens` | `sources.characters` | List of URLs. |
+| `metadados` | `metadata` | Object. |
+| `metadados.nucleo` | `metadata.nucleus` | String or `null`. Folder nucleus. |
+| `metadados.personagem` | `metadata.character` | String or `null`. The single folder owner. |
+| `metadados.serie` | `metadata.series` | String or `null`. Canonical series display name (section 4). |
+| `metadados.oneshot` | `metadata.one_shot` | Boolean. |
+| `metadados.seriesgroup` | `metadata.series_group` | Era value from the locale pack. |
+| `metadados.storyarc` | `metadata.story_arc` | Canonical event name, `""` when none. |
+| `metadados.storyarcnumber` | `metadata.story_arc_number` | String. |
+| `metadados.alternateseries` | `metadata.alternate_series` | String. Canonical series name. |
+| `metadados.alternatenumber` | `metadata.alternate_number` | String. |
+| `notas` | `notes` | String. |
+
+Already English, unchanged: `filename`, `title`, `number`, `volume`, `year_end`, `year`,
+`month`, `publisher`, `format`, `status`, `summary`, `writer`, `penciller`, `inker`,
+`colorist`, `letterer`, `characters`, `tags`, `mainchar`, `gtin`, `crossover`. The
+detection fields `language`, `language_confidence`, `language_pages` and
+`language_source` are new and already English.
+
+Three similar keys are distinct and must not be merged:
+
+- `metadata.character` — the single folder-owner name.
+- `metadata.characters` — the comma-separated cast of the issue.
+- `sources.characters` — the list of URLs used to research the cast.
+
+**The artifact is `<slug>.json`.** The research file is
+`.data/cache/pesquisas/<slug>.json` today (`.data/cache/research/<slug>.json` after the
+path rename). The word "pesquisa.json" in prose, CLI help and older docs is a synonym for
+this artifact. **There is no literal `pesquisa.json` file on disk, and nothing is renamed
+to `research.json`.** CLI arguments may keep the Portuguese word; only stored keys and
+paths are in scope.
+
+### 5.2 Router result
+
+| Current key (PT) | New key (EN) | Meaning |
+|---|---|---|
+| `destino` | `destination` | Absolute output path of the `.cbz`. |
+| `pasta_serie` | `series_folder` | Absolute series or `_oneshots` folder. |
+| `nova_pasta` | `new_folder` | Boolean: the destination folder does not exist yet. |
+| `nova_serie` | `new_series` | Boolean: the series folder does not exist yet. |
+| `aviso` | `warning` | String or `null`. |
+| `erro` | `error` | Error code string; present only on failure. |
+| `mensagem` | `message` | Human-readable message; present only on failure. |
+
+Error code values are part of the schema:
+
+| Current value | New value | Meaning |
+|---|---|---|
+| `reprocessamento` | `already_processed` | The destination file already exists. |
+| `missing_serie` | `missing_serie` | Unchanged; already English. |
+
+Readers accept both code values; writers emit `already_processed`.
+
+### 5.3 Queue statuses
+
+The queue phase is derived from disk. The five values, their rank order and the rules
+that derive them do not change; only the spelling does.
+
+| Current value (PT) | New value (EN) | Derived when |
+|---|---|---|
+| `novo` | `new` | Nothing exists for the raw yet. |
+| `capa_lida` | `cover_read` | The cover sidecar exists. |
+| `pesquisa_parcial` | `research_partial` | The research artifact exists but is pristine or invalid. |
+| `pesquisado` | `researched` | The research artifact is filled and passes validation. |
+| `convertido` | `converted` | The CBZ already exists in the library. |
+
+The queue record's `erro` field becomes `error` under the same dual-read rule. Failure
+state stays in `fila_erros.json` (renamed `queue_errors.json`) and is not a phase.
+
+### 5.4 Files and directories
+
+| Current path | New path | Notes |
+|---|---|---|
+| `.data/cache/pesquisas/` | `.data/cache/research/` | Research artifacts `<slug>.json`. |
+| `.data/cache/capas/` | `.data/cache/covers/` | Extracted covers and cover sidecars `<slug>.meta.json`. |
+| `.data/fila_erros.json` | `.data/queue_errors.json` | Failure state, keyed by filename. |
+| `.data/logs/lotes.jsonl` | `.data/logs/batches.jsonl` | Phase timings, one JSON object per line. |
+| `.data/lacunas_ignoradas.json` | `.data/ignored_gaps.json` | Accepted gaps from `audit_gaps.py`. |
+| `proposta.json` / `PROPOSTA.json` | `proposal.json` | Reading-order proposal input; case-insensitive today. Mapped for completeness; applied only when reading order returns. |
+| `ordem/` | `order/` | Deferred: reading order is out of scope, so the directory is not renamed now. |
+
+New local path introduced by this contract: `.data/cache/languages/<slug>.json` (probe
+cache, section 3) and `.data/series/index.json` (series registry, section 4). Both are
+untracked state and may be deleted and regenerated.
+
+---
+
+## 6. Compatibility and safety
+
+- **Dual read, English write.** Every reader — `research.py`, `router.py`,
+  `batch.py`, `process_cbz.py`, `download_queue.py`, `reading_order.py`, `audit_gaps.py`
+  and the agent skills that read these JSONs — accepts both spellings. Every writer emits
+  the English key only.
+- **Precedence.** If both spellings exist at the same path and hold different values, the
+  English key wins and a warning is logged. If only the Portuguese key exists, its value
+  is used silently. Unknown keys are preserved, never dropped.
+- **No in-place surprises.** Reading a legacy file never rewrites it. The first write to
+  a legacy file may normalize it to English keys; that write is part of that command's
+  normal output and is reported.
+- **Migration is opt-in.** A dedicated migration command, added in session 6, is
+  dry-run by default and writes only with an explicit `--apply`.
+  1. It creates a timestamped backup directory such as
+     `.data/backups/schema-<YYYYMMDD-HHMMSS>/`, preserving relative paths.
+  2. It touches only JSON files under `.data/cache/` (research artifacts and cover
+     sidecars).
+  3. It is idempotent: running it twice yields the same files and a report of zero
+     changes.
+  4. It aborts on an unknown shape instead of deleting data.
+- **Never touched by any migration:** CBZs, `ComicInfo.xml`, series folders,
+  `series.json`, existing metadata, `ordem/`, `.data/fila_erros.json`,
+  `.data/lacunas_ignoradas.json` and `.data/logs/lotes.jsonl`. Those are read through the
+  dual-key readers forever, or are personal state outside the schema's remit.
+- **Historical records.** `docs/migrations/*` keep their Portuguese file names and their
+  Portuguese content. They document what was done to the library at the time; they are
+  historical records, not live schema. Do not translate, rename or "fix" them.
+
+---
+
+## 7. Locale packs
+
+A locale pack is the data a language needs in order to be supported. Packs are tracked
+files at `locales/<language>.json`, named with the lowercase tag (`locales/pt-br.json`).
+Session 7 finalizes the file schema; the contents below are required.
+
+| Component | Contents | Example |
+|---|---|---|
+| Tesseract pack | The Tesseract language codes used for detection and OCR. | `por` for `pt-BR`, `deu` for `de-DE`, `eng` for `en-US`. |
+| Labels | Fixed strings the pipeline emits: chapter markers (`Parte 1`, `Capítulo Um`), collected-edition markers (`Coleta:`), note prefixes (`Título original:`, `Título em inglês mantido:`, `Coleta não confirmada:`), era names used as `SeriesGroup` values. | `{"chapter_part": "Parte", "chapter": "Capítulo", "collects": "Coleta:"}` |
+| Publishers | The closed publisher list accepted for that market. | `["DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"]` |
+| GTIN | Accepted code types and their priority for that market. | `{"preferred": "ean13", "accept": ["ean13", "upca"]}` |
+| Story arcs | Canonical event names and their aliases. The `LIBRARY_LANGUAGE` pack defines the canonical values; other packs map their localized names to those canonical values. | `{"Hora Zero": ["zero hour", "zero hora"]}` |
+| Skip-page markers | Strings that identify credits/ads/scan headers during sampling. | `["expediente", "publicidade", "anúncio", "scan"]` |
+| Research sources | Domains that are useful and known to be blocked for that language. | `dc.fandom.com`, `guiadosquadrinhos.com`, `panini.com.br` |
+| Tests | Fixtures per language: OCR text samples, canonical-name cases, locale lookups, one valid research artifact, `LanguageISO` casing. | — |
+
+Rules:
+
+- A language is supported only when its pack is complete; a missing pack is a configuration
+  error, never a silent downgrade.
+- `StoryArc` and `SeriesGroup` values are taken from the `LIBRARY_LANGUAGE` pack in every
+  mode, so the Komga join keys are stable. Other packs only add recognition aliases.
+- Enum values (`Publisher`, `Format`, `Status`) are canonical identifiers and are never
+  translated by a locale pack.
+- **Non-Latin scripts must not be rejected as mojibake.** The current non-Latin check in
+  `research.py` is a pt-BR guard: it treats CJK and other non-Latin characters as
+  corruption. When a language with a non-Latin script is added, that guard must be
+  replaced by per-language, script-aware validation. Script-specific tokenization,
+  transliteration rules and search normalization are future work; adding such a language
+  is gated on them.
+
+---
+
+## 8. Adding a language later
+
+Adding a language is a data task first and a code task second.
+
+| Area | Effort | What it involves |
+|---|---|---|
+| Detection | Low | Install the Tesseract pack, add the tag to `SUPPORTED_LANGUAGES`, add a langid candidate and OCR fixtures. |
+| Labels and locale JSON | Low | Translate the fixed strings; add the publisher list, GTIN rules and skip markers. |
+| Research sources | Medium | Find usable sources for that market, confirm which ones block direct fetches, add GTIN/ISBN sources and a handful of verified examples. |
+| Non-Latin script | High | Script-aware validation instead of the mojibake guard, tokenization, search normalization, title/name fixtures. |
+| Reading-order data (if it returns) | High | Deferred with reading order itself. |
+
+### Fallback when a language has weak sources
+
+1. Research from English sources and say so in `notes`, in the metadata language:
+   `Source language: en-US — no <language> source found.`
+2. Keep `Series` as the canonical series name (section 4). If no localized edition exists,
+   that is the original published name.
+3. Write the synopsis in the metadata language from verified facts. Never machine-translate
+   a title or a series name, and never invent a localized edition to fill a gap.
+
+---
+
+## 9. Supported languages and contributor path
+
+| Language | `LanguageISO` | Tesseract | Locale pack | Status |
+|---|---|---|---|---|
+| `en-US` | `en-us` | `eng` | `locales/en-us.json` | Supported. |
+| `pt-BR` | `pt-br` | `por` | `locales/pt-br.json` | Supported; initial `LIBRARY_LANGUAGE`. |
+| `de-DE` | `de-de` | `deu` | `locales/de-de.json` | Supported. |
+
+`docs/adding-a-language.md`, created in session 7, is the step-by-step contributor guide:
+required pack contents, detection and OCR setup, research sources, fixtures and the
+validation checklist. This contract fixes what a language must provide; that guide fixes
+how to add it.
+
+---
+
+## 10. Safety rules
+
+- `config.py` is user-owned. Never read, edit or commit it; only `config.example.py` is
+  edited. It holds API keys and personal paths.
+- The user's existing library is read-only: no renaming, moving, rewriting or deleting
+  CBZs, `ComicInfo.xml`, series folders, `series.json` or existing metadata.
+- A language change, a `METADATA_MODE` change or a schema migration never triggers a
+  folder rename, a `series.json` rewrite or a `ComicInfo.xml` rewrite.
+- Personal data is untracked and never committed: `ordem/`, `.data/fila_erros.json`,
+  `.data/cache/pesquisas/`, `.data/cache/languages/`, `.data/series/` and the rest of
+  `.data/`.
+- Secrets stay in `config.py` or the environment (`TERABOX_NDUS`, `SERPAPI_KEY`,
+  `KOMGA_API_KEY`). Never in JSON, fixtures, docs or locale packs.
+- Writers emit English schema keys; readers accept the Portuguese legacy keys. There is
+  no third spelling.
