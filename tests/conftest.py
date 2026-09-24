@@ -69,6 +69,8 @@ def valid():
             "characters": "Dick Grayson, Barbara Gordon",
             "tags": "Dick Grayson, Barbara Gordon, Bludhaven",
             "mainchar": "Asa Noturna", "gtin": "",
+            "language": "", "language_confidence": None, "language_pages": [],
+            "language_source": "",
         },
         "notas": "",
     })

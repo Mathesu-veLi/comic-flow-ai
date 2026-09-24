@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
 from scripts import config_compat
+from scripts.schema import normalize_research
 from scripts.constants import (
     VALID_PUBLISHERS, VALID_FORMATS, VALID_SERIES_GROUPS, VALID_STATUS,
     COLLECTED_FORMATS,
@@ -186,6 +187,10 @@ TEMPLATE = {
         "tags":             "",
         "mainchar":         "",
         "gtin":             "",
+        "language":            "",
+        "language_confidence": None,
+        "language_pages":      [],
+        "language_source":     "",
     },
     "notas": "",
 }
@@ -320,7 +325,10 @@ def _is_pristine_template(data) -> bool:
     Lets `criar` be re-runnable: a batch that created templates and then died
     does not turn every re-run into `EXISTENTE` (exit 1). Any filled field,
     fonte URL or nota disqualifies it — real research is never overwritten.
+    Legacy keys are normalized first; the language fields added later are
+    optional, so an older pristine template still counts as pristine.
     """
+    data = normalize_research(data)
     if not isinstance(data, dict):
         return False
     if data.get("notas"):
@@ -331,11 +339,11 @@ def _is_pristine_template(data) -> bool:
     ):
         return False
     meta = data.get("metadados")
-    if not isinstance(meta, dict):
+    if not isinstance(meta, dict) or not meta:
         return False
     expected = json.loads(json.dumps(TEMPLATE["metadados"]))
     expected["filename"] = meta.get("filename", "") or ""
-    return meta == expected
+    return all(key in expected and value == expected[key] for key, value in meta.items())
 
 
 def cmd_create(args):
