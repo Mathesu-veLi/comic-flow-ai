@@ -31,6 +31,8 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from scripts import config_compat # noqa: E402
+
 LOTES_DIR = "/tmp/opencode/lotes"
 FANDOM_API = "https://dc.fandom.com/api.php"
 UA = "dc-comics-ai/1.0"
@@ -298,10 +300,9 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
     inline (+ cover sidecar, inline here if it already exists, else appended by
     cmd_sidecars after @cover-reader runs). @issue-researcher reads THIS file only.
     """
-    cfg = _cfg()
     from scripts import research
     path = os.path.join(lote_dir, f"brief_{e['idx']:02d}.md")
-    sc_path = os.path.join(cfg.CACHE_COVERS, e["slug"] + ".meta.json")
+    sc_path = os.path.join(config_compat.cache_covers(), e["slug"] + ".meta.json")
     lines = [
         f"# Brief {e['idx']:02d} — {e['name']}",
         f"RAW_FILE: {e['raw']}",
@@ -352,7 +353,6 @@ def _set_sidecar_section(brief_path: str, blob: str) -> None:
 
 def cmd_prepare(args) -> int:
     t_all = time.time()
-    cfg = _cfg()
     from scripts import research
     from scripts.extract_cover import extract_cover
 
@@ -378,7 +378,7 @@ def cmd_prepare(args) -> int:
     entries = []
     for i, raw in enumerate(files, 1):
         slug = _slug(raw)
-        sidecar = os.path.join(cfg.CACHE_COVERS, slug + ".meta.json")
+        sidecar = os.path.join(config_compat.cache_covers(), slug + ".meta.json")
         e = {"idx": i, "raw": raw, "name": os.path.basename(raw), "slug": slug,
              "number": issue_number(raw), "sidecar": os.path.exists(sidecar),
              "scan_guess": research._is_scan(os.path.basename(raw)),
@@ -478,7 +478,6 @@ def cmd_prepare(args) -> int:
 
 
 def cmd_sidecars(args) -> int:
-    cfg = _cfg()
     from scripts import research
     with open(args.manifest, encoding="utf-8") as fh:
         manifest = json.load(fh)
@@ -487,7 +486,7 @@ def cmd_sidecars(args) -> int:
     if isinstance(covers, dict):
         covers = covers.get("covers", [])
     by_idx = {e["idx"]: e for e in manifest["files"]}
-    os.makedirs(cfg.CACHE_COVERS, exist_ok=True)
+    os.makedirs(config_compat.cache_covers(), exist_ok=True)
     bad = 0
     for c in covers:
         e = by_idx.get(int(c.get("idx", 0)))
@@ -524,7 +523,7 @@ def cmd_sidecars(args) -> int:
         meta = {"badge": badge, "title": str(c.get("title") or "").strip(),
                 "publisher": str(c.get("publisher") or "").strip(), "scan_group": scan_group,
                 "barcode": barcode, "is_cover": True}
-        path = os.path.join(cfg.CACHE_COVERS, e["slug"] + ".meta.json")
+        path = os.path.join(config_compat.cache_covers(), e["slug"] + ".meta.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(meta, fh, indent=2, ensure_ascii=False)
         if e.get("brief"):

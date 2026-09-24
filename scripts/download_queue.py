@@ -30,6 +30,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from scripts import config_compat # noqa: E402
+
 EXTS = (".cbz", ".cbr", ".zip", ".rar", ".pdf")
 RANK = {"novo": 0, "capa_lida": 1, "pesquisa_parcial": 2, "pesquisado": 3, "convertido": 4}
 MAX_TRIES = 2
@@ -102,7 +104,6 @@ def number_of(path: str) -> float:
 def phase_of(raw: str) -> str:
     from scripts import research
     from scripts.batch import _already_processed
-    cfg = _cfg()
     if _already_processed(raw):
         return "convertido"
     jp = research.json_path_for(raw)
@@ -115,7 +116,7 @@ def phase_of(raw: str) -> str:
         except Exception: # noqa: BLE001
             pass
         return "pesquisa_parcial"
-    if os.path.exists(os.path.join(cfg.CACHE_COVERS, research.slug_for(raw) + ".meta.json")):
+    if os.path.exists(os.path.join(config_compat.cache_covers(), research.slug_for(raw) + ".meta.json")):
         return "capa_lida"
     return "novo"
 

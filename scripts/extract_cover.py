@@ -5,7 +5,7 @@ Usage:
     python3 scripts/extract_cover.py <raw_file>
 
 Stdout (one line on success):
-    /path/to/cache/capas/<slug>.jpg
+    /path/to/cache/covers/<slug>.jpg
 
 On error:
     ERRO: <message>
@@ -31,7 +31,7 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
+from scripts import config_compat
 from scripts.research import slug_for
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
@@ -164,12 +164,12 @@ def extract_cover(raw_file: str) -> str:
     Idempotent: returns the cached path if it already exists.
     """
     slug = slug_for(raw_file)
-    cache_path = os.path.join(config.CACHE_COVERS, f"{slug}.jpg")
+    cache_path = os.path.join(config_compat.cache_covers(), f"{slug}.jpg")
 
     if os.path.exists(cache_path):
         return cache_path
 
-    os.makedirs(config.CACHE_COVERS, exist_ok=True)
+    os.makedirs(config_compat.cache_covers(), exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
         image_path, _all_names, _archive_type = _extract_first_image(raw_file, tmp)
@@ -186,7 +186,7 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     Returns the new cache path.
     """
     slug = slug_for(raw_file)
-    cache_path = os.path.join(config.CACHE_COVERS, f"{slug}.jpg")
+    cache_path = os.path.join(config_compat.cache_covers(), f"{slug}.jpg")
     new_ad_name = "zzz_scan_ad_" + os.path.basename(ad_name)
 
     if _is_zip_file(raw_file):

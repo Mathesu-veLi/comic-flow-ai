@@ -18,6 +18,7 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
+from scripts import config_compat
 from scripts.constants import (
     VALID_PUBLISHERS, VALID_FORMATS, VALID_SERIES_GROUPS, VALID_STATUS,
     COLLECTED_FORMATS,
@@ -142,7 +143,7 @@ def slug_for(original_file: str) -> str:
 
 
 def json_path_for(original_file: str) -> str:
-    return os.path.join(config.CACHE_RESEARCH, slug_for(original_file) + ".json")
+    return os.path.join(config_compat.cache_research(), slug_for(original_file) + ".json")
 
 
 
@@ -254,8 +255,13 @@ def _apply_preset(data: dict, formato: str) -> dict:
 
 
 def _cache_dir() -> str:
-    return os.path.join(config.CACHE_DIR, "research") if hasattr(config, "CACHE_DIR") \
-        else os.path.join(os.path.dirname(config.CACHE_RESEARCH), "research")
+    """Per-series web-research cache, a sibling of the research artifacts.
+
+    It is not CACHE_RESEARCH: that directory holds the <slug>.json artifacts
+    (and validate-batch globs every *.json there), so the fetched series_info
+    data lives in a sibling directory instead of colliding with them.
+    """
+    return os.path.join(os.path.dirname(config_compat.cache_research()), "series")
 
 
 def _cache_key(serie: str, number: str) -> str:
@@ -729,7 +735,7 @@ def _is_scan(arquivo: str) -> bool:
     """
     if not arquivo:
         return False
-    sidecar_path = os.path.join(config.CACHE_COVERS, _slugify(arquivo) + ".meta.json")
+    sidecar_path = os.path.join(config_compat.cache_covers(), _slugify(arquivo) + ".meta.json")
     if os.path.exists(sidecar_path):
         try:
             with open(sidecar_path) as fh:
