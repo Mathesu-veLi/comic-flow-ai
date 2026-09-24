@@ -1,21 +1,21 @@
 """
-reading_order.py — Reading orders for characters and BIG events (tracks in ordem/, disk is the truth for "what I own").
+reading_order.py — Reading orders for characters and BIG events (tracks in reading_order/, disk is the truth for "what I own").
 
 Usage:
     python3 scripts/reading_order.py validate
     python3 scripts/reading_order.py targets
     python3 scripts/reading_order.py start "Lanterna Verde" [--solo] [--since UNIDADE] [--until UNIDADE] [--with-optional] [--reasons]
     python3 scripts/reading_order.py download  "Crise nas Infinitas Terras" [mesmas opções]
-    python3 scripts/reading_order.py until UNIDADE [--reasons]     # tudo que precisa ser lido até chegar nessa unidade
-    python3 scripts/reading_order.py generate [ALVO ...]            # md + cbl + index.html (visual) in <DATA_DIR>/ordem
+    python3 scripts/reading_order.py until UNIDADE [--reasons]    # tudo que precisa ser lido até chegar nessa unidade
+    python3 scripts/reading_order.py generate [ALVO ...]           # md + cbl + index.html (visual) in <DATA_DIR>/ordem
     python3 scripts/reading_order.py sync-komga [ALVO ...] [--apply]
     python3 scripts/reading_order.py new CBZ [CBZ ...] [--json]
     python3 scripts/reading_order.py apply PROPOSTA.json [--dry-run]
     python3 scripts/reading_order.py approve ID [ID ...] | --all [--force]
     python3 scripts/reading_order.py complete ALVO [--unmark]
-    python3 scripts/reading_order.py gaps                      # o que ainda não está confiável/completo
-    python3 scripts/reading_order.py coverage ALVO               # livros do personagem na biblioteca fora de qualquer unidade
-    python3 scripts/reading_order.py era [ALVO ...] [--json]      # trilhas de personagem x era atual (All In): onde parou, o que falta
+    python3 scripts/reading_order.py gaps                     # o que ainda não está confiável/completo
+    python3 scripts/reading_order.py coverage ALVO              # livros do personagem na biblioteca fora de qualquer unidade
+    python3 scripts/reading_order.py era [ALVO ...] [--json]     # trilhas de personagem x era atual (All In): onde parou, o que falta
 
 Common: --order-dir DIR (default <repo>/ordem), --lib DIR (default config.LIBRARY_DIR).
 Exit: 0 ok; 1 validation/usage errors; 2 Komga errors.
