@@ -16,13 +16,16 @@ def _install_fake_config(base: str) -> types.ModuleType:
     cfg = types.ModuleType("config")
     paths = {
         "LIBRARY_DIR": "library", "INPUT_DIR": "input", "DATA_DIR": ".data",
-        "CACHE_DIR": ".data/cache", "CACHE_COVERS": ".data/cache/capas",
-        "CACHE_RESEARCH": ".data/cache/pesquisas", "LOGS_DIR": ".data/logs",
+        "CACHE_DIR": ".data/cache", "CACHE_COVERS": ".data/cache/covers",
+        "CACHE_RESEARCH": ".data/cache/research", "LOGS_DIR": ".data/logs",
     }
     for key, rel in paths.items():
         full = os.path.join(base, rel)
         os.makedirs(full, exist_ok=True)
         setattr(cfg, key, full)
+    cfg.LIBRARY_LANGUAGE = "pt-BR"
+    cfg.METADATA_MODE = "library"
+    cfg.SUPPORTED_LANGUAGES = ("en-US", "pt-BR", "de-DE")
     cfg.SERPAPI_KEY = cfg.KOMGA_API_KEY = cfg.KOMGA_BASE_URL = cfg.KOMGA_LIBRARY_ID = ""
     sys.modules["config"] = cfg
     return cfg

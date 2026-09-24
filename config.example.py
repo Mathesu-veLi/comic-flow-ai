@@ -15,8 +15,12 @@ DATA_DIR        = "/mnt/HDD/Document/comics/.data"
 LIBRARY_DIR     = f"{COMICS_ROOT}/DC Comics"
 INPUT_DIR       = f"{DATA_DIR}/input"
 LOGS_DIR        = f"{DATA_DIR}/logs"
-CACHE_RESEARCH = f"{DATA_DIR}/cache/pesquisas"
-CACHE_COVERS     = f"{DATA_DIR}/cache/capas"
+CACHE_RESEARCH  = f"{DATA_DIR}/cache/research"
+CACHE_COVERS    = f"{DATA_DIR}/cache/covers"
+
+LIBRARY_LANGUAGE    = "pt-BR"
+METADATA_MODE       = "library"
+SUPPORTED_LANGUAGES = ("en-US", "pt-BR", "de-DE")
 
 SERPAPI_KEY      = ""
 KOMGA_BASE_URL   = "http://localhost:25600"
