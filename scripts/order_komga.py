@@ -144,7 +144,7 @@ def _legacy_ours(cliente: Cliente, nome: str):
 
 def sync(cliente: Cliente, itens: list, mapa: dict, aplicar: bool = False) -> list:
     """One action line per list: create | update | equal | remove (+ counts). Writes only with apply.
-    `itens` = [(full query, track-only queryha)] per target; only the own-track query is published."""
+    `itens` = [(full query, track-only query)] per target; only the own-track query is published."""
     relatorio = []
     for completa, solo in itens:
         nome, c, resumo = target_list(completa, solo)
