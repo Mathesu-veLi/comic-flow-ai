@@ -77,9 +77,9 @@ def test_sidecars_flag_badge_mismatch_and_drop_invalid_gtin(tmp_path, fake_confi
     rc = batch.cmd_sidecars(types.SimpleNamespace(manifest=str(mp), covers=str(cp)))
     out = capsys.readouterr().out
     assert rc == 2 and "MISMATCH 02" in out and "barcode dropped" in out
-    meta = json.loads(open(f"{fake_config.CACHE_CAPAS}/a_079.meta.json").read())
+    meta = json.loads(open(f"{fake_config.CACHE_COVERS}/a_079.meta.json").read())
     assert meta["barcode"] == "" and meta["badge"] == "79"
-    assert not os.path.exists(f"{fake_config.CACHE_CAPAS}/b_080.meta.json")
+    assert not os.path.exists(f"{fake_config.CACHE_COVERS}/b_080.meta.json")
 
 
 def test_resolve_raw_finds_raw_inside_input_subfolder(tmp_path):

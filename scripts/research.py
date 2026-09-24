@@ -2,10 +2,10 @@
 research.py — Research JSON management for dc-comics-ai.
 
 Usage:
-    python3 scripts/research.py modelo
-    python3 scripts/research.py criar <original_file>
-    python3 scripts/research.py validar <file.json>
-    python3 scripts/research.py verificar <original_file>
+    python3 scripts/research.py model
+    python3 scripts/research.py create <original_file>
+    python3 scripts/research.py validate <file.json>
+    python3 scripts/research.py verify <original_file>
 """
 
 import argparse
@@ -169,7 +169,7 @@ def slug_for(original_file: str) -> str:
 
 
 def json_path_for(original_file: str) -> str:
-    return os.path.join(config.CACHE_PESQUISAS, slug_for(original_file) + ".json")
+    return os.path.join(config.CACHE_RESEARCH, slug_for(original_file) + ".json")
 
 
 # ---------------------------------------------------------------------------
@@ -220,7 +220,7 @@ TEMPLATE = {
 }
 
 # Per-format presets: fields that are always the same for that format.
-# These are merged on top of TEMPLATE when `criar --formato <fmt>` is used.
+# These are merged on top of TEMPLATE when `criar --format <fmt>` is used.
 # The agent still fills every other field; these just skip obvious defaults.
 FORMAT_PRESETS = {
     # Publisher is intentionally NOT set in any preset — it depends on the
@@ -297,7 +297,7 @@ def _apply_preset(data: dict, formato: str) -> dict:
 
 def _cache_dir() -> str:
     return os.path.join(config.CACHE_DIR, "research") if hasattr(config, "CACHE_DIR") \
-        else os.path.join(os.path.dirname(config.CACHE_PESQUISAS), "research")
+        else os.path.join(os.path.dirname(config.CACHE_RESEARCH), "research")
 
 
 def _cache_key(serie: str, number: str) -> str:
@@ -681,7 +681,7 @@ def cmd_cache(args):
     subcmd = args.subcmd
 
     if subcmd == "get":
-        data = cache_get(args.serie, args.number)
+        data = cache_get(args.series, args.number)
         if data is None:
             print("NAO_ENCONTRADO")
         else:
@@ -693,8 +693,8 @@ def cmd_cache(args):
         except json.JSONDecodeError as e:
             print(f"ERRO: JSON inválido no stdin: {e}", file=sys.stderr)
             sys.exit(1)
-        cache_set(args.serie, args.number, data)
-        print(f"CACHE: {_cache_key(args.serie, args.number)}")
+        cache_set(args.series, args.number, data)
+        print(f"CACHE: {_cache_key(args.series, args.number)}")
 
     elif subcmd == "list":
         import glob
@@ -796,7 +796,7 @@ def _is_scan(arquivo: str) -> bool:
     """
     if not arquivo:
         return False
-    sidecar_path = os.path.join(config.CACHE_CAPAS, _slugify(arquivo) + ".meta.json")
+    sidecar_path = os.path.join(config.CACHE_COVERS, _slugify(arquivo) + ".meta.json")
     if os.path.exists(sidecar_path):
         try:
             with open(sidecar_path) as fh:
@@ -1202,37 +1202,37 @@ def main():
     parser = argparse.ArgumentParser(description="Research JSON management.")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_modelo = sub.add_parser("modelo", help="Print JSON template (optionally with format preset)")
-    p_modelo.add_argument("--formato", choices=FORMATS, help="Apply a format preset to the template")
+    p_modelo = sub.add_parser("model", help="Print JSON template (optionally with format preset)")
+    p_modelo.add_argument("--format", choices=FORMATS, help="Apply a format preset to the template")
     p_modelo.set_defaults(func=cmd_model)
 
-    p_criar = sub.add_parser("criar", help="Create blank JSON for a raw file")
+    p_criar = sub.add_parser("create", help="Create blank JSON for a raw file")
     p_criar.add_argument("file", help="Path to the raw file")
     p_criar.add_argument(
-        "--formato", choices=FORMATS,
+        "--format", choices=FORMATS,
         help="Apply a format preset (single-issue, annual, one-shot, tpb, hardcover, absolute, omnibus, graphic-novel)"
     )
     p_criar.set_defaults(func=cmd_create)
 
-    p_val = sub.add_parser("validar", help="Validate a single research JSON")
+    p_val = sub.add_parser("validate", help="Validate a single research JSON")
     p_val.add_argument("json", nargs="+", help="Path(s) to the JSON file(s)")
     p_val.set_defaults(func=cmd_validate)
 
-    p_batch = sub.add_parser("validar-batch", help="Validate all JSONs in a directory at once")
+    p_batch = sub.add_parser("validate-batch", help="Validate all JSONs in a directory at once")
     p_batch.add_argument("dir", help="Directory containing *.json files")
     p_batch.set_defaults(func=cmd_validate_batch)
 
-    p_ver = sub.add_parser("verificar", help="Check if CBZ already exists on disk")
+    p_ver = sub.add_parser("verify", help="Check if CBZ already exists on disk")
     p_ver.add_argument("file", help="Path to the original raw file")
     p_ver.set_defaults(func=cmd_verify)
 
     p_cache = sub.add_parser("cache", help="Manage per-issue research cache")
     cache_sub = p_cache.add_subparsers(dest="subcmd", required=True)
     p_cache_get = cache_sub.add_parser("get", help="Get cached research for (serie, number)")
-    p_cache_get.add_argument("serie")
+    p_cache_get.add_argument("series")
     p_cache_get.add_argument("number")
     p_cache_set = cache_sub.add_parser("set", help="Store research from stdin for (serie, number)")
-    p_cache_set.add_argument("serie")
+    p_cache_set.add_argument("series")
     p_cache_set.add_argument("number")
     cache_sub.add_parser("list", help="List all cached keys")
     p_cache.set_defaults(func=cmd_cache)

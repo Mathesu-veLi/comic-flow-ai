@@ -9,7 +9,7 @@ This document defines the step-by-step research protocol the `@issue-researcher`
 Before any web research, the agent has these inputs:
 
 1. **The raw filename** — often contains series name, issue number, and year.
-2. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json`), when present — written by @cover-reader via `write_sidecars.sh` after its cover `read`. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it — researchers never read images** (no image `read`, no OCR); the sidecar is the only cover input.
+2. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json`), when present — written by @cover-reader via `write_sidecars.sh` after its cover `read`. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it — researchers never read images** (no image `read`, no OCR); the sidecar is the only cover input.
 3. **Cover lookup** (`cover_lookup.py`) — last resort only, never a default input (see *Using cover lookup results*): its JSON carries `source_urls`, `confidence` and `scan_group_logo`; the `raw_ocr` field it may contain is unusable — OCR is banned for every agent.
 
 ### Badge ↔ filename check
@@ -134,7 +134,7 @@ Example for *Lanterna Verde - DC Deluxe*:
 - *Agente Laranja* adapts #36–42 → first issue #36 → `number: "3"`
 - … and so on
 
-**How to determine the order:** check the existing research JSONs in `CACHE_PESQUISAS` for other volumes of the same series. Each JSON has `summary` ending with `Coleta: Serie #N1-#N2`. Sort by N1 across all volumes, then assign sequential numbers. If this is the first volume being processed, assign `number: "1"` and note in `notas` that the full series ordering must be verified when other volumes are processed.
+**How to determine the order:** check the existing research JSONs in `CACHE_RESEARCH` for other volumes of the same series. Each JSON has `summary` ending with `Coleta: Serie #N1-#N2`. Sort by N1 across all volumes, then assign sequential numbers. If this is the first volume being processed, assign `number: "1"` and note in `notas` that the full series ordering must be verified when other volumes are processed.
 
 **Never use release order.** The *DC Deluxe* line did not publish volumes in story order; release date is irrelevant to `number`.
 
@@ -147,7 +147,7 @@ Goal: fill `title`, `writer`, `penciller`, `inker`, `colorist`, `letterer`.
 **`title` must be the individual story title in Portuguese (PT-BR), not `"Series #N"` and not the English original.**
 
 Sources for `title` (in order of preference):
-1. **Cover meta sidecar** (`config.CACHE_CAPAS/<slug>.meta.json` → `title`), written by @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it. You never re-read the image: researchers do not look at covers.
+1. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json` → `title`), written by @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it. You never re-read the image: researchers do not look at covers.
 2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate to PT-BR and record the English original in `notas` as `Título original: '…'`. Interior pages carry no printed story title — never open the raw hunting for one.
 3. **guiadosquadrinhos.com** — official PT-BR title for Brazilian editions.
 4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful PT-BR rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notas`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `storyarc` empty unless a named arc really exists — never invent one to fill `title`.
@@ -285,7 +285,7 @@ Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **or
 
 ## Validation before submitting
 
-Before calling `research.py validar`, verify:
+Before calling `research.py validate`, verify:
 
 - [ ] `filename` follows the standardized pattern (`Serie #NNN`, zero-padded, no scan group names, no original filename fragments)
 - [ ] `serie` is in Portuguese (not the English original title)

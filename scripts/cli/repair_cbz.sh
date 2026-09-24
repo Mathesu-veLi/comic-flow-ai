@@ -33,7 +33,7 @@
 #       Same report, framed as the plan --fix would execute.
 #
 #   ./scripts/cli/repair_cbz.sh --dry-run <manifest.json>
-#       Preview an --aplicar manifest: builds and fully verifies every
+#       Preview an --apply manifest: builds and fully verifies every
 #       candidate CBZ, then discards it instead of replacing the original,
 #       and reports what would change. The file argument selects the mode —
 #       a .json target is always treated as a manifest.
@@ -43,7 +43,7 @@
 #       path is REQUIRED for --fix so a whole-library rewrite never happens
 #       by accident.
 #
-#   ./scripts/cli/repair_cbz.sh --aplicar <manifest.json>
+#   ./scripts/cli/repair_cbz.sh --apply <manifest.json>
 #       Apply researched metadata and file renames from a manifest. This is
 #       how a TITLE finding (and the empty <Year>/<PageCount> that sometimes
 #       come with it) gets written back once the research is done.
@@ -104,17 +104,17 @@ case "${1:-}" in
         # A .json target means "preview this manifest"; anything else keeps
         # the original meaning of --dry-run (report findings for a path).
         case "$TARGET" in
-            *.json) MODE="aplicar-dry" ;;
+            *.json) MODE="apply-dry" ;;
             *)      MODE="dry-run" ;;
         esac
         ;;
     --fix)     MODE="fix";     TARGET="${2:-}" ;;
-    --aplicar) MODE="aplicar"; TARGET="${2:-}" ;;
+    --apply) MODE="apply"; TARGET="${2:-}" ;;
     *)         MODE=""; ;;
 esac
 
-if [ -z "$MODE" ] || { { [ "$MODE" = "fix" ] || [ "$MODE" = "aplicar" ] || [ "$MODE" = "aplicar-dry" ]; } && [ -z "$TARGET" ]; }; then
-    echo "Usage: $0 --audit [path] | --dry-run <path|manifest.json> | --fix <path> | --aplicar <manifest.json>" >&2
+if [ -z "$MODE" ] || { { [ "$MODE" = "fix" ] || [ "$MODE" = "apply" ] || [ "$MODE" = "apply-dry" ]; } && [ -z "$TARGET" ]; }; then
+    echo "Usage: $0 --audit [path] | --dry-run <path|manifest.json> | --fix <path> | --apply <manifest.json>" >&2
     exit 1
 fi
 
@@ -314,11 +314,11 @@ def verify(cbz, expected):
 
 
 # ---------------------------------------------------------------------------
-# --aplicar <manifest.json>
+# --apply <manifest.json>
 # ---------------------------------------------------------------------------
 
-if MODE in ("aplicar", "aplicar-dry"):
-    DRY = MODE == "aplicar-dry"
+if MODE in ("apply", "apply-dry"):
+    DRY = MODE == "apply-dry"
 
     def resolve_cbz(ref):
         """absolute path under LIBRARY_DIR, else None."""
@@ -444,7 +444,7 @@ if MODE in ("aplicar", "aplicar-dry"):
             return None, f"'apagar.{tag}': <{tag}> ausente — nada para apagar"
         return text.encode("utf-8"), changes
 
-    log(f"[-->] manifesto: {len(items)} itens ({'prévia' if DRY else 'aplicar'})")
+    log(f"[-->] manifesto: {len(items)} itens ({'prévia' if DRY else 'apply'})")
     for i, it in enumerate(items):
         beat(i + 1, len(items), "item")
         if not isinstance(it, dict):
@@ -635,7 +635,7 @@ if MODE in ("aplicar", "aplicar-dry"):
     for line in errs:
         print(line)
     print()
-    print(f"=== reparar_cbz ({'prévia' if DRY else 'aplicar'}) ===")
+    print(f"=== reparar_cbz ({'prévia' if DRY else 'apply'}) ===")
     print(f"manifest:    {TARGET}")
     print(f"itens:       {len(items)}")
     print(f"{'previstos' if DRY else 'aplicados'}:  {n_ok}")

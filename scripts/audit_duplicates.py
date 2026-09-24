@@ -2,14 +2,14 @@
 audit_duplicates.py — Same comic present twice? (read-only; never deletes anything)
 
 Usage:
-    python3 scripts/audit_duplicates.py [--lib DIR] [--rapido] [--dist 3] [--limite 40] [--strict]
+    python3 scripts/audit_duplicates.py [--lib DIR] [--fast] [--dist 3] [--limit 40] [--strict]
 
 Three detectors, strongest first:
   EXATO  identical bytes (size match first, then sha256) — anywhere in the library.
   NOME   same series folder + same kind + same issue number under different names
          ('#01' vs '#001', annual vs annual) — also identical normalized one-shot names.
   CAPA   cover look-alike (256-bit difference hash (dHash) of the first page, hamming <= --dist) — catches
-         the same issue re-zipped, or from two scan groups. Skipped with --rapido.
+         the same issue re-zipped, or from two scan groups. Skipped with --fast.
 
 For each group a keep-suggestion is printed. Heuristic (edit here if you disagree):
   1) legitimate Brazilian edition (ComicInfo Publisher: Panini Comics / Editora Abril /
@@ -222,24 +222,24 @@ def report(groups: list, limit: int) -> int:
         print(f"  → sugestão (heurística): manter «{best['name']}» — {why}")
     for kind, c in counts.items():
         if c > limit:
-            print(f"\n… {c - limit} grupo(s) [{kind}] omitidos (--limite)")
+            print(f"\n… {c - limit} grupo(s) [{kind}] omitidos (--limit)")
     return len(groups)
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Duplicate audit (read-only).")
     p.add_argument("--lib", default=None)
-    p.add_argument("--rapido", action="store_true", help="skip cover look-alike detection")
+    p.add_argument("--fast", action="store_true", help="skip cover look-alike detection")
     p.add_argument("--dist", type=int, default=10, help="max dHash hamming distance (0-256)")
-    p.add_argument("--limite", type=int, default=40, help="max groups printed per detector")
+    p.add_argument("--limit", type=int, default=40, help="max groups printed per detector")
     p.add_argument("--strict", action="store_true")
     args = p.parse_args()
     root = bib.library_root(args.lib)
     if not os.path.isdir(root):
         print(f"ERRO: biblioteca não encontrada: {root}", file=sys.stderr)
         sys.exit(1)
-    entries = collect(root, with_cover=not args.rapido)
-    n = report(find_groups(entries, not args.rapido, args.dist), args.limite)
+    entries = collect(root, with_cover=not args.fast)
+    n = report(find_groups(entries, not args.fast, args.dist), args.limit)
     print(f"\n{len(entries)} CBZ analisados. Nada foi alterado.")
     sys.exit(1 if (args.strict and n) else 0)
 

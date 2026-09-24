@@ -2,19 +2,19 @@
 reading_order.py — Reading orders for characters and BIG events (tracks in ordem/, disk is the truth for "what I own").
 
 Usage:
-    python3 scripts/reading_order.py validar
-    python3 scripts/reading_order.py alvos
-    python3 scripts/reading_order.py comecar "Lanterna Verde" [--solo] [--desde UNIDADE] [--ate UNIDADE] [--com-opcionais] [--motivos]
-    python3 scripts/reading_order.py baixar  "Crise nas Infinitas Terras" [mesmas opções]
-    python3 scripts/reading_order.py ate UNIDADE [--motivos]     # tudo que precisa ser lido até chegar nessa unidade
-    python3 scripts/reading_order.py gerar [ALVO ...]            # md + cbl + index.html (visual) in <DATA_DIR>/ordem
-    python3 scripts/reading_order.py sync-komga [ALVO ...] [--aplicar]
-    python3 scripts/reading_order.py novos CBZ [CBZ ...] [--json]
-    python3 scripts/reading_order.py aplicar PROPOSTA.json [--dry-run]
-    python3 scripts/reading_order.py aprovar ID [ID ...] | --todos [--forcar]
-    python3 scripts/reading_order.py completa ALVO [--desmarcar]
-    python3 scripts/reading_order.py lacunas                      # o que ainda não está confiável/completo
-    python3 scripts/reading_order.py cobertura ALVO               # livros do personagem na biblioteca fora de qualquer unidade
+    python3 scripts/reading_order.py validate
+    python3 scripts/reading_order.py targets
+    python3 scripts/reading_order.py start "Lanterna Verde" [--solo] [--since UNIDADE] [--until UNIDADE] [--with-optional] [--reasons]
+    python3 scripts/reading_order.py download  "Crise nas Infinitas Terras" [mesmas opções]
+    python3 scripts/reading_order.py until UNIDADE [--reasons]     # tudo que precisa ser lido até chegar nessa unidade
+    python3 scripts/reading_order.py generate [ALVO ...]            # md + cbl + index.html (visual) in <DATA_DIR>/ordem
+    python3 scripts/reading_order.py sync-komga [ALVO ...] [--apply]
+    python3 scripts/reading_order.py new CBZ [CBZ ...] [--json]
+    python3 scripts/reading_order.py apply PROPOSTA.json [--dry-run]
+    python3 scripts/reading_order.py approve ID [ID ...] | --all [--force]
+    python3 scripts/reading_order.py complete ALVO [--unmark]
+    python3 scripts/reading_order.py gaps                      # o que ainda não está confiável/completo
+    python3 scripts/reading_order.py coverage ALVO               # livros do personagem na biblioteca fora de qualquer unidade
     python3 scripts/reading_order.py era [ALVO ...] [--json]      # trilhas de personagem x era atual (All In): onde parou, o que falta
 
 Common: --order-dir DIR (default <repo>/ordem), --lib DIR (default config.LIBRARY_DIR).
@@ -121,9 +121,9 @@ def _one_target(args):
     dados = _load_validated(args)
     if dados is None:
         return None, None
-    aid = grafo.resolve_target(dados, args.alvo)
+    aid = grafo.resolve_target(dados, args.target)
     if aid is None:
-        print(f"ERRO: alvo '{args.alvo}' não existe. Rode 'reading_order.py alvos'.", file=sys.stderr)
+        print(f"ERRO: alvo '{args.target}' não existe. Rode 'reading_order.py alvos'.", file=sys.stderr)
         return None, None
     return dados, aid
 
@@ -140,11 +140,11 @@ def _request_query(args):
         return None
 
 
-def cmd_comecar(args) -> int:
+def cmd_start(args) -> int:
     c = _request_query(args)
     if c is None:
         return 1
-    print(saidas.render_text(c, motivos=args.motivos))
+    print(saidas.render_text(c, motivos=args.reasons))
     return 0
 
 
@@ -156,34 +156,34 @@ def cmd_download(args) -> int:
     return 0
 
 
-def cmd_ate(args) -> int:
+def cmd_until(args) -> int:
     dados = _load_validated(args)
     if dados is None:
         return 1
-    if args.unidade not in dados["unidades"]:
-        print(f"ERRO: unidade '{args.unidade}' não existe.", file=sys.stderr)
+    if args.unit not in dados["unidades"]:
+        print(f"ERRO: unidade '{args.unit}' não existe.", file=sys.stderr)
         return 1
-    trilhas = grafo.unit_tracks(dados, args.unidade)
+    trilhas = grafo.unit_tracks(dados, args.unit)
     if not trilhas:
-        print(f"ERRO: unidade '{args.unidade}' não está em nenhuma trilha.", file=sys.stderr)
+        print(f"ERRO: unidade '{args.unit}' não está em nenhuma trilha.", file=sys.stderr)
         return 1
     res = _resolver(disco.index(bib.library_root(args.lib)))
-    base = grafo.expand_unit(dados, args.unidade, opcional=args.com_opcionais)
+    base = grafo.expand_unit(dados, args.unit, opcional=args.with_optional)
     c = grafo.build_query(dados, trilhas[0], res, linhas_base=base)
-    print(saidas.render_text(c, motivos=args.motivos))
+    print(saidas.render_text(c, motivos=args.reasons))
     return 0
 
 
 def _saida_dir(args) -> str:
-    if args.saida:
-        return os.path.abspath(args.saida)
+    if args.output:
+        return os.path.abspath(args.output)
     import config
     return os.path.join(config.DATA_DIR, "ordem")
 
 
 def cmd_generate(args) -> int:
     dados = _load_validated(args)
-    ids = _requested_targets(dados, args.alvos) if dados else None
+    ids = _requested_targets(dados, args.targets) if dados else None
     if ids is None:
         return 1
     res = _resolver(disco.index(bib.library_root(args.lib)))
@@ -200,7 +200,7 @@ def cmd_generate(args) -> int:
 
 def cmd_sync_komga(args) -> int:
     dados = _load_validated(args)
-    ids = _requested_targets(dados, args.alvos) if dados else None
+    ids = _requested_targets(dados, args.targets) if dados else None
     if ids is None:
         return 1
     res = _resolver(disco.index(bib.library_root(args.lib)))
@@ -208,13 +208,13 @@ def cmd_sync_komga(args) -> int:
     try:
         cliente, lib_id, nome_lib = komga.config_client()
         mapa = komga.map_books(cliente, lib_id, nome_lib)
-        for linha in komga.sync(cliente, pares, mapa, aplicar=args.aplicar):
+        for linha in komga.sync(cliente, pares, mapa, aplicar=args.apply):
             print(linha)
     except komga.KomgaErro as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 2
-    if not args.aplicar:
-        print("Dry-run: nada foi gravado. Use --aplicar para criar/atualizar as listas.")
+    if not args.apply:
+        print("Dry-run: nada foi gravado. Use --apply para criar/atualizar as listas.")
     return 0
 
 
@@ -465,15 +465,15 @@ def cmd_approve(args) -> int:
     dados = _load_validated(args)
     if dados is None:
         return 1
-    ids = [u for u, v in dados["unidades"].items() if v["status"] == "proposto"] if args.todos else args.ids
+    ids = [u for u, v in dados["unidades"].items() if v["status"] == "proposto"] if args.all else args.ids
     faltando = [i for i in ids if i not in dados["unidades"]]
     if faltando:
         print(f"ERRO: unidade(s) inexistente(s): {', '.join(faltando)}", file=sys.stderr)
         return 1
     fracas = [i for i in ids if grafo.FONTE_FRACA in json.dumps(dados["unidades"][i].get("fonte", ""), ensure_ascii=False)]
-    if fracas and not args.forcar:
+    if fracas and not args.force:
         print(f"ERRO: sem fonte verificável (só '{grafo.FONTE_FRACA}'): {', '.join(fracas)}. "
-              "Peça pesquisa ao @order-planner ou use --forcar.", file=sys.stderr)
+              "Peça pesquisa ao @order-planner ou use --force.", file=sys.stderr)
         return 1
     grupos = set()
     for uid in ids:
@@ -488,16 +488,16 @@ def cmd_complete(args) -> int:
     dados = _load_validated(args)
     if dados is None:
         return 1
-    aid = grafo.resolve_target(dados, args.alvo)
+    aid = grafo.resolve_target(dados, args.target)
     if aid is None:
-        print(f"ERRO: alvo '{args.alvo}' não existe.", file=sys.stderr)
+        print(f"ERRO: alvo '{args.target}' não existe.", file=sys.stderr)
         return 1
-    if args.desmarcar:
+    if args.unmark:
         dados["alvos"][aid].pop("completa", None)
     else:
         dados["alvos"][aid]["completa"] = True
     grafo.write_all(dados, args.order_dir, alvos=True)
-    print(f"OK trilha '{aid}' marcada como {'incompleta' if args.desmarcar else 'completa'}")
+    print(f"OK trilha '{aid}' marcada como {'incompleta' if args.unmark else 'completa'}")
     return 0
 
 
@@ -542,7 +542,7 @@ def cmd_coverage(args) -> int:
     dados = _load_validated(args)
     if dados is None:
         return 1
-    aid = grafo.resolve_target(dados, args.alvo)
+    aid = grafo.resolve_target(dados, args.target)
     if aid is None or dados["alvos"][aid]["tipo"] != "personagem":
         print("ERRO: informe um alvo do tipo personagem.", file=sys.stderr)
         return 1
@@ -577,7 +577,7 @@ def cmd_era(args) -> int:
     if not dados.get("era"):
         print("ERRO: alvos.json não tem 'era_atual'.", file=sys.stderr)
         return 1
-    ids = _requested_targets(dados, args.alvos)
+    ids = _requested_targets(dados, args.targets)
     if ids is None:
         return 1
     ids = [a for a in ids if dados["alvos"][a]["tipo"] == "personagem"]
@@ -609,10 +609,10 @@ def cmd_era(args) -> int:
 # ---------------------------------------------------------------- main
 def _query_flags(s) -> None:
     s.add_argument("--solo", action="store_true", help="só a trilha, sem expandir pré-requisitos de outras")
-    s.add_argument("--desde", default=None, help="id de unidade: começa a partir dela (o resto você já conhece)")
-    s.add_argument("--ate", default=None, help="id de unidade da trilha: termina nela")
-    s.add_argument("--com-opcionais", action="store_true", help="inclui pré-requisitos marcados como opcionais")
-    s.add_argument("--motivos", action="store_true", help="mostra o motivo livre (contém spoilers)")
+    s.add_argument("--since", default=None, help="id de unidade: começa a partir dela (o resto você já conhece)")
+    s.add_argument("--until", default=None, help="id de unidade da trilha: termina nela")
+    s.add_argument("--with-optional", action="store_true", help="inclui pré-requisitos marcados como opcionais")
+    s.add_argument("--reasons", action="store_true", help="mostra o motivo livre (contém spoilers)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -620,49 +620,49 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--order-dir", default=None)
     p.add_argument("--lib", default=None)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("validar").set_defaults(fn=cmd_validate)
-    sub.add_parser("alvos").set_defaults(fn=cmd_targets)
-    for nome, fn in (("comecar", cmd_comecar), ("baixar", cmd_download)):
+    sub.add_parser("validate").set_defaults(fn=cmd_validate)
+    sub.add_parser("targets").set_defaults(fn=cmd_targets)
+    for nome, fn in (("start", cmd_start), ("download", cmd_download)):
         s = sub.add_parser(nome)
-        s.add_argument("alvo")
+        s.add_argument("target")
         _query_flags(s)
         s.set_defaults(fn=fn)
-    s = sub.add_parser("ate")
-    s.add_argument("unidade")
-    s.add_argument("--com-opcionais", action="store_true")
-    s.add_argument("--motivos", action="store_true")
-    s.set_defaults(fn=cmd_ate)
-    s = sub.add_parser("gerar")
-    s.add_argument("alvos", nargs="*")
-    s.add_argument("--saida", default=None)
+    s = sub.add_parser("until")
+    s.add_argument("unit")
+    s.add_argument("--with-optional", action="store_true")
+    s.add_argument("--reasons", action="store_true")
+    s.set_defaults(fn=cmd_until)
+    s = sub.add_parser("generate")
+    s.add_argument("targets", nargs="*")
+    s.add_argument("--output", default=None)
     s.set_defaults(fn=cmd_generate)
     s = sub.add_parser("sync-komga")
-    s.add_argument("alvos", nargs="*")
-    s.add_argument("--aplicar", action="store_true")
+    s.add_argument("targets", nargs="*")
+    s.add_argument("--apply", action="store_true")
     s.set_defaults(fn=cmd_sync_komga)
-    s = sub.add_parser("novos")
+    s = sub.add_parser("new")
     s.add_argument("cbz", nargs="+")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_new)
-    s = sub.add_parser("aplicar")
+    s = sub.add_parser("apply")
     s.add_argument("proposal")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(fn=cmd_apply)
-    s = sub.add_parser("aprovar")
+    s = sub.add_parser("approve")
     s.add_argument("ids", nargs="*")
-    s.add_argument("--todos", action="store_true")
-    s.add_argument("--forcar", action="store_true", help="aprova mesmo com fonte só 'conhecimento geral'")
+    s.add_argument("--all", action="store_true")
+    s.add_argument("--force", action="store_true", help="aprova mesmo com fonte só 'conhecimento geral'")
     s.set_defaults(fn=cmd_approve)
-    s = sub.add_parser("completa")
-    s.add_argument("alvo")
-    s.add_argument("--desmarcar", action="store_true")
+    s = sub.add_parser("complete")
+    s.add_argument("target")
+    s.add_argument("--unmark", action="store_true")
     s.set_defaults(fn=cmd_complete)
-    sub.add_parser("lacunas").set_defaults(fn=cmd_gaps)
-    s = sub.add_parser("cobertura")
-    s.add_argument("alvo")
+    sub.add_parser("gaps").set_defaults(fn=cmd_gaps)
+    s = sub.add_parser("coverage")
+    s.add_argument("target")
     s.set_defaults(fn=cmd_coverage)
     s = sub.add_parser("era")
-    s.add_argument("alvos", nargs="*")
+    s.add_argument("targets", nargs="*")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_era)
     return p
@@ -670,8 +670,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.cmd == "aprovar" and not (args.ids or args.todos):
-        print("ERRO: informe ids ou --todos", file=sys.stderr)
+    if args.cmd == "approve" and not (args.ids or args.all):
+        print("ERRO: informe ids ou --all", file=sys.stderr)
         sys.exit(1)
     sys.exit(args.fn(args))
 

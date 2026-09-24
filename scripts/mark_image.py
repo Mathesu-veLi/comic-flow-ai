@@ -8,13 +8,13 @@ label must match what you asked for).
 
 Usage:
     # 1) single image
-    python3 scripts/mark_image.py marcar <image> --label A1 [--cor red]
-        [--out DIR] [--recorte bottom:0.12]
+    python3 scripts/mark_image.py mark <image> --label A1 [--color red]
+        [--out DIR] [--crop bottom:0.12]
 
     # 2) montage: N images stacked vertically, read once (saves reads)
-    python3 scripts/mark_image.py montagem <img1> <img2> ...
-        --rotulos A1,B2 [--cores red,blue]
-        [--recorte bottom:0.12] [--recorte 1:top:0.2]
+    python3 scripts/mark_image.py montage <img1> <img2> ...
+        --labels A1,B2 [--colores red,blue]
+        [--crop bottom:0.12] [--crop 1:top:0.2]
         [--out FILE]
 
 Stdout (one line on success):
@@ -22,19 +22,19 @@ Stdout (one line on success):
 
 Recorte/faixa — the two crop specs do OPPOSITE things:
 
-  --recorte <lado>:<fração>   REMOVES that band   (--recorte top:0.20 throws
+  --crop <lado>:<fração>   REMOVES that band   (--crop top:0.20 throws
                               the top 20% away, keeping the bottom 80%).
                               fração must be in (0, 0.5).
-  --faixa   <lado>:<fração>   KEEPS that band      (--faixa top:0.20 keeps
+  --range   <lado>:<fração>   KEEPS that band      (--range top:0.20 keeps
                               the top 20% and drops the rest).
                               fração must be in (0, 1).
 
   lado = top|bottom|left|right. Prefix with `<índice>:` to apply only to that
-  image inside a montage (0-based): `--faixa 3:top:0.2`.
+  image inside a montage (0-based): `--range 3:top:0.2`.
 
   To read the top band of every cover in one montage:
-    python3 scripts/mark_image.py montagem c1.jpg c2.jpg ... \
-        --rotulos C1,C2,... --faixa top:0.20 --out /tmp/out.jpg
+    python3 scripts/mark_image.py montage c1.jpg c2.jpg ... \
+        --labels C1,C2,... --range top:0.20 --out /tmp/out.jpg
 
 Colors: red, blue, yellow, magenta, cyan, orange, green, purple, white, black.
 """
@@ -98,13 +98,13 @@ def _crop(img, spec):
         _idx, side, pct = parts  # caller decides whether to apply
         side, pct = side, pct
     else:
-        raise RuntimeError(f"--recorte inválido: {spec} (esperado lado:fração)")
+        raise RuntimeError(f"--crop inválido: {spec} (esperado lado:fração)")
     side = side.lower()
     frac = float(pct)
     if side not in ("top", "bottom", "left", "right"):
-        raise RuntimeError(f"--recorte lado inválido: {side}")
+        raise RuntimeError(f"--crop lado inválido: {side}")
     if not (0.0 < frac < 0.5):
-        raise RuntimeError(f"--recorte fração fora de (0,0.5): {frac}")
+        raise RuntimeError(f"--crop fração fora de (0,0.5): {frac}")
     w, h = img.size
     box = {
         "top": (0, int(h * frac), w, h),
@@ -116,7 +116,7 @@ def _crop(img, spec):
 
 
 def _apply_crops(img, specs, index):
-    """specs: list of raw --recorte values (mixed global / indexed)."""
+    """specs: list of raw --crop values (mixed global / indexed)."""
     for spec in specs:
         parts = spec.split(":")
         if len(parts) == 3:
@@ -128,8 +128,8 @@ def _apply_crops(img, specs, index):
 
 
 def _range(img, spec, index):
-    """--faixa <lado>:<fração> = KEEP that band of the image (the inverse of
-    --recorte, which REMOVES the band). `--faixa top:0.20` keeps the top 20%.
+    """--range <lado>:<fração> = KEEP that band of the image (the inverse of
+    --crop, which REMOVES the band). `--range top:0.20` keeps the top 20%.
 
     Indexed form `<índice>:<lado>:<fração>` applies to one montage entry.
     """
@@ -142,9 +142,9 @@ def _range(img, spec, index):
     side = side.lower()
     frac = float(pct)
     if side not in ("top", "bottom", "left", "right"):
-        raise RuntimeError(f"--faixa lado inválido: {side}")
+        raise RuntimeError(f"--range lado inválido: {side}")
     if not (0.0 < frac < 1.0):
-        raise RuntimeError(f"--faixa fração fora de (0,1): {frac}")
+        raise RuntimeError(f"--range fração fora de (0,1): {frac}")
     w, h = img.size
     box = {
         "top": (0, 0, w, int(h * frac)),
@@ -222,10 +222,10 @@ def _resize_to_width(img, target_w):
 
 def cmd_mark(args):
     img = _load_image(args.image)
-    img = _apply_ranges(img, args.faixa, 0)
-    if args.recorte:
-        img = _apply_crops(img, args.recorte, 0)
-    marked = _mark(img, args.label, args.cor)
+    img = _apply_ranges(img, args.range, 0)
+    if args.crop:
+        img = _apply_crops(img, args.crop, 0)
+    marked = _mark(img, args.label, args.color)
     marked = _unique_pad(marked, args.label)
     out_dir = args.out
     os.makedirs(out_dir, exist_ok=True)
@@ -236,10 +236,10 @@ def cmd_mark(args):
 
 def cmd_montage(args):
     images = args.image
-    labels = [l.strip() for l in args.rotulos.split(",") if l.strip()]
-    cores = [c.strip() for c in args.cores.split(",") if c.strip()]
+    labels = [l.strip() for l in args.labels.split(",") if l.strip()]
+    cores = [c.strip() for c in args.colors.split(",") if c.strip()]
     if len(labels) != len(images):
-        raise RuntimeError(f"--rotulos ({len(labels)}) não bate com as imagens ({len(images)}).")
+        raise RuntimeError(f"--labels ({len(labels)}) não bate com as imagens ({len(images)}).")
     if not cores:
         cores = list(COLORS)[:len(images)]
     if len(cores) < len(images):
@@ -248,8 +248,8 @@ def cmd_montage(args):
     loaded = []
     for i, path in enumerate(images):
         img = _load_image(path)
-        img = _apply_ranges(img, args.faixa, i)
-        img = _apply_crops(img, args.recorte or [], i)
+        img = _apply_ranges(img, args.range, i)
+        img = _apply_crops(img, args.crop or [], i)
         loaded.append(img)
 
     target_w = min(max(im.width for im in loaded), 1600)
@@ -282,22 +282,22 @@ def main():
     parser = argparse.ArgumentParser(description="Mark images for reliable `read` inspection.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p1 = sub.add_parser("marcar", help="Single image: colored border + label")
+    p1 = sub.add_parser("mark", help="Single image: colored border + label")
     p1.add_argument("image", help="Path to the source image")
     p1.add_argument("--label", required=True, help="Label drawn on the image (e.g. A1, L-BM1)")
-    p1.add_argument("--cor", default="red", help=f"Border color {sorted(COLORS)}")
+    p1.add_argument("--color", default="red", help=f"Border color {sorted(COLORS)}")
     p1.add_argument("--out", default=DEFAULT_OUT_DIR, help=f"Output dir (default {DEFAULT_OUT_DIR})")
-    p1.add_argument("--recorte", action="append", help="Crop spec lado:fraÇÃO REMOVE that band (repeatable)")
-    p1.add_argument("--faixa", action="append", help="Crop spec lado:fração KEEP that band (repeatable)")
+    p1.add_argument("--crop", action="append", help="Crop spec lado:fraÇÃO REMOVE that band (repeatable)")
+    p1.add_argument("--range", action="append", help="Crop spec lado:fração KEEP that band (repeatable)")
     p1.set_defaults(func=cmd_mark)
 
-    p2 = sub.add_parser("montagem", help="Stack several images into ONE image (fewer reads)")
+    p2 = sub.add_parser("montage", help="Stack several images into ONE image (fewer reads)")
     p2.add_argument("image", nargs="+", help="Source images")
-    p2.add_argument("--rotulos", required=True, help="Comma-separated labels, one per image")
-    p2.add_argument("--cores", default="", help="Comma-separated colors, one per image")
+    p2.add_argument("--labels", required=True, help="Comma-separated labels, one per image")
+    p2.add_argument("--colors", default="", help="Comma-separated colors, one per image")
     p2.add_argument("--out", default="", help="Output file (default /tmp/opencode/marcas/montagem.png)")
-    p2.add_argument("--recorte", action="append", help="Crop spec [índice:]lado:fração REMOVE that band (repeatable)")
-    p2.add_argument("--faixa", action="append", help="Crop spec [índice:]lado:fração KEEP that band (repeatable)")
+    p2.add_argument("--crop", action="append", help="Crop spec [índice:]lado:fração REMOVE that band (repeatable)")
+    p2.add_argument("--range", action="append", help="Crop spec [índice:]lado:fração KEEP that band (repeatable)")
     p2.set_defaults(func=cmd_montage)
 
     args = parser.parse_args()

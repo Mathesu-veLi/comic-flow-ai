@@ -27,10 +27,10 @@
 #
 # Usage:
 #   ./scripts/cli/clean_orphans.sh                  # dry-run (default)
-#   ./scripts/cli/clean_orphans.sh --aplicar        # delete TMP/TEMP/XML/DIR
-#   ./scripts/cli/clean_orphans.sh --aplicar --com-backup
+#   ./scripts/cli/clean_orphans.sh --apply        # delete TMP/TEMP/XML/DIR
+#   ./scripts/cli/clean_orphans.sh --apply --com-backup
 #                                                   # also delete *.cbz.bak
-#   ./scripts/cli/clean_orphans.sh --aplicar --com-desconhecidos
+#   ./scripts/cli/clean_orphans.sh --apply --com-desconhecidos
 #                                                   # also delete OUTRO files
 #
 # Output: one line per candidate (`[ACHOU]` in dry-run, `[REMOVIDO]` when
@@ -46,12 +46,12 @@ COM_BAK=0
 COM_DESC=0
 for arg in "$@"; do
     case "$arg" in
-        --aplicar)            MODE="apply" ;;
+        --apply)            MODE="apply" ;;
         --dry-run)            MODE="dry" ;;
         --com-backup)         COM_BAK=1 ;;
         --com-desconhecidos)  COM_DESC=1 ;;
         -h|--help)            sed -n '2,41p' "$0"; exit 0 ;;
-        *) echo "uso: $0 [--aplicar] [--dry-run] [--com-backup] [--com-desconhecidos]" >&2; exit 1 ;;
+        *) echo "uso: $0 [--apply] [--dry-run] [--com-backup] [--com-desconhecidos]" >&2; exit 1 ;;
     esac
 done
 

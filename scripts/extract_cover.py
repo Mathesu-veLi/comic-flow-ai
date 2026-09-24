@@ -180,12 +180,12 @@ def extract_cover(raw_file: str) -> str:
     Idempotent: returns the cached path if it already exists.
     """
     slug = slug_for(raw_file)
-    cache_path = os.path.join(config.CACHE_CAPAS, f"{slug}.jpg")
+    cache_path = os.path.join(config.CACHE_COVERS, f"{slug}.jpg")
 
     if os.path.exists(cache_path):
         return cache_path
 
-    os.makedirs(config.CACHE_CAPAS, exist_ok=True)
+    os.makedirs(config.CACHE_COVERS, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
         image_path, _all_names, _archive_type = _extract_first_image(raw_file, tmp)
@@ -202,7 +202,7 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     Returns the new cache path.
     """
     slug = slug_for(raw_file)
-    cache_path = os.path.join(config.CACHE_CAPAS, f"{slug}.jpg")
+    cache_path = os.path.join(config.CACHE_COVERS, f"{slug}.jpg")
     new_ad_name = "zzz_scan_ad_" + os.path.basename(ad_name)
 
     if _is_zip_file(raw_file):

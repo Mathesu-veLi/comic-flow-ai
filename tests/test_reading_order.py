@@ -379,14 +379,14 @@ def read(order_dir, *partes):
 def test_cli_apply_inserts_into_track_and_approves(order_dir, tmp_path, capsys):
     nova = unit("a0", titulo="Antes de tudo")
     prop = proposal(tmp_path, unidades=[nova], inserir=[{"trilha": "a", "unidade": "a0", "inicio": True}])
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop, "--dry-run"], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop, "--dry-run"], capsys)
     assert code == 0 and not os.path.exists(os.path.join(order_dir, "unidades", "novo.json"))
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)
     assert code == 0 and read(order_dir, "trilhas", "a.json")["sequencia"] == ["a0", "a1"]
     assert read(order_dir, "unidades", "novo.json")["unidades"][0]["status"] == "proposto"
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)  # idempotent
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)  # idempotent
     assert code == 0 and read(order_dir, "trilhas", "a.json")["sequencia"] == ["a0", "a1"]
-    code, _, err = run(["--order-dir", order_dir, "aprovar", "a0"], capsys)
+    code, _, err = run(["--order-dir", order_dir, "approve", "a0"], capsys)
     assert code == 0 and read(order_dir, "unidades", "novo.json")["unidades"][0]["status"] == "aprovado"
 
 
@@ -401,7 +401,7 @@ def test_cli_apply_rejects_without_saving(order_dir, tmp_path, capsys):
          "inserir": [{"trilha": "a", "unidade": "x"}, {"trilha": "b", "unidade": "y", "inicio": True}]},
     ]
     for ruim in ruins:
-        code, _, err = run(["--order-dir", order_dir, "aplicar", proposal(tmp_path, **ruim)], capsys)
+        code, _, err = run(["--order-dir", order_dir, "apply", proposal(tmp_path, **ruim)], capsys)
         assert code == 1 and "Nada foi gravado" in err, ruim
     assert not os.path.exists(os.path.join(order_dir, "unidades", "novo.json"))
     assert read(order_dir, "trilhas", "a.json")["sequencia"] == ["a1"]
@@ -409,28 +409,28 @@ def test_cli_apply_rejects_without_saving(order_dir, tmp_path, capsys):
 
 def test_cli_apply_editions_add_requires(order_dir, tmp_path, capsys):
     prop = proposal(tmp_path, unidades=[], edicoes=[{"id": "a1", "add_precisa": [pre("b", "b1", "tie-in")]}])
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)
     assert code == 0 and "1 editada(s)" in so
     assert read(order_dir, "unidades", "t.json")["unidades"][1]["precisa"][0]["tipo"] == "tie-in"
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)  # idempotent
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)  # idempotent
     assert code == 0 and "0 editada(s)" in so
     bad = proposal(tmp_path, unidades=[], edicoes=[{"id": "a1", "titulo": "x"}, {"id": "nada"}])
-    code, _, err = run(["--order-dir", order_dir, "aplicar", bad], capsys)
+    code, _, err = run(["--order-dir", order_dir, "apply", bad], capsys)
     assert code == 1 and "não permitidos" in err and "não existe" in err
 
 
 def test_cli_apply_editions_set_source_and_date(order_dir, tmp_path, capsys):
     prop = proposal(tmp_path, unidades=[], edicoes=[
         {"id": "a1", "set_fonte": ["https://dc.fandom.com/wiki/Green_Lantern_Vol_3"], "set_data": "1994"}])
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)
     assert code == 0 and "1 editada(s)" in so
     u = read(order_dir, "unidades", "t.json")["unidades"][1]
     assert u["fonte"] == ["https://dc.fandom.com/wiki/Green_Lantern_Vol_3"] and u["data"] == "1994"
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)  # idempotent
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)  # idempotent
     assert code == 0 and "0 editada(s)" in so
     bad = proposal(tmp_path, unidades=[], edicoes=[
         {"id": "a1", "set_fonte": "   "}, {"id": "b1", "set_data": "20xx"}])
-    code, _, err = run(["--order-dir", order_dir, "aplicar", bad], capsys)
+    code, _, err = run(["--order-dir", order_dir, "apply", bad], capsys)
     assert code == 1 and "set_fonte" in err and "set_data" in err and "Nada foi gravado" in err
 
 
@@ -440,31 +440,31 @@ def test_cli_apply_editions_set_refs_and_reason(order_dir, tmp_path, capsys):
                   {"serie": "Green Lantern", "volume": "1990", "numeros": "77"}]
     prop = proposal(tmp_path, unidades=[], edicoes=[
         {"id": "a1", "set_refs": novas_refs, "set_motivo": "ordem real de publicação"}])
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)
     assert code == 0 and "1 editada(s)" in so
     u = read(order_dir, "unidades", "t.json")["unidades"][1]
     assert u["refs"] == novas_refs and u["motivo"] == "ordem real de publicação"
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)  # idempotent
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)  # idempotent
     assert code == 0 and "0 editada(s)" in so
     bad = proposal(tmp_path, unidades=[], edicoes=[{"id": "a1", "set_refs": []}, {"id": "b1", "set_motivo": 7}])
-    code, _, err = run(["--order-dir", order_dir, "aplicar", bad], capsys)
+    code, _, err = run(["--order-dir", order_dir, "apply", bad], capsys)
     assert code == 1 and "set_refs" in err and "set_motivo" in err and "Nada foi gravado" in err
     ruim_ref = proposal(tmp_path, unidades=[], edicoes=[
         {"id": "a1", "set_refs": [{"serie": "S", "numeros": "1-2", "extra": True}]}])
-    code, _, err = run(["--order-dir", order_dir, "aplicar", ruim_ref], capsys)
+    code, _, err = run(["--order-dir", order_dir, "apply", ruim_ref], capsys)
     assert code == 1 and "campos desconhecidos" in err and "Nada foi gravado" in err
 
 
 def test_cli_apply_move_unit(order_dir, tmp_path, capsys):
     nova = unit("a2", titulo="A dois")
     prop = proposal(tmp_path, unidades=[nova], inserir=[{"trilha": "a", "unidade": "a2", "inicio": True}])
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", prop], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", prop], capsys)
     assert code == 0 and read(order_dir, "trilhas", "a.json")["sequencia"] == ["a2", "a1"]
     mv = proposal(tmp_path, unidades=[], mover=[{"trilha": "a", "unidade": "a1", "inicio": True}])
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", mv], capsys)
+    code, so, _ = run(["--order-dir", order_dir, "apply", mv], capsys)
     assert code == 0 and "1 trilha(s) alterada(s)" in so
     assert read(order_dir, "trilhas", "a.json")["sequencia"] == ["a1", "a2"]
-    code, so, _ = run(["--order-dir", order_dir, "aplicar", mv], capsys)  # idempotent
+    code, so, _ = run(["--order-dir", order_dir, "apply", mv], capsys)  # idempotent
     assert code == 0 and "0 trilha(s) alterada(s)" in so
     ruins = [
         {"mover": [{"trilha": "a", "unidade": "a1"}]},          # sem âncora
@@ -473,36 +473,36 @@ def test_cli_apply_move_unit(order_dir, tmp_path, capsys):
         {"mover": [{"trilha": "a", "unidade": "a1", "depois_de": "a1", "x": 1}]},  # campo extra
     ]
     for ruim in ruins:
-        code, _, err = run(["--order-dir", order_dir, "aplicar", proposal(tmp_path, unidades=[], **ruim)], capsys)
+        code, _, err = run(["--order-dir", order_dir, "apply", proposal(tmp_path, unidades=[], **ruim)], capsys)
         assert code == 1 and "Nada foi gravado" in err, ruim
     assert read(order_dir, "trilhas", "a.json")["sequencia"] == ["a1", "a2"]
 
 
 def test_cli_approve_requires_verifiable_source(order_dir, tmp_path, capsys):
     fraca = unit("f", fonte="conhecimento geral — verificar")
-    run(["--order-dir", order_dir, "aplicar", proposal(tmp_path, unidades=[fraca], inserir=[{"trilha": "a", "unidade": "f"}])], capsys)
-    code, _, err = run(["--order-dir", order_dir, "aprovar", "f"], capsys)
+    run(["--order-dir", order_dir, "apply", proposal(tmp_path, unidades=[fraca], inserir=[{"trilha": "a", "unidade": "f"}])], capsys)
+    code, _, err = run(["--order-dir", order_dir, "approve", "f"], capsys)
     assert code == 1 and "fonte" in err
-    code, *_ = run(["--order-dir", order_dir, "aprovar", "f", "--forcar"], capsys)
+    code, *_ = run(["--order-dir", order_dir, "approve", "f", "--force"], capsys)
     assert code == 0
 
 
 def test_cli_start_until_new(order_dir, lib, capsys):
     base = ["--order-dir", order_dir, "--lib", lib]
-    run([*base, "aplicar", proposal(__import__("pathlib").Path(order_dir).parent, unidades=[], edicoes=[
+    run([*base, "apply", proposal(__import__("pathlib").Path(order_dir).parent, unidades=[], edicoes=[
         {"id": "a1", "add_precisa": [pre("b", "b1")]}])], capsys)
-    code, so, _ = run([*base, "comecar", "alvo a"], capsys)
+    code, so, _ = run([*base, "start", "alvo a"], capsys)
     assert code == 0 and "Para começar: Alvo A" in so and "↪ antes de" in so
-    code, so, _ = run([*base, "comecar", "alvo a", "--solo"], capsys)
+    code, so, _ = run([*base, "start", "alvo a", "--solo"], capsys)
     assert "↪" not in so
-    code, so, _ = run([*base, "ate", "a1"], capsys)
+    code, so, _ = run([*base, "until", "a1"], capsys)
     assert code == 0 and "[Alvo B]" in so
-    code, *_ = run([*base, "ate", "nada"], capsys)
+    code, *_ = run([*base, "until", "nada"], capsys)
     assert code == 1
-    code, *_ = run([*base, "comecar", "inexistente"], capsys)
+    code, *_ = run([*base, "start", "inexistente"], capsys)
     assert code == 1
     cbz = os.path.join(lib, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #635.cbz")
-    code, so, _ = run([*base, "novos", cbz, "--json"], capsys)
+    code, so, _ = run([*base, "new", cbz, "--json"], capsys)
     r = json.loads(so)[0]
     assert {"alvo": "a", "motivo": "personagem Jason Todd"} in r["sugestoes"] and r["ja_em_unidades"] == ["b1"]
     assert {"alvo": "b", "motivo": "personagem Bruce Wayne"} in r["sugestoes"]
@@ -511,20 +511,20 @@ def test_cli_start_until_new(order_dir, lib, capsys):
 
 def test_cli_complete_gaps_coverage(order_dir, lib, capsys):
     base = ["--order-dir", order_dir, "--lib", lib]
-    code, so, _ = run([*base, "lacunas"], capsys)
+    code, so, _ = run([*base, "gaps"], capsys)
     assert code == 0 and "[INCOMPLETA] b" in so
-    code, *_ = run([*base, "completa", "b"], capsys)
+    code, *_ = run([*base, "complete", "b"], capsys)
     assert code == 0 and read(order_dir, "alvos.json")["alvos"][1]["completa"] is True
-    code, so, _ = run([*base, "lacunas"], capsys)
+    code, so, _ = run([*base, "gaps"], capsys)
     assert "[INCOMPLETA] b" not in so
-    code, *_ = run([*base, "completa", "b", "--desmarcar"], capsys)
+    code, *_ = run([*base, "complete", "b", "--unmark"], capsys)
     assert "completa" not in read(order_dir, "alvos.json")["alvos"][1]
     # Batman #635 (Jason Todd in Characters) is covered by b1 -> nothing outside any unit for Alvo A
-    code, so, _ = run([*base, "cobertura", "alvo a"], capsys)
+    code, so, _ = run([*base, "coverage", "alvo a"], capsys)
     assert code == 0 and "0 livro(s)" in so
     make_cbz(lib, "Batman/Bruce Wayne/Batman (1940-2011)/Batman #636.cbz",
              {"Series": "Batman", "Volume": "1940", "Number": "636", "Characters": "Jason Todd"})
-    code, so, _ = run([*base, "cobertura", "alvo a"], capsys)
+    code, so, _ = run([*base, "coverage", "alvo a"], capsys)
     assert "1 livro(s)" in so and "Batman (1940-2011)" in so
 
 
@@ -578,7 +578,7 @@ def test_cli_era_lists_what_is_missing_and_splits_parallel(order_dir, lib, capsy
     code, so, _ = run([*base, "era", "alvo a", "--json"], capsys)
     r = json.loads(so)["alvos"][0]
     assert r["sem_unidade"] == ["Batman/Bruce Wayne/Batman (2025-)/Batman #001.cbz"] and len(r["sem_unidade_paralelas"]) == 1
-    code, so, _ = run([*base, "lacunas"], capsys)
+    code, so, _ = run([*base, "gaps"], capsys)
     assert "[ERA] a:" in so and "DC All In começa em 2024-10" in so
     code, _, err = run([*base, "era", "nao-existe"], capsys)
     assert code == 1 and "não existe" in err

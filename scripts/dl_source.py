@@ -40,7 +40,7 @@ class Item:
 
 @dataclass
 class Fonte:
-    serie: str = ""
+    series: str = ""
     volume: str = ""
     itens: list = field(default_factory=list)
     ignorados: list = field(default_factory=list)   # (label, url, motivo) for edition blocks only
@@ -141,7 +141,7 @@ def parse_page(text: str, serie: str = "", volume: str = "") -> Fonte:
     text = prepare_html(text)
     t_serie, t_vol = split_title(parse_title(text))
     same = not serie or serie.casefold() == t_serie.casefold()
-    fonte = Fonte(serie=serie or t_serie, volume=volume or (t_vol if same else ""))
+    fonte = Fonte(series=serie or t_serie, volume=volume or (t_vol if same else ""))
     seen = set()
     for m in BLOCK_RE.finditer(text):
         block = m.group(1)
@@ -159,7 +159,7 @@ def parse_page(text: str, serie: str = "", volume: str = "") -> Fonte:
             fonte.ignorados.append((label, url, "host não suportado"))
             continue
         kind, number = parse_label(label)
-        stem = build_stem(fonte.serie or "?", fonte.volume, label, kind, number)
+        stem = build_stem(fonte.series or "?", fonte.volume, label, kind, number)
         if stem in seen:
             fonte.duplicados.append(label)
             continue

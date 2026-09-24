@@ -28,7 +28,7 @@ that already exists in the log.
 Conventional commits **with scope**, lowercase, imperative, ≤72 char subject:
 
 ```
-feat(lote): add --coleta to build one combined sheet per collected edition
+feat(lote): add --collection to build one combined sheet per collected edition
 fix(research): drop the stale COVER_SIDECAR_STATE placeholder from the packet
 docs(agents): document the thinking exporter in the orchestrator checklist
 test(lote): cover coleta_sheet concatenation and sidecar section replacement

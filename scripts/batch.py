@@ -4,13 +4,13 @@ turn-by-turn (extract covers, fetch + parse fandom wikitext, build montages, wri
 sidecars, convert) and is now one script call.
 
 Usage:
-    python3 scripts/batch.py preparar <raw>... [--wiki-prefix P] [--wiki-title N=Title]
-                                      [--serie <Nome>] [--coleta <N>=<Prefix_> <nums>]
-                                      [--sem-montagem] [--id ID]
+    python3 scripts/batch.py prepare <raw>... [--wiki-prefix P] [--wiki-title N=Title]
+                                      [--series <Nome>] [--collection <N>=<Prefix_> <nums>]
+                                      [--no-montage] [--id ID]
     python3 scripts/batch.py wikitext --prefix P N... [--out DIR] [--title N=Title]
     python3 scripts/batch.py sidecars <manifest.json> <covers.json>
-    python3 scripts/batch.py converter <pesquisa.json>... [--jobs 2]
-    python3 scripts/batch.py descompactar [--dry-run]
+    python3 scripts/batch.py convert <pesquisa.json>... [--jobs 2]
+    python3 scripts/batch.py extract [--dry-run]
 
 All state of a batch lives in /tmp/opencode/lotes/<id>/ (manifest.json, briefs,
 montages, wikitext cheat sheets). Exit codes: 0 ok · 1 error/blocked · 2 partial.
@@ -46,8 +46,8 @@ def log(msg: str) -> None:
 def _record(lote: str, fase: str, seconds: float, **extra) -> None:
     """Append a phase timing to LOGS_DIR/lotes.jsonl (best effort)."""
     try:
-        from scripts.download_queue import registrar_tempo
-        registrar_tempo(lote, fase, seconds, extra)
+        from scripts.download_queue import record_timing
+        record_timing(lote, fase, seconds, extra)
     except Exception:  # noqa: BLE001
         pass
 
@@ -210,13 +210,13 @@ def _parse_overrides(items) -> dict:
 
 
 def _parse_collection(items) -> dict:
-    """--coleta 'IDX=Prefix_ N1 N2 …' -> {idx: (prefix, [numbers])}."""
+    """--collection 'IDX=Prefix_ N1 N2 …' -> {idx: (prefix, [numbers])}."""
     out = {}
     for item in items or []:
         idx, _, rest = item.partition("=")
         parts = rest.split()
         if not idx.isdigit() or len(parts) < 2:
-            raise ValueError(f"--coleta quer 'IDX=Prefix_ N1 N2 …' (recebido: {item!r})")
+            raise ValueError(f"--collection quer 'IDX=Prefix_ N1 N2 …' (recebido: {item!r})")
         out[int(idx)] = (parts[0], parts[1:])
     return out
 
@@ -284,8 +284,8 @@ def _already_processed(raw: str) -> str:
 
 def _run_montage(images: list, labels: list, faixa: str, out_png: str) -> str:
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "mark_image.py"), "montagem", *images,
-           "--rotulos", ",".join(labels), "--cores", ",".join(COLORS[i % len(COLORS)] for i in range(len(images))),
-           "--faixa", faixa, "--out", out_png]
+           "--labels", ",".join(labels), "--colores", ",".join(COLORS[i % len(COLORS)] for i in range(len(images))),
+           "--range", faixa, "--out", out_png]
     res = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
     if res.returncode != 0 or not os.path.exists(out_png):
         raise RuntimeError((res.stderr or res.stdout).strip()[-300:])
@@ -307,7 +307,7 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
     cfg = _cfg()
     from scripts import research
     path = os.path.join(lote_dir, f"brief_{e['idx']:02d}.md")
-    sc_path = os.path.join(cfg.CACHE_CAPAS, e["slug"] + ".meta.json")
+    sc_path = os.path.join(cfg.CACHE_COVERS, e["slug"] + ".meta.json")
     lines = [
         f"# Brief {e['idx']:02d} — {e['name']}",
         f"RAW_FILE: {e['raw']}",
@@ -374,17 +374,17 @@ def cmd_prepare(args) -> int:
     lote_dir = os.path.join(LOTES_DIR, lote_id)
     os.makedirs(lote_dir, exist_ok=True)
     overrides = _parse_overrides(args.wiki_title)
-    coleta = _parse_collection(args.coleta)
+    coleta = _parse_collection(args.collection)
     series_info = None
-    if args.serie:
-        series_info = research.cache_get(args.serie, "series_info")
+    if args.series:
+        series_info = research.cache_get(args.series, "series_info")
         if series_info is None:
-            log(f"AVISO: series_info não encontrado no cache para {args.serie!r} — o researcher vai parar")
+            log(f"AVISO: series_info não encontrado no cache para {args.series!r} — o researcher vai parar")
 
     entries = []
     for i, raw in enumerate(files, 1):
         slug = _slug(raw)
-        sidecar = os.path.join(cfg.CACHE_CAPAS, slug + ".meta.json")
+        sidecar = os.path.join(cfg.CACHE_COVERS, slug + ".meta.json")
         e = {"idx": i, "raw": raw, "name": os.path.basename(raw), "slug": slug,
              "number": issue_number(raw), "sidecar": os.path.exists(sidecar),
              "scan_guess": research._is_scan(os.path.basename(raw)),
@@ -428,7 +428,7 @@ def cmd_prepare(args) -> int:
     montages = {"top": None, "bottom": None, "barcode": None}
     t0 = time.time()
     need = [e for e in entries if e["status"] == "READY" and not e["sidecar"] and e["cover"]]
-    if need and not args.sem_montagem:
+    if need and not args.no_montage:
         imgs = [e["cover"] for e in need]
         labels = [f"{e['idx']:02d}" for e in need]
         try:
@@ -472,8 +472,8 @@ def cmd_prepare(args) -> int:
         wiki = "-" if not e["wiki"] else ("ok" if e["wiki"]["ok"] else "FAIL")
         log(f"{e['idx']:02d} {e['status']:<5} #{e['number'] or '?':<5} sidecar={'yes' if e['sidecar'] else 'no '} "
             f"scan_by_name={'yes' if e['scan_guess'] else 'no '} wiki={wiki:<4} {e['name']} {e['reason']}")
-    if need and args.sem_montagem:
-        log("READ_MONTAGES: none (--sem-montagem)")
+    if need and args.no_montage:
+        log("READ_MONTAGES: none (--no-montage)")
     elif need:
         log(f"READ_MONTAGES: top={montages['top']} bottom={montages['bottom']} barcode={montages['barcode'] or '-'}")
         log("MONTAGE_LABELS: " + ", ".join(f"{e['idx']:02d}=#{e['number'] or '?'}" for e in need))
@@ -498,7 +498,7 @@ def cmd_sidecars(args) -> int:
     if isinstance(covers, dict):
         covers = covers.get("covers", [])
     by_idx = {e["idx"]: e for e in manifest["files"]}
-    os.makedirs(cfg.CACHE_CAPAS, exist_ok=True)
+    os.makedirs(cfg.CACHE_COVERS, exist_ok=True)
     bad = 0
     for c in covers:
         e = by_idx.get(int(c.get("idx", 0)))
@@ -535,7 +535,7 @@ def cmd_sidecars(args) -> int:
         meta = {"badge": badge, "title": str(c.get("title") or "").strip(),
                 "publisher": str(c.get("publisher") or "").strip(), "scan_group": scan_group,
                 "barcode": barcode, "is_cover": True}
-        path = os.path.join(cfg.CACHE_CAPAS, e["slug"] + ".meta.json")
+        path = os.path.join(cfg.CACHE_COVERS, e["slug"] + ".meta.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(meta, fh, indent=2, ensure_ascii=False)
         if e.get("brief"):
@@ -736,7 +736,7 @@ def convert_all(pairs: list, jobs: int, convert=_convert_one) -> list:
     return results
 
 
-def cmd_converter(args) -> int:
+def cmd_convert(args) -> int:
     jsons = [os.path.abspath(j) for j in args.jsons]
     t0 = time.time()
     log(f"[t] {time.strftime('%T')} validate start")
@@ -768,15 +768,15 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Deterministic batch helpers.")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("preparar")
+    a = sub.add_parser("prepare")
     a.add_argument("files", nargs="+")
     a.add_argument("--wiki-prefix", default="", help="fandom page prefix, e.g. Nightwing_Vol_4_")
     a.add_argument("--wiki-title", action="append", help="N=Exact_Title override (annuals/specials)")
-    a.add_argument("--coleta", action="append", default=[],
+    a.add_argument("--collection", action="append", default=[],
                    help="IDX=Prefix_ N1 N2 … — one combined sheet for a collected edition (TPB/Omnibus)")
-    a.add_argument("--serie", default="",
+    a.add_argument("--series", default="",
                    help="series name: inlines the cached series_info into every brief")
-    a.add_argument("--sem-montagem", action="store_true", help="skip image montages (VISION_MODE=none)")
+    a.add_argument("--no-montage", action="store_true", help="skip image montages (VISION_MODE=none)")
     a.add_argument("--id", default="")
     a.set_defaults(fn=cmd_prepare)
 
@@ -792,12 +792,12 @@ def main() -> None:
     s.add_argument("covers")
     s.set_defaults(fn=cmd_sidecars)
 
-    c = sub.add_parser("converter")
+    c = sub.add_parser("convert")
     c.add_argument("jsons", nargs="+")
     c.add_argument("--jobs", type=int, default=2)
-    c.set_defaults(fn=cmd_converter)
+    c.set_defaults(fn=cmd_convert)
 
-    d = sub.add_parser("descompactar")
+    d = sub.add_parser("extract")
     d.add_argument("--dry-run", action="store_true", help="classify only, extract nothing")
     d.set_defaults(fn=cmd_extract)
 

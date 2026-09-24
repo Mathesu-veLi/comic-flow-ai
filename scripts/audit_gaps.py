@@ -3,11 +3,11 @@ audit_gaps.py — What is MISSING or INCONSISTENT in the library (read-only, dis
 
 Usage:
     python3 scripts/audit_gaps.py [--lib DIR] [--min 5] [--strict]
-    python3 scripts/audit_gaps.py --ignorar "Batman/Tim Drake/Robin (1993-2009)" 29-31,34
+    python3 scripts/audit_gaps.py --ignore "Batman/Tim Drake/Robin (1993-2009)" 29-31,34
 
 Sections:
   LACUNAS   numbered runs with holes (series with >= --min numbered issues). Collections
-            are partial on purpose, so holes you accept are recorded with --ignorar
+            are partial on purpose, so holes you accept are recorded with --ignore
             (stored in <DATA_DIR>/lacunas_ignoradas.json) and stop being reported.
   PADDING   issue numbers whose digit width differs inside one series (the validator
             requires 3 digits: '#007').
@@ -123,12 +123,12 @@ def main() -> None:
     p.add_argument("--lib", default=None)
     p.add_argument("--min", type=int, default=5, help="min numbered issues for a series to be gap-checked")
     p.add_argument("--strict", action="store_true")
-    p.add_argument("--ignorar", nargs=2, metavar=("SERIE_RELPATH", "FAIXAS"),
+    p.add_argument("--ignore", nargs=2, metavar=("SERIE_RELPATH", "FAIXAS"),
                    help='accept holes, e.g. "Batman/Tim Drake/Robin (1993-2009)" 29-31,34')
     args = p.parse_args()
 
-    if args.ignorar:
-        rel, spec = args.ignorar
+    if args.ignore:
+        rel, spec = args.ignore
         bib.parse_ranges(spec)  # validates
         data = load_ignored()
         data.setdefault(rel, [])

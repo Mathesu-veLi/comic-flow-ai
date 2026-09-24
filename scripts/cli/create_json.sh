@@ -3,12 +3,12 @@
 #
 # Usage:
 #   ./scripts/cli/create_json.sh <raw_file>
-#   ./scripts/cli/create_json.sh --formato <fmt> <raw_file>
+#   ./scripts/cli/create_json.sh --format <fmt> <raw_file>
 #
 # Output (stdout):
-#   Path to the created JSON file (in CACHE_PESQUISAS)
+#   Path to the created JSON file (in CACHE_RESEARCH)
 #
-# Format presets (--formato):
+# Format presets (--format):
 #   O preset define apenas o campo `format` e `oneshot` — publisher NÃO é
 #   pré-preenchido porque depende da edição específica (americana, licenciada
 #   pela Panini, Eaglemoss, etc.) e deve sempre ser pesquisado individualmente.
@@ -29,23 +29,23 @@
 #
 # Examples:
 #   ./scripts/cli/create_json.sh "/path/to/input/Batman #001.cbr"
-#   ./scripts/cli/create_json.sh --formato annual "/path/to/input/Batman Annual #01.cbr"
-#   ./scripts/cli/create_json.sh --formato tpb "/path/to/input/Saga Batman #01.cbr"
+#   ./scripts/cli/create_json.sh --format annual "/path/to/input/Batman Annual #01.cbr"
+#   ./scripts/cli/create_json.sh --format tpb "/path/to/input/Saga Batman #01.cbr"
 
 set -euo pipefail
 
 source .venv/bin/activate 2>/dev/null || true
 
-if [ "${1:-}" = "--formato" ]; then
+if [ "${1:-}" = "--format" ]; then
     if [ $# -lt 3 ]; then
-        echo "Usage: $0 --formato <fmt> <raw_file>" >&2
+        echo "Usage: $0 --format <fmt> <raw_file>" >&2
         exit 1
     fi
-    python3 scripts/research.py criar --formato "$2" "$3"
+    python3 scripts/research.py create --format "$2" "$3"
 else
     if [ $# -lt 1 ]; then
-        echo "Usage: $0 [--formato <fmt>] <raw_file>" >&2
+        echo "Usage: $0 [--format <fmt>] <raw_file>" >&2
         exit 1
     fi
-    python3 scripts/research.py criar "$1"
+    python3 scripts/research.py create "$1"
 fi

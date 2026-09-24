@@ -2,7 +2,7 @@
 # download.sh — Download comics from a link straight into INPUT_DIR (then process them as usual).
 #
 # Usage:
-#   ./scripts/cli/download.sh <fonte> [--serie "Nome"] [--volume AAAA] [--dry-run] [--refazer]
+#   ./scripts/cli/download.sh <fonte> [--series "Nome"] [--volume AAAA] [--dry-run] [--redo]
 #                                   [--ids 1-12,15] [--dir /pasta/na/share] [--verbose]
 #
 # <fonte>: saved forum page .html (recommended), the topic URL, or a TeraBox share link.

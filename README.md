@@ -188,9 +188,9 @@ O agente `orchestrator` é o padrão. Basta iniciar uma sessão e ele vai escane
 
 O disco é a fonte de verdade: nada abaixo mantém um banco paralelo.
 
-- `./scripts/cli/queue.sh status|proximo [--somente-download <id>] [--retentar]` — a fase de cada arquivo do `input/` (`novo` → `capa_lida` → `pesquisa_parcial` → `pesquisado` → `convertido`) é **derivada** de sidecars, `pesquisa.json` e do CBZ já existente; só falhas (`fila_erros.json`, bloqueia após 2) e tempos por fase (`logs/lotes.jsonl`, `queue.sh historico`) são gravados. `--somente-download` limita a fila ao que veio de um `download.sh`; `--retentar` remove o bloqueio de falhas. Sessão interrompida retoma de onde parou.
-- `./scripts/cli/audit_gaps.sh` — buracos em séries numeradas (≥5 edições; `Volume N` conta como edição N), padding de dígitos misto (o validador exige 3) e nomes estranhos. Buracos aceitos: `--ignorar "<pasta relativa>" 29-31,34` (gravado em `.data/lacunas_ignoradas.json`).
-- `./scripts/cli/audit_duplicates.sh [--rapido]` — mesmos bytes, mesmo número na mesma série (`#01` × `#001`) ou capa parecida (dHash); sugere qual manter, **nunca apaga**. Heurística: edição brasileira (Panini/Abril/Eaglemoss) > `DC Comics`, depois mais páginas, depois maior arquivo.
+- `./scripts/cli/queue.sh status|next [--download-only <id>] [--retry]` — a fase de cada arquivo do `input/` (`novo` → `capa_lida` → `pesquisa_parcial` → `pesquisado` → `convertido`) é **derivada** de sidecars, `pesquisa.json` e do CBZ já existente; só falhas (`fila_erros.json`, bloqueia após 2) e tempos por fase (`logs/lotes.jsonl`, `queue.sh history`) são gravados. `--download-only` limita a fila ao que veio de um `download.sh`; `--retry` remove o bloqueio de falhas. Sessão interrompida retoma de onde parou.
+- `./scripts/cli/audit_gaps.sh` — buracos em séries numeradas (≥5 edições; `Volume N` conta como edição N), padding de dígitos misto (o validador exige 3) e nomes estranhos. Buracos aceitos: `--ignore "<pasta relativa>" 29-31,34` (gravado em `.data/lacunas_ignoradas.json`).
+- `./scripts/cli/audit_duplicates.sh [--fast]` — mesmos bytes, mesmo número na mesma série (`#01` × `#001`) ou capa parecida (dHash); sugere qual manter, **nunca apaga**. Heurística: edição brasileira (Panini/Abril/Eaglemoss) > `DC Comics`, depois mais páginas, depois maior arquivo.
 - `pip install -r requirements-dev.txt && ./scripts/cli/test.sh` — testes de regressão do validador (uma regra de negócio por teste) e dos helpers; usam um `config` falso e nunca tocam a biblioteca real. Rode após qualquer mudança em `research.py`/`constants.py`.
 
 **Segurança:** os agentes têm `read` e `bash` negados para `config.py` (chaves de API). Isso reduz o risco, mas não é um sandbox.
@@ -213,7 +213,7 @@ Peça ao orquestrador em linguagem natural:
 ./scripts/cli/download.sh "https://terabox.com/s/1AbC..."     # pasta do TeraBox (precisa de TERABOX_NDUS)
 ```
 
-Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Use `--serie`/`--volume` quando a fonte não trouxer a série no nome, `--ids 1-12,15` para baixar só parte e `--refazer` para ignorar o estado anterior. Detalhes e parâmetros por host: `docs/download.md`.
+Os arquivos ganham o nome `<Série> #NNN (<Ano do volume>).cbr`; o que já está no `input/` ou na biblioteca (mesmo número **na pasta do mesmo volume**) é pulado, e o estado fica em `.data/downloads/<id>.json`. Use `--series`/`--volume` quando a fonte não trouxer a série no nome, `--ids 1-12,15` para baixar só parte e `--redo` para ignorar o estado anterior. Detalhes e parâmetros por host: `docs/download.md`.
 
 ### Comandos (linha de comando)
 
@@ -241,7 +241,7 @@ Referência completa de todos os wrappers — flags, códigos de saída e armadi
 ./scripts/cli/clean_orphans.sh --dry-run         # .cbz.tmp, backups e pastas vazias
 ```
 
-Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/migrar) e `--aplicar` (limpar órfãos) exigem caminho ou manifesto explícito. O `accents.sh` só propõe — a correção passa pelo `repair_cbz.sh --aplicar` com o manifesto TSV.
+Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/migrar) e `--apply` (limpar órfãos) exigem caminho ou manifesto explícito. O `accents.sh` só propõe — a correção passa pelo `repair_cbz.sh --apply` com o manifesto TSV.
 
 **Pesquisa e diagnósticos**
 
@@ -253,8 +253,8 @@ Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/
 **Scripts Python diretos**
 
 ```bash
-python3 scripts/research.py modelo
-python3 scripts/research.py verificar /mnt/HDD/.../input/Batman\ #007.cbr
+python3 scripts/research.py model
+python3 scripts/research.py verify /mnt/HDD/.../input/Batman\ #007.cbr
 python3 scripts/router.py resolve /mnt/HDD/.../cache/pesquisas/batman_007.json
 python3 scripts/process_cbz.py <arquivo_bruto> <pesquisa.json>
 python3 scripts/trigger_komga_scan.py
@@ -268,22 +268,22 @@ Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infini
 
 ```bash
 # consulta e navegação
-./scripts/cli/order.sh comecar "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
-./scripts/cli/order.sh baixar  "Batman"           # só o que falta, na ordem
-./scripts/cli/order.sh ate lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
-./scripts/cli/order.sh gerar                      # index.html (visual), .md e .cbl em .data/ordem/
-./scripts/cli/order.sh sync-komga --aplicar       # cria/atualiza as listas no Komga
-./scripts/cli/order.sh lacunas                    # trilhas incompletas, propostas, fontes fracas e trilhas que não chegam à era
+./scripts/cli/order.sh start "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
+./scripts/cli/order.sh download  "Batman"           # só o que falta, na ordem
+./scripts/cli/order.sh until lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
+./scripts/cli/order.sh generate                      # index.html (visual), .md e .cbl em .data/ordem/
+./scripts/cli/order.sh sync-komga --apply       # cria/atualiza as listas no Komga
+./scripts/cli/order.sh gaps                    # trilhas incompletas, propostas, fontes fracas e trilhas que não chegam à era
 ./scripts/cli/order.sh era                        # cada trilha de personagem x era atual (DC All In): onde parou e o que falta
-./scripts/cli/order.sh cobertura "Batman"         # o que do personagem ainda não está em nenhuma trilha
-./scripts/cli/order.sh validar                    # consistência dos dados (0 erros obrigatório)
-./scripts/cli/order.sh alvos                      # alvos e era atual
-./scripts/cli/order.sh completa <alvo>            # marca uma trilha pré-requisito como completa
+./scripts/cli/order.sh coverage "Batman"         # o que do personagem ainda não está em nenhuma trilha
+./scripts/cli/order.sh validate                    # consistência dos dados (0 erros obrigatório)
+./scripts/cli/order.sh targets                      # alvos e era atual
+./scripts/cli/order.sh complete <alvo>            # marca uma trilha pré-requisito como completa
 
 # fluxo do @order-planner
-./scripts/cli/order.sh novos <cbz>…               # o que não está em trilha nenhuma
-./scripts/cli/order.sh aplicar <proposta> --dry-run
-./scripts/cli/order.sh aprovar <id>…
+./scripts/cli/order.sh new <cbz>…               # o que não está em trilha nenhuma
+./scripts/cli/order.sh apply <proposta> --dry-run
+./scripts/cli/order.sh approve <id>…
 ```
 
 Detalhes, formato dos dados e fluxo pós-pipeline: `docs/reading-order.md`.

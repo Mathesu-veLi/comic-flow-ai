@@ -45,11 +45,11 @@ PROPOSAL=/tmp/opencode/ordem/<n>.json
 If `PROPOSAL` is missing, or there is neither a `CBZ` line, nor `MODE=backfill` with `TRACK` and `UNTIL`, nor `MODE=extend` with `TRACK` and `FROM`, stop and say so.
 
 ## First action
-Load the skill `order-research` and follow it: read what the track already has → research → write the proposal → `order.sh aplicar --dry-run` until exit 0 → short `RESULT` block.
+Load the skill `order-research` and follow it: read what the track already has → research → write the proposal → `order.sh apply --dry-run` until exit 0 → short `RESULT` block.
 
 ## Rules
 - Scope: character trails and BIG events only (e.g. Crise nas Infinitas Terras). Small events stay as `StoryArc` in ComicInfo and are never targets.
-- Never edit anything under `ordem/`, never run `order.sh aplicar` without `--dry-run`, never run `aprovar` or `sync-komga`.
+- Never edit anything under `ordem/`, never run `order.sh apply` without `--dry-run`, never run `approve` or `sync-komga`.
 - Never invent chronology or prerequisites: every unit needs a `fonte` (URL; "conhecimento geral" is rejected on approval), every `precisa` needs a `motivo`. Empty beats wrong; report doubts in the RESULT instead.
 - Order lives in the track list (`inserir`), not in links. Use `precisa` only when the story depends on ANOTHER character's/event's track.
 - Never put plot details in anything the user sees (titles are the published ones; `tipo` is one of five fixed words). Plot belongs only in the private `motivo`.

@@ -13,7 +13,7 @@ Everything below applies to **your single file only**. Never copy issue fields (
 
 1. `read` the BRIEF once. It inlines the cover sidecar, the `series_info` cache and the wikitext sheet — open no other input file (`COVER_MODE=sidecar`; with `none` there is no sidecar — see Missing vision).
 2. Take the **stable** series fields from the packet's `## series_info` block: `nucleo`, `personagem`, `serie`, `publisher`, `status`, `volume`, `year_end`, `format`, `oneshot`, `crossover` — copy them verbatim. If that block says `MISSING`, stop and report it — the orchestrator owns series-level research. `seriesgroup` is never in the cache: derive it per issue (see Field rules).
-3. `./scripts/cli/create_json.sh --formato <fmt> "<RAW_FILE>"` (skip if `JSON_PATH` already exists). Presets: `single-issue`, `annual`, `one-shot`, `tpb`, `hardcover`, `absolute`, `omnibus`, `graphic-novel`. Publisher is never pre-filled.
+3. `./scripts/cli/create_json.sh --format <fmt> "<RAW_FILE>"` (skip if `JSON_PATH` already exists). Presets: `single-issue`, `annual`, `one-shot`, `tpb`, `hardcover`, `absolute`, `omnibus`, `graphic-novel`. Publisher is never pre-filled.
 4. **Write the whole JSON in ONE `write` call.** Compose every field first, then issue a single `write` that creates `JSON_PATH` with the complete object — never assemble it from a sequence of `edit`s (each extra call is latency and a chance to drift). Then `./scripts/cli/validate_json.sh "<JSON_PATH>"`; fix each error with one targeted `edit` and re-run until exit 0. Never skip validation.
 5. Reply with the result block (bottom). Do **not** convert — the orchestrator converts the whole batch.
 

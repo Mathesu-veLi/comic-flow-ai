@@ -2,17 +2,17 @@
 # order.sh — Reading orders for characters and BIG events (graph in ordem/, disk = what you own).
 #
 # Usage:
-#   ./scripts/cli/order.sh validar | alvos | lacunas
-#   ./scripts/cli/order.sh comecar "Lanterna Verde" [--solo] [--desde U] [--ate U] [--com-opcionais] [--motivos]
-#   ./scripts/cli/order.sh baixar  "Crise nas Infinitas Terras"
-#   ./scripts/cli/order.sh ate <unidade>
-#   ./scripts/cli/order.sh gerar [ALVO ...]            # index.html + .md + .cbl
-#   ./scripts/cli/order.sh sync-komga [ALVO ...] [--aplicar]
-#   ./scripts/cli/order.sh novos <cbz> [<cbz> ...] [--json]
-#   ./scripts/cli/order.sh aplicar <proposta.json> [--dry-run]
-#   ./scripts/cli/order.sh aprovar <id> ... | --todos [--forcar]
-#   ./scripts/cli/order.sh completa <alvo> [--desmarcar]
-#   ./scripts/cli/order.sh cobertura <personagem>
+#   ./scripts/cli/order.sh validate | targets | gaps
+#   ./scripts/cli/order.sh start "Lanterna Verde" [--solo] [--since U] [--until U] [--with-optional] [--reasons]
+#   ./scripts/cli/order.sh download  "Crise nas Infinitas Terras"
+#   ./scripts/cli/order.sh until <unidade>
+#   ./scripts/cli/order.sh generate [ALVO ...]            # index.html + .md + .cbl
+#   ./scripts/cli/order.sh sync-komga [ALVO ...] [--apply]
+#   ./scripts/cli/order.sh new <cbz> [<cbz> ...] [--json]
+#   ./scripts/cli/order.sh apply <proposta.json> [--dry-run]
+#   ./scripts/cli/order.sh approve <id> ... | --all [--force]
+#   ./scripts/cli/order.sh complete <alvo> [--unmark]
+#   ./scripts/cli/order.sh coverage <personagem>
 #   ./scripts/cli/order.sh era [ALVO ...] [--json]    # trilhas x era atual (All In)
 
 set -uo pipefail

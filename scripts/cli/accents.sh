@@ -53,7 +53,7 @@
 #                                no dicionário; necessária quando o hunspell
 #                                aceita a forma sem acento ou há 2 candidatos)
 #
-# Formato do manifesto (repair_cbz.sh --dry-run / --aplicar):
+# Formato do manifesto (repair_cbz.sh --dry-run / --apply):
 #   {"items": [{"cbz": "<rel>",
 #               "substituir": {"Title": [["valor antigo", "valor novo"]]}}]}
 # "substituir" dá a pré-condição: se o valor antigo não estiver mais lá,
@@ -593,7 +593,7 @@ def manifesto(cbzs, motor, out_json, regras_path):
         log(f"[AVISO] {len(erros)} CBZ ilegíveis (não entram no manifesto)")
     log(f"[ OK] manifesto -> {out_json}")
     log("[-->] próximo passo: ./scripts/cli/repair_cbz.sh --dry-run "
-        f"{out_json}   (e depois --aplicar)")
+        f"{out_json}   (e depois --apply)")
     sys.exit(1 if erros else 0)
 
 
@@ -685,7 +685,7 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
         log(f"[AVISO] {len(faltando)} CBZ não encontrados")
     log(f"[ OK] manifesto -> {out_json}")
     log("[-->] próximo passo: ./scripts/cli/repair_cbz.sh --dry-run "
-        f"{out_json}   (e depois --aplicar)")
+        f"{out_json}   (e depois --apply)")
     sys.exit(1 if faltando else 0)
 
 

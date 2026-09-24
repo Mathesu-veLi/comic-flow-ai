@@ -42,7 +42,7 @@ def mf(i):
 # ------------------------------------------------------------------ parser: real fixture
 def test_fixture_plan():
     f = F.parse_page(open(FIXTURE, encoding="utf-8").read())
-    assert (f.serie, f.volume) == ("Asa Noturna", "2016")
+    assert (f.series, f.volume) == ("Asa Noturna", "2016")
     assert [i.label for i in f.itens] == ["Renascimento", "#01", "#05", "#06", "#22", "#39"]
     assert [i.nome for i in f.itens] == [
         "Asa Noturna - Renascimento (2016)", "Asa Noturna #001 (2016)", "Asa Noturna #005 (2016)",
@@ -61,10 +61,10 @@ def test_dry_run_on_fixture(cfg, capsys):
 def test_title_fallbacks_and_overrides():
     blk = [("#01", mf(1))]
     og = '<meta property="og:title" content="Batman (2025)"><h1><a class="logo"></a></h1>'
-    assert F.parse_page(og + html_page(blk, h1="").split("<body>")[1]).serie == "Batman"
+    assert F.parse_page(og + html_page(blk, h1="").split("<body>")[1]).series == "Batman"
     ttl = "<title>Tópico: Superman (2018) | Darkseid Club</title>"
     f = F.parse_page(ttl + html_page(blk, h1="").split("<body>")[1])
-    assert (f.serie, f.volume) == ("Superman", "2018")
+    assert (f.series, f.volume) == ("Superman", "2018")
     f = F.parse_page(html_page(blk, h1="Qualquer coisa"), serie="Robin", volume="1993")
     assert f.itens[0].nome == "Robin #001 (1993)"
 
@@ -276,7 +276,7 @@ def test_preskip_uses_volume_not_just_number(cfg, monkeypatch, capsys):
     assert download.main([FIXTURE, "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "pular 2" in out and "#001 (2016)  → pular (já na biblioteca)" in out
-    assert download.main([FIXTURE, "--dry-run", "--refazer"]) == 0
+    assert download.main([FIXTURE, "--dry-run", "--redo"]) == 0
     assert "pular 0" in capsys.readouterr().out
     make_lib(cfg, "Asa Noturna (2011-2014)", "Asa Noturna #005.cbz")
     page = html_page([("#05", mf(5))], h1="Asa Noturna")        # no volume year -> never pre-skip by library
@@ -290,13 +290,13 @@ def test_unknown_series_asks_and_url_failure_asks(cfg, monkeypatch, capsys):
     p = os.path.join(cfg.DATA_DIR, "p.html")
     open(p, "w", encoding="utf-8").write(html_page([("#01", mf(1))], h1=""))
     assert download.main([p]) == 3 and "PERGUNTA:" in capsys.readouterr().out
-    assert download.main([p, "--serie", "Robin", "--dry-run"]) == 0
+    assert download.main([p, "--series", "Robin", "--dry-run"]) == 0
     monkeypatch.setattr(K, "cf_get", lambda u, **k: Resp(text="<html>nada</html>"))
     assert download.main(["https://site.ds-club.net/foruns/topico/x/"]) == 3
     assert "Salvar página como" in capsys.readouterr().out
 
 
-# ------------------------------------------------------------------ fila --somente-download
+# ------------------------------------------------------------------ fila --download-only
 def test_queue_download_only(cfg, monkeypatch, capsys):
     for n in ("Asa Noturna #001 (2016).cbr", "Asa Noturna #002 (2016).cbr", "Outra Serie #009.cbz"):
         open(os.path.join(cfg.INPUT_DIR, n), "wb").write(RAR)
@@ -305,7 +305,7 @@ def test_queue_download_only(cfg, monkeypatch, capsys):
     names = {i["name"] for i in download_queue.snapshot(download_queue.download_stems("abc123def0"))}
     assert names == {"Asa Noturna #001 (2016).cbr", "Asa Noturna #002 (2016).cbr"}
     assert len(download_queue.snapshot()) == 3
-    monkeypatch.setattr(sys, "argv", ["download_queue.py", "proximo", "--somente-download", "abc123def0"])
+    monkeypatch.setattr(sys, "argv", ["download_queue.py", "next", "--download-only", "abc123def0"])
     with pytest.raises(SystemExit) as e:
         download_queue.main()
     out = capsys.readouterr().out

@@ -10,7 +10,7 @@
 # tags, storyarc, gtin, month, year, number) and NEVER "seriesgroup" (the era
 # of each issue's content — one run can cross eras). Anything that can change
 # inside a run must come from fresh research; per-issue state lives in
-# CACHE_PESQUISAS/<slug>.json and the cover sidecars only.
+# CACHE_RESEARCH/<slug>.json and the cover sidecars only.
 #
 # Usage:
 #   ./scripts/cli/research_cache.sh get <serie> "series_info"

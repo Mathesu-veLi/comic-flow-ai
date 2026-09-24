@@ -5,12 +5,12 @@ be derived is stored: failures (<DATA_DIR>/fila_erros.json) and phase timings
 (<LOGS_DIR>/lotes.jsonl).
 
 Usage:
-    python3 scripts/download_queue.py status [--somente-download <id>]
-    python3 scripts/download_queue.py proximo [--n 10] [--retentar] [--somente-download <id>]
-    python3 scripts/download_queue.py erro "<arquivo>" "<motivo>"
-    python3 scripts/download_queue.py limpar-erros
-    python3 scripts/download_queue.py tempo <lote_id> <fase> <segundos>
-    python3 scripts/download_queue.py historico
+    python3 scripts/download_queue.py status [--download-only <id>]
+    python3 scripts/download_queue.py next [--n 10] [--retry] [--download-only <id>]
+    python3 scripts/download_queue.py error "<arquivo>" "<motivo>"
+    python3 scripts/download_queue.py clear-errors
+    python3 scripts/download_queue.py time <lote_id> <fase> <segundos>
+    python3 scripts/download_queue.py history
 
 Derived phases (most advanced wins):
     convertido        the CBZ already exists in the library (raw only awaits clean_input.sh)
@@ -115,7 +115,7 @@ def phase_of(raw: str) -> str:
         except Exception:  # noqa: BLE001
             pass
         return "pesquisa_parcial"
-    if os.path.exists(os.path.join(cfg.CACHE_CAPAS, research.slug_for(raw) + ".meta.json")):
+    if os.path.exists(os.path.join(cfg.CACHE_COVERS, research.slug_for(raw) + ".meta.json")):
         return "capa_lida"
     return "novo"
 
@@ -160,7 +160,7 @@ def cmd_status(only_stems: set | None = None) -> int:
     return 0
 
 
-def cmd_proximo(n: int, retry: bool, only_stems: set | None = None) -> int:
+def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
     items = [i for i in snapshot(only_stems) if i["phase"] != "convertido"]
     if not retry:
         items = [i for i in items if not (i["erro"] and i["erro"]["tentativas"] >= MAX_TRIES)]
@@ -194,11 +194,11 @@ def cmd_error(name: str, motivo: str) -> int:
                   "quando": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_errors(errs)
     t = errs[name]["tentativas"]
-    print(f"ERRO registrado: {name} ({t}×){' — bloqueado até --retentar' if t >= MAX_TRIES else ''}")
+    print(f"ERRO registrado: {name} ({t}×){' — bloqueado até --retry' if t >= MAX_TRIES else ''}")
     return 0
 
 
-def registrar_tempo(lote: str, fase: str, segundos: float, extra: dict | None = None) -> None:
+def record_timing(lote: str, fase: str, segundos: float, extra: dict | None = None) -> None:
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "lote": lote, "fase": fase, "s": round(float(segundos), 1)}
     rec.update(extra or {})
     try:
@@ -208,7 +208,7 @@ def registrar_tempo(lote: str, fase: str, segundos: float, extra: dict | None = 
         pass
 
 
-def cmd_historico() -> int:
+def cmd_history() -> int:
     try:
         with open(timing_path(), encoding="utf-8") as fh:
             recs = [json.loads(ln) for ln in fh if ln.strip()]
@@ -235,8 +235,8 @@ def main() -> None:
         sys.exit(1)
     cmd, rest = a[0], a[1:]
     only = None
-    if "--somente-download" in rest:
-        k = rest.index("--somente-download")
+    if "--download-only" in rest:
+        k = rest.index("--download-only")
         try:
             only = download_stems(rest[k + 1] if k + 1 < len(rest) else "")
         except ValueError as exc:
@@ -245,20 +245,20 @@ def main() -> None:
         print(f"FILTRO: somente o download {rest[k + 1]} ({len(only)} item(ns) na fonte)")
     if cmd == "status":
         rc = cmd_status(only)
-    elif cmd == "proximo":
+    elif cmd == "next":
         n = int(rest[rest.index("--n") + 1]) if "--n" in rest else 10
-        rc = cmd_proximo(n, "--retentar" in rest, only)
-    elif cmd == "erro" and len(rest) >= 2:
+        rc = cmd_next(n, "--retry" in rest, only)
+    elif cmd == "error" and len(rest) >= 2:
         rc = cmd_error(rest[0], " ".join(rest[1:]))
-    elif cmd == "limpar-erros":
+    elif cmd == "clear-errors":
         save_errors({})
         print("erros limpos")
         rc = 0
-    elif cmd == "tempo" and len(rest) == 3:
-        registrar_tempo(rest[0], rest[1], float(rest[2]))
+    elif cmd == "time" and len(rest) == 3:
+        record_timing(rest[0], rest[1], float(rest[2]))
         rc = 0
-    elif cmd == "historico":
-        rc = cmd_historico()
+    elif cmd == "history":
+        rc = cmd_history()
     else:
         print(__doc__)
         rc = 1

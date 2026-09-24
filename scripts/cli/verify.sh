@@ -20,4 +20,4 @@ if [ $# -lt 1 ]; then
 fi
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/research.py verificar "$1"
+python3 scripts/research.py verify "$1"

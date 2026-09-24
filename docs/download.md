@@ -7,22 +7,22 @@ When it fails, load skill `comic-download` (symptom → cause → action).
 ## Interface
 
 ```
-download.sh <source> [--serie "Name"] [--volume YYYY] [--dry-run] [--refazer] [--ids 1-12,15] [--dir /folder] [--verbose]
+download.sh <source> [--series "Name"] [--volume YYYY] [--dry-run] [--redo] [--ids 1-12,15] [--dir /folder] [--verbose]
 ```
 
 `<source>`: a saved forum page `.html` (recommended), the topic URL, or a TeraBox share link.
 
-- `--dry-run`: print the plan only (nothing downloaded, no state written). `--refazer`: ignore what is already in `input/` and the library.
+- `--dry-run`: print the plan only (nothing downloaded, no state written). `--redo`: ignore what is already in `input/` and the library.
 - `--ids`: only these numbered issues (HTML sources; text labels and annuals are dropped). `--dir`: TeraBox folder inside the share (override).
 - Output: the plan table, one line per file (`[ OK]`/`[AVISO]`/`[ERRO]`), `DOWNLOAD_ID=<id>`, `RESUMO: ok N · pulados N · falhas N`.
-- Exit: `0` ok · `1` usage/fatal (no disk space, nothing to download, share unreadable) · `2` some downloads failed · `3` a `PERGUNTA:` line needs an answer (re-run with `--serie`/`--volume`, or save the page, see Method A).
-- Queue scoping: `queue.sh status|proximo --somente-download <id>` limits the queue to the files of that source.
+- Exit: `0` ok · `1` usage/fatal (no disk space, nothing to download, share unreadable) · `2` some downloads failed · `3` a `PERGUNTA:` line needs an answer (re-run with `--series`/`--volume`, or save the page, see Method A).
+- Queue scoping: `queue.sh status|next --download-only <id>` limits the queue to the files of that source.
 
 ## Intake phrases (orchestrator)
 
 | User says | Command |
 |-----------|---------|
-| `processe as hqs desse link: <source>` | `download.sh` → every queue call with `--somente-download <id>` |
+| `processe as hqs desse link: <source>` | `download.sh` → every queue call with `--download-only <id>` |
 | `processe a pasta de input e as hqs desse link: <source>` | `download.sh` → normal queue (everything in `input/`) |
 | `processe a pasta de input` | normal queue |
 
@@ -45,7 +45,7 @@ One edition = one `<span class="thumb ...">` block with `<img alt="#05">`, `<p>#
 
 ### Skipping what already exists
 
-Per item, unless `--refazer`: a valid file with that name in `input/` → skip; the same **number inside a library folder named `<Series> (<VolumeYear>…`** → skip (`#01` = `#001`). The library has several volumes with the same title (`Asa Noturna (1996-2009)`, `(2011-2014)`, `(2016-)`), so the number alone never decides. Without a volume year nothing is pre-skipped by the library (`prepare_batch.sh` still has its own skip).
+Per item, unless `--redo`: a valid file with that name in `input/` → skip; the same **number inside a library folder named `<Series> (<VolumeYear>…`** → skip (`#01` = `#001`). The library has several volumes with the same title (`Asa Noturna (1996-2009)`, `(2011-2014)`, `(2016-)`), so the number alone never decides. Without a volume year nothing is pre-skipped by the library (`prepare_batch.sh` still has its own skip).
 
 ## State
 

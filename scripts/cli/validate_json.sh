@@ -56,7 +56,7 @@ if [ "${1}" = "--batch" ]; then
         echo "Usage: $0 --batch <directory>" >&2
         exit 1
     fi
-    python3 scripts/research.py validar-batch "$2"
+    python3 scripts/research.py validate-batch "$2"
 else
-    python3 scripts/research.py validar "$@"
+    python3 scripts/research.py validate "$@"
 fi

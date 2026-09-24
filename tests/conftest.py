@@ -16,8 +16,8 @@ def _install_fake_config(base: str) -> types.ModuleType:
     cfg = types.ModuleType("config")
     paths = {
         "LIBRARY_DIR": "library", "INPUT_DIR": "input", "DATA_DIR": ".data",
-        "CACHE_DIR": ".data/cache", "CACHE_CAPAS": ".data/cache/capas",
-        "CACHE_PESQUISAS": ".data/cache/pesquisas", "LOGS_DIR": ".data/logs",
+        "CACHE_DIR": ".data/cache", "CACHE_COVERS": ".data/cache/capas",
+        "CACHE_RESEARCH": ".data/cache/pesquisas", "LOGS_DIR": ".data/logs",
     }
     for key, rel in paths.items():
         full = os.path.join(base, rel)

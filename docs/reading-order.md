@@ -46,8 +46,8 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 ```
 
 - `refs` match the library by ComicInfo (`Series` + `Volume` + `Number`; `Format: Annual`), falling back to folder/file names. `{"obra": "<file name without (YYYY)>"}` matches TPBs and one-shots. **Order of `refs` = reading order** (interleave a multi-title event by repeating a series in several refs).
-- `tipo` (spoiler-free, what the views show): `continuacao`, `gatilho`, `contexto`, `tie-in`, `junto`. `"opcional": true` = enriches but is not needed (skipped unless `--com-opcionais`).
-- `motivo` is an **audit note**: never displayed unless `--motivos`; it may spoil.
+- `tipo` (spoiler-free, what the views show): `continuacao`, `gatilho`, `contexto`, `tie-in`, `junto`. `"opcional": true` = enriches but is not needed (skipped unless `--with-optional`).
+- `motivo` is an **audit note**: never displayed unless `--reasons`; it may spoil.
 - `status`: `proposto` (written by an agent) → `aprovado` (the user confirmed). `aprovar` refuses units whose only source is `conhecimento geral`.
 - **Completeness rule:** every checkpoint is traced back through *its* track to the true origin, as units in that track. Superman's track must exist from his origin up to the checkpoint; use `@order-planner` with `MODE=backfill`.
 
@@ -57,15 +57,15 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 |---|---|
 | `validar` | Schema, ids, refs, checkpoints, tracks, cycles. Warnings: orphan units, incomplete tracks that are prerequisites, weak sources. |
 | `alvos` | Targets with how much is on disk, `completa`/`incompleta`, and how many units come from other tracks. |
-| `comecar "<alvo>" [--solo] [--desde U] [--ate U] [--com-opcionais] [--motivos]` | The reading order with checkpoints **expanded in place** (grouped under `↪ antes de «…»`). `TEM/PARCIAL/FALTA`, first thing to download. `--desde` skips what the user already knows. |
+| `comecar "<alvo>" [--solo] [--since U] [--until U] [--with-optional] [--reasons]` | The reading order with checkpoints **expanded in place** (grouped under `↪ antes de «…»`). `TEM/PARCIAL/FALTA`, first thing to download. `--since` skips what the user already knows. |
 | `baixar "<alvo>" [mesmas opções]` | Only what is missing, in reading order, with the track each item comes from. |
 | `ate <unidade>` | Everything needed to read that unit (its track up to it, checkpoints expanded). |
-| `gerar [alvo…] [--saida DIR]` | In `<DATA_DIR>/ordem/`: `index.html` (visual, offline), checklist `.md` and `.cbl` per target. Generated — never edit. |
-| `sync-komga [alvo…] [--aplicar]` | One list per target, `Ordem · <name>`, with **only that character's own track** — prerequisites from other tracks are not expanded into it (it was confusing in Komga); the summary says where they live. Removes the old `Ordem · <name> — só a trilha` lists (only ones this tool created). Dry-run unless `--aplicar`. |
+| `gerar [alvo…] [--output DIR]` | In `<DATA_DIR>/ordem/`: `index.html` (visual, offline), checklist `.md` and `.cbl` per target. Generated — never edit. |
+| `sync-komga [alvo…] [--apply]` | One list per target, `Ordem · <name>`, with **only that character's own track** — prerequisites from other tracks are not expanded into it (it was confusing in Komga); the summary says where they live. Removes the old `Ordem · <name> — só a trilha` lists (only ones this tool created). Dry-run unless `--apply`. |
 | `novos <cbz…> [--json]` | For new CBZs: units already covering them, suggested targets, neighbouring units with their tracks. |
 | `aplicar <proposta.json> [--dry-run]` | Validates everything *with* the proposal; writes only if clean. Idempotent. |
-| `aprovar <id…>\|--todos [--forcar]` | `proposto` → `aprovado`. |
-| `completa <alvo> [--desmarcar]` | Marks a track as traced to its origin (only after the user checked it). |
+| `aprovar <id…>\|--all [--force]` | `proposto` → `aprovado`. |
+| `completa <alvo> [--unmark]` | Marks a track as traced to its origin (only after the user checked it). |
 | `lacunas` | Incomplete tracks, unapproved units, weak sources. |
 | `era [alvo…] [--json]` | Character tracks vs the current era (`era_atual`): does the track reach it, last unit, library books of the era that sit in no unit, and parallel-universe books (Absolute) kept apart. `lacunas` reports `[ERA]` for tracks that do not reach it. |
 | `cobertura <personagem>` | Library books with that character (ComicInfo `Characters`) that no unit covers — finds missing crossovers. |
@@ -101,7 +101,7 @@ One self-contained file (no server, no internet). Home: one card per track with 
 
 ## After the pipeline (orchestrator, optional)
 
-`komga_scan.sh` → ask the user → `order.sh novos` → user picks targets → `@order-planner` (one per series group) writes a proposal → user approves → `aplicar` → `aprovar` → `sync-komga` (dry-run, then `--aplicar`) → `gerar`. The agent never edits `ordem/`.
+`komga_scan.sh` → ask the user → `order.sh new` → user picks targets → `@order-planner` (one per series group) writes a proposal → user approves → `aplicar` → `aprovar` → `sync-komga` (dry-run, then `--apply`) → `gerar`. The agent never edits `ordem/`.
 
 ## Sources for research
 
@@ -109,7 +109,7 @@ Curated orders (comicbookreadingorders.com, CBL-ReadingLists/DC) are seed and cr
 
 ## Known limits
 
-- The Komga endpoints (`/api/v1/books`, `/api/v1/readlists`) are used as documented but not exercised against the user's server: if a call is rejected, check `/swagger-ui.html` and adjust `scripts/order_komga.py`. Komga cannot show links between lists, so each list holds only the own track; to read across tracks use `order.sh comecar "<alvo>"` or `index.html` (prerequisites expanded). The list summary only says where the prerequisites live.
+- The Komga endpoints (`/api/v1/books`, `/api/v1/readlists`) are used as documented but not exercised against the user's server: if a call is rejected, check `/swagger-ui.html` and adjust `scripts/order_komga.py`. Komga cannot show links between lists, so each list holds only the own track; to read across tracks use `order.sh start "<target>"` or `index.html` (prerequisites expanded). The list summary only says where the prerequisites live.
 - Every character track stops long before the current era today (`order.sh era` shows where). Extending them is a research job for `@order-planner` `MODE=extend`, not something the scripts can do.
-- Tracks other than Hal Jordan's are still skeletal (Superman has one unit). Run `@order-planner` with `MODE=backfill` per track, review, then `order.sh completa <alvo>`.
+- Tracks other than Hal Jordan's are still skeletal (Superman has one unit). Run `@order-planner` with `MODE=backfill` per track, review, then `order.sh complete <target>`.
 - Several seed units are `proposto`/`conhecimento geral`; verify before approving.

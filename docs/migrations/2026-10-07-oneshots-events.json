@@ -34,6 +34,6 @@
   ],
   "ferramentas": [
     "generate_series_json.sh --apply /tmp/opencode/series-novos.json",
-    "repair_cbz.sh --aplicar /tmp/opencode/series-comicinfo.json"
+    "repair_cbz.sh --apply /tmp/opencode/series-comicinfo.json"
   ]
 }

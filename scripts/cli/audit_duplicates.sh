@@ -2,7 +2,7 @@
 # audit_duplicates.sh — Duplicate audit (exact bytes, same issue number, cover look-alike). Read-only: only suggests which copy to keep.
 #
 # Usage:
-#   ./scripts/cli/audit_duplicates.sh [--lib DIR] [--rapido] [--dist 10] [--limite 40] [--strict]
+#   ./scripts/cli/audit_duplicates.sh [--lib DIR] [--fast] [--dist 10] [--limit 40] [--strict]
 
 set -uo pipefail
 

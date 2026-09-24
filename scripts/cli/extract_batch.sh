@@ -13,7 +13,7 @@
 # (fixpoint, capped at 10 passes).
 #
 # prepare_batch.sh runs this automatically before every batch; this script is
-# the manual/standalone entry point (same thing `python3 scripts/batch.py descompactar`).
+# the manual/standalone entry point (same thing `python3 scripts/batch.py extract`).
 #
 # Usage:
 #   ./scripts/cli/extract_batch.sh            # expand everything
@@ -36,4 +36,4 @@ fi
 
 source .venv/bin/activate 2>/dev/null || true
 
-python3 scripts/batch.py descompactar ${ARGS[@]+"${ARGS[@]}"}
+python3 scripts/batch.py extract ${ARGS[@]+"${ARGS[@]}"}

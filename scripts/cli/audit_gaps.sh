@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/cli/audit_gaps.sh [--lib DIR] [--min 5] [--strict]
-#   ./scripts/cli/audit_gaps.sh --ignorar "Batman/Tim Drake/Robin (1993-2009)" 29-31,34
+#   ./scripts/cli/audit_gaps.sh --ignore "Batman/Tim Drake/Robin (1993-2009)" 29-31,34
 
 set -uo pipefail
 

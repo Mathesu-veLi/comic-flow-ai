@@ -32,7 +32,7 @@ Write the file `<lote dir>/covers.json` (edit/write tool, ONE call):
   {"idx": 2, "badge": "80", "title": "", "publisher": "", "scan_group": "Darkseid Club", "barcode": "", "ad_page": false}
 ]
 ```
-Then `./scripts/cli/write_sidecars.sh <manifest.json> <lote dir>/covers.json`. It writes `config.CACHE_CAPAS/<slug>.meta.json` for each good cover and prints one line per file:
+Then `./scripts/cli/write_sidecars.sh <manifest.json> <lote dir>/covers.json`. It writes `config.CACHE_COVERS/<slug>.meta.json` for each good cover and prints one line per file:
 - `OK` — sidecar written (an invalid barcode check digit is dropped for you).
 - `MISMATCH` — badge ≠ the issue number in the filename: **wrong-issue cover**, no sidecar.
 - `REEXTRACT` — the first image is an ad/splash, no sidecar.
