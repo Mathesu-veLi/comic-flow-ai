@@ -54,7 +54,7 @@ def load_errors() -> dict:
     try:
         with open(errors_path(), encoding="utf-8") as fh:
             return json.load(fh)
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return {}
 
 
@@ -112,7 +112,7 @@ def phase_of(raw: str) -> str:
                 data = json.load(fh)
             if not research._is_pristine_template(data) and not research._validate(data):
                 return "pesquisado"
-        except Exception:  # noqa: BLE001
+        except Exception: # noqa: BLE001
             pass
         return "pesquisa_parcial"
     if os.path.exists(os.path.join(cfg.CACHE_COVERS, research.slug_for(raw) + ".meta.json")):
@@ -129,9 +129,9 @@ def snapshot(only_stems: set | None = None) -> list:
         name = os.path.basename(raw)
         items.append({"raw": raw, "name": name, "group": group_of(raw), "phase": phase_of(raw),
                       "erro": errs.get(name)})
-    if only_stems is None:  # a filtered view must not forget other files' failures
+    if only_stems is None: # a filtered view must not forget other files' failures
         live = {i["name"] for i in items if i["phase"] != "convertido"}
-        pruned = {k: v for k, v in errs.items() if k in live}  # gone or converted -> forget
+        pruned = {k: v for k, v in errs.items() if k in live} # gone or converted -> forget
         if pruned != errs:
             save_errors(pruned)
     return items
@@ -170,7 +170,6 @@ def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
     groups = {}
     for i in items:
         groups.setdefault(i["group"], []).append(i)
-    # resume first: the group whose files are furthest along, then the biggest, then by name
     gname, files = sorted(groups.items(),
                           key=lambda kv: (-max(RANK[i["phase"]] for i in kv[1]), -len(kv[1]), kv[0]))[0]
     files.sort(key=lambda i: (number_of(i["raw"]), i["name"]))

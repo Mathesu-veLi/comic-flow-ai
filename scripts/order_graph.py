@@ -25,7 +25,6 @@ ORDEM_DIR = os.path.join(ROOT, "ordem")
 
 STATUS_VALIDOS = ("proposto", "aprovado")
 TIPOS_ALVO = ("personagem", "evento")
-# Spoiler-free reason for a checkpoint. Shown in every view; the free-text `motivo` is audit-only.
 TIPOS_RELACAO = {
     "continuacao": "continuação direta",
     "gatilho": "gatilho da história",
@@ -49,7 +48,6 @@ def norm(texto: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9.]+", " ", s)).strip()
 
 
-# ---------------------------------------------------------------- loading
 def _read_json(path: str, erros: list):
     try:
         with open(path, encoding="utf-8") as fh:
@@ -124,7 +122,6 @@ def write_all(dados: dict, base: str | None = None, grupos=None, trilhas=None, a
         write_json(os.path.join(base, "alvos.json"), {**payload, "alvos": list(dados["alvos"].values())})
 
 
-# ---------------------------------------------------------------- refs
 def expand_numbers(spec: str) -> list:
     """'635-641, 645' -> ['635', ..., '641', '645']; decimals allowed only as single values."""
     out = []
@@ -186,7 +183,6 @@ def all_items(unit: dict) -> list:
     return out
 
 
-# ---------------------------------------------------------------- validation
 def _validate_ref(onde: str, i: int, ref, erros: list) -> None:
     onde = f"{onde} ref #{i + 1}"
     if not isinstance(ref, dict):
@@ -330,7 +326,6 @@ def validate(dados: dict) -> tuple:
     return erros, avisos
 
 
-# ---------------------------------------------------------------- queries
 def resolve_target(dados: dict, consulta: str) -> str | None:
     """Accepts id, name or alias (accent/case-insensitive)."""
     chave = norm(consulta)
@@ -414,8 +409,6 @@ def expand_unit(dados: dict, uid: str, opcional: bool = False) -> list:
     home = (unit_tracks(dados, uid) or [None])[0]
     if home is None:
         return [{"id": uid, "trilha": None, "proprio": True, "via": None, "raiz": None}]
-    # Own track prefix up to the unit, expanded, then keep only what is needed by the unit itself:
-    # simplest faithful answer is the full prefix of its home track.
     return expand(dados, home, completa=True, opcional=opcional, ate=uid)
 
 

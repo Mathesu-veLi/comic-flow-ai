@@ -39,7 +39,6 @@ def mf(i):
     return f"http://www.mediafire.com/file/ID{i}/qualquer+nome.cbr"
 
 
-# ------------------------------------------------------------------ parser: real fixture
 def test_fixture_plan():
     f = F.parse_page(open(FIXTURE, encoding="utf-8").read())
     assert (f.series, f.volume) == ("Asa Noturna", "2016")
@@ -48,7 +47,7 @@ def test_fixture_plan():
         "Asa Noturna - Renascimento (2016)", "Asa Noturna #001 (2016)", "Asa Noturna #005 (2016)",
         "Asa Noturna #006 (2016)", "Asa Noturna #022 (2016)", "Asa Noturna #039 (2016)"]
     assert {i.host for i in f.itens} == {"mediafire"} and f.ignorados == []
-    assert "/download/" in f.itens[1].url and "/file/" in f.itens[2].url  # both formats accepted as-is
+    assert "/download/" in f.itens[1].url and "/file/" in f.itens[2].url # both formats accepted as-is
 
 
 def test_dry_run_on_fixture(cfg, capsys):
@@ -117,7 +116,6 @@ def test_allowlist_and_sanitize():
     assert K.sanitize("   ") == "arquivo"
 
 
-# ------------------------------------------------------------------ validation
 def test_magic_bytes_and_html_rejected(tmp_path):
     def w(name, data):
         p = tmp_path / name
@@ -150,7 +148,6 @@ def test_space_guard_blocks_before_downloading(cfg, monkeypatch, capsys):
     assert "pouco espaço livre" in capsys.readouterr().out and called == []
 
 
-# ------------------------------------------------------------------ hosts (mocked)
 class Resp:
     def __init__(self, text="", status=200, body=b"", js=None):
         self.text, self.status_code, self._body, self._js = text, status, body, js
@@ -203,7 +200,7 @@ def test_mega_downloads_in_temp_dir_and_moves(cfg, monkeypatch, tmp_path):
     part = str(tmp_path / "n.part")
     dl_mega.download("https://mega.co.nz/#!AbCdEf12!KeyKeyKey", part)
     assert open(part, "rb").read() == RAR
-    assert os.listdir(os.path.join(cfg.DATA_DIR, "downloads")) == []   # temp dir removed
+    assert os.listdir(os.path.join(cfg.DATA_DIR, "downloads")) == []  # temp dir removed
 
 
 def test_4shared_best_effort(tmp_path):
@@ -218,7 +215,6 @@ def test_4shared_best_effort(tmp_path):
         dl_4shared.download("u", p, get=lambda u, **k: Resp(text="nada"))
 
 
-# ------------------------------------------------------------------ download.main: skip / resume
 def fake_mediafire(fail=()):
     calls = []
 
@@ -241,7 +237,6 @@ def test_download_then_resume(cfg, monkeypatch, capsys):
     dl_id = [l for l in out.splitlines() if l.startswith("DOWNLOAD_ID=")][0].split("=")[1]
     state = json.load(open(os.path.join(cfg.DATA_DIR, "downloads", dl_id + ".json")))
     assert state["itens"]["Asa Noturna #005 (2016)"]["estado"] == "falha"
-    # second run: only the failed one is fetched
     fake2, calls2 = fake_mediafire()
     monkeypatch.setattr(dl_mediafire, "download", fake2)
     assert download.main([FIXTURE]) == 0
@@ -271,7 +266,7 @@ def test_preskip_uses_volume_not_just_number(cfg, monkeypatch, capsys):
     fake, calls = fake_mediafire()
     monkeypatch.setattr(dl_mediafire, "download", fake)
     assert download.main([FIXTURE, "--dry-run"]) == 0
-    assert "pular 0" in capsys.readouterr().out          # other volume must not cause a skip
+    assert "pular 0" in capsys.readouterr().out         # other volume must not cause a skip
     make_lib(cfg, "Asa Noturna (2016-)", "Asa Noturna #01.cbz", "Asa Noturna #039.cbz")
     assert download.main([FIXTURE, "--dry-run"]) == 0
     out = capsys.readouterr().out
@@ -279,7 +274,7 @@ def test_preskip_uses_volume_not_just_number(cfg, monkeypatch, capsys):
     assert download.main([FIXTURE, "--dry-run", "--redo"]) == 0
     assert "pular 0" in capsys.readouterr().out
     make_lib(cfg, "Asa Noturna (2011-2014)", "Asa Noturna #005.cbz")
-    page = html_page([("#05", mf(5))], h1="Asa Noturna")        # no volume year -> never pre-skip by library
+    page = html_page([("#05", mf(5))], h1="Asa Noturna")       # no volume year -> never pre-skip by library
     p = os.path.join(cfg.DATA_DIR, "p.html")
     open(p, "w", encoding="utf-8").write(page)
     assert download.main([p, "--dry-run"]) == 0
@@ -296,7 +291,6 @@ def test_unknown_series_asks_and_url_failure_asks(cfg, monkeypatch, capsys):
     assert "Salvar página como" in capsys.readouterr().out
 
 
-# ------------------------------------------------------------------ fila --download-only
 def test_queue_download_only(cfg, monkeypatch, capsys):
     for n in ("Asa Noturna #001 (2016).cbr", "Asa Noturna #002 (2016).cbr", "Outra Serie #009.cbz"):
         open(os.path.join(cfg.INPUT_DIR, n), "wb").write(RAR)
@@ -316,7 +310,6 @@ def test_queue_download_only(cfg, monkeypatch, capsys):
         download_queue.download_stems("ffffffffff")
 
 
-# ------------------------------------------------------------------ TeraBox (mocked)
 def test_extract_surl_three_formats():
     assert T.extract_surl("https://www.terabox.app/sharing/link?surl=AbC123") == "AbC123"
     assert T.extract_surl("https://1024terabox.com/s/1AbC123") == "AbC123"
@@ -373,14 +366,14 @@ def test_terabox_pagination_recursion_filter_and_collisions(cfg, monkeypatch):
     tree["/comics"] = big + [entry("2", "Extras", isdir="1", path="/comics/Extras")]
     sess = tb_setup(monkeypatch, tree, root)
     share = T.open_file("https://terabox.com/s/1AbC123")
-    assert ("/comics", "1") in sess.list_calls and ("/comics", "2") in sess.list_calls   # paginated
-    assert ("/comics/Extras/Fundo", "1") in sess.list_calls                                # recursed
+    assert ("/comics", "1") in sess.list_calls and ("/comics", "2") in sess.list_calls  # paginated
+    assert ("/comics/Extras/Fundo", "1") in sess.list_calls                               # recursed
     assert len(share.remotes) == 130 + 1 + 1
     assert {n for n, _ in share.skipped} == {"old.cb7", "n.txt"}
     assert all(why == "formato não suportado" for _, why in share.skipped)
     stems = {r.fs_id: r.stem for r in share.remotes}
     names = [r.stem for r in share.remotes]
-    assert len(names) == len(set(n.casefold() for n in names))                             # no collision survives
+    assert len(names) == len(set(n.casefold() for n in names))                            # no collision survives
     assert stems["5000"] == "Extras - Nightwing #001" and stems["1001"] == "comics - Nightwing #001"
     assert stems["1002"] == "Nightwing #002"                                              # only colliders get a prefix
 
@@ -455,10 +448,10 @@ def test_terabox_download_and_secrets_never_logged(cfg, monkeypatch, capsys):
     for blob in (out, state_txt):
         assert SECRET not in blob and "SECRETDLINK" not in blob and "--header" not in blob and "--split" not in blob
     cmd = " ".join(FakePopen.last_cmd)
-    assert SECRET not in cmd and "SECRETDLINK" not in cmd  # never visible in `ps`
+    assert SECRET not in cmd and "SECRETDLINK" not in cmd # never visible in `ps`
     assert SECRET in FakePopen.last_input and "SECRETDLINK" in FakePopen.last_input
     assert "[ERRO] Batman #001: aria2c falhou" in out
-    assert run_terabox(cfg, monkeypatch, ok=True) == 0                  # second run succeeds, atomic rename
+    assert run_terabox(cfg, monkeypatch, ok=True) == 0                 # second run succeeds, atomic rename
     out = capsys.readouterr().out
     assert "[ OK] Batman #001.cbr" in out and SECRET not in out and "SECRETDLINK" not in out
     assert os.listdir(cfg.INPUT_DIR) == ["Batman #001.cbr"]

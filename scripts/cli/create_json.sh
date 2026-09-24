@@ -1,36 +1,4 @@
 #!/usr/bin/env bash
-# create_json.sh — Create the research JSON template for a raw comic file.
-#
-# Usage:
-#   ./scripts/cli/create_json.sh <raw_file>
-#   ./scripts/cli/create_json.sh --format <fmt> <raw_file>
-#
-# Output (stdout):
-#   Path to the created JSON file (in CACHE_RESEARCH)
-#
-# Format presets (--format):
-#   O preset define apenas o campo `format` e `oneshot` — publisher NÃO é
-#   pré-preenchido porque depende da edição específica (americana, licenciada
-#   pela Panini, Eaglemoss, etc.) e deve sempre ser pesquisado individualmente.
-#
-#   single-issue   format: Single Issue
-#   annual         format: Annual
-#   one-shot       format: One-Shot, oneshot: true
-#   tpb            format: Trade Paperback
-#   hardcover      format: Hardcover
-#   absolute       format: Absolute Edition
-#   omnibus        format: Omnibus
-#   graphic-novel  format: Graphic Novel, oneshot: true
-#
-#   Publishers válidos: "DC Comics" | "Panini Comics" | "Eaglemoss Collections"
-#
-# After this script, the agent fills the remaining JSON fields via direct
-# file editing, then validates with validate_json.sh before proceeding.
-#
-# Examples:
-#   ./scripts/cli/create_json.sh "/path/to/input/Batman #001.cbr"
-#   ./scripts/cli/create_json.sh --format annual "/path/to/input/Batman Annual #01.cbr"
-#   ./scripts/cli/create_json.sh --format tpb "/path/to/input/Saga Batman #01.cbr"
 
 set -euo pipefail
 

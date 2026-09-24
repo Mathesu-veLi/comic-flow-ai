@@ -38,7 +38,7 @@ def test_phases_are_derived_from_disk(fake_config, valid):
     partial = add(fake_config, "Asa Noturna #003 (2021).cbz")
     done = add(fake_config, "Asa Noturna #004 (2021).cbz")
     open(os.path.join(fake_config.CACHE_COVERS, research.slug_for(cover) + ".meta.json"), "w").write("{}")
-    write_json(partial, json.loads(json.dumps(research.TEMPLATE)))     # pristine template
+    write_json(partial, json.loads(json.dumps(research.TEMPLATE)))    # pristine template
     valid["arquivo"] = os.path.basename(done)
     write_json(done, valid)
     phases = {i["name"]: i["phase"] for i in download_queue.snapshot()}
@@ -58,14 +58,13 @@ def test_next_batch_resumes_most_advanced_group_sorted_and_capped(fake_config, c
         add(fake_config, f"Batman #{n:03d} (2020).cbz")
     for n in range(1, 16):
         add(fake_config, f"Asa Noturna #{n:03d} (2021).cbz")
-    # Batman is smaller, but one of its files already has a cover sidecar -> resume it first
     b3 = os.path.join(fake_config.INPUT_DIR, "Batman #003 (2020).cbz")
     open(os.path.join(fake_config.CACHE_COVERS, research.slug_for(b3) + ".meta.json"), "w").write("{}")
     download_queue.cmd_next(10, False)
     out = capsys.readouterr().out
     assert out.startswith("GRUPO: Batman (3 pendente(s); lote de 3)")
     assert out.index("#003") < out.index("#007") < out.index("#012")
-    download_queue.cmd_next(4, False)  # still Batman (resume wins) but capped by --n
+    download_queue.cmd_next(4, False) # still Batman (resume wins) but capped by --n
     assert "lote de 3" in capsys.readouterr().out
 
 

@@ -28,9 +28,7 @@ def _install_fake_config(base: str) -> types.ModuleType:
     return cfg
 
 
-# Installed at IMPORT time, not in a fixture: test modules import project code at collection,
-# and `import config` there must already resolve to the fake (never to the real config.py).
-import tempfile  # noqa: E402
+import tempfile # noqa: E402
 
 _FAKE_BASE = tempfile.mkdtemp(prefix="dc-comics-ai-tests-")
 _install_fake_config(_FAKE_BASE)

@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# delete_raw.sh — Delete the raw comic file after successful CBZ verification.
-#
-# Usage:
-#   ./scripts/cli/delete_raw.sh <raw_file>
-#
-# IMPORTANT: Only call this AFTER verify_cbz.sh exits 0.
-# This script refuses to delete files outside INPUT_DIR for safety.
-#
-# Example:
-#   ./scripts/cli/delete_raw.sh "/path/to/input/Batman #001.cbr"
 
 set -euo pipefail
 
@@ -19,7 +9,6 @@ fi
 
 RAW="$1"
 
-# Safety: confirm file exists
 if [ ! -f "$RAW" ]; then
     echo "ERRO: File not found: $RAW" >&2
     exit 1
@@ -27,7 +16,6 @@ fi
 
 source .venv/bin/activate 2>/dev/null || true
 
-# Safety: confirm file is inside INPUT_DIR
 INPUT_DIR=$(python3 -c "import config; print(config.INPUT_DIR)")
 REAL_RAW=$(realpath "$RAW")
 REAL_INPUT=$(realpath "$INPUT_DIR")

@@ -6,7 +6,7 @@ Usage:
                                       [--ids 1-12,15] [--dir /pasta/na/share] [--verbose]
 
 <fonte>: saved forum page (.html, "Salvar página como…" — recommended), the topic URL, or a TeraBox share link.
-Each edition becomes `<Série> #NNN (<Ano>).cbr|cbz|pdf` (extension from the file's magic bytes);
+Each edition becomes `<Série>#NNN (<Ano>).cbr|cbz|pdf` (extension from the file's magic bytes);
 TeraBox files keep their own name. Already-downloaded and already-in-library issues are skipped
 (`--redo` ignores both). Re-running the same source resumes: the disk is the truth, only links,
 attempts and failure reasons live in <DATA_DIR>/downloads/<id>.json.
@@ -24,8 +24,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scripts import dl_4shared, dl_common as K, dl_source as F, dl_mediafire, dl_mega, dl_terabox # noqa: E402
-from scripts.cli.progress import log  # noqa: E402
+from scripts import dl_4shared, dl_common as K, dl_source as F, dl_mediafire, dl_mega, dl_terabox# noqa: E402
+from scripts.cli.progress import log # noqa: E402
 
 HOSTS = {"mediafire": dl_mediafire, "mega": dl_mega, "4shared": dl_4shared, "terabox": dl_terabox}
 PERGUNTA_PAGINA = ("não consegui ler a página do fórum (ou ela não tem blocos de edição). Salve-a com "
@@ -41,7 +41,6 @@ def _cfg():
     return config
 
 
-# ---------------------------------------------------------------- planning
 def plan_page(text: str, args) -> tuple:
     """-> (dl_id, state_meta, rows). Raises Pergunta when the series cannot be determined."""
     fonte = F.parse_page(text, args.series or "", args.volume or "")
@@ -97,7 +96,6 @@ def print_table(rows: list) -> None:
         log(f"  {n:>3}  {r['label'][:28]:<28} {r['host']:<9} {r['nome']}  → {act}")
 
 
-# ---------------------------------------------------------------- execution
 def _fetch_page(url: str) -> str:
     r = K.cf_get(url, timeout=60, allow_redirects=True)
     if r.status_code != 200:
@@ -207,11 +205,10 @@ def run(rows: list, dl_id: str, meta: dict, share, args) -> int:
 def K_secret() -> str:
     try:
         return dl_terabox.ndus()
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return ""
 
 
-# ---------------------------------------------------------------- cli
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="download.sh", description="Baixa HQs de um link para INPUT_DIR.")
     p.add_argument("source", help=".html salvo do fórum, URL do tópico ou link de pasta do TeraBox")
@@ -248,7 +245,7 @@ def main(argv=None) -> int:
     except K.DownloadError as exc:
         log(f"[ERRO] {K.redact(exc.reason, K_secret())}")
         return 1
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: # noqa: BLE001
         log(f"[ERRO] {type(exc).__name__}: {K.redact(str(exc)[:200], K_secret())}")
         return 1
     if not rows:

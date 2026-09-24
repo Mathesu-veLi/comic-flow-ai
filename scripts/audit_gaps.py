@@ -26,14 +26,14 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scripts import library as bib # noqa: E402
+from scripts import library as bib# noqa: E402
 
 
 def ignore_path() -> str:
     try:
         import config
         return os.path.join(config.DATA_DIR, "lacunas_ignoradas.json")
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return os.path.join(ROOT, ".data", "lacunas_ignoradas.json")
 
 
@@ -41,7 +41,7 @@ def load_ignored() -> dict:
     try:
         with open(ignore_path(), encoding="utf-8") as fh:
             return json.load(fh)
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return {}
 
 
@@ -129,7 +129,7 @@ def main() -> None:
 
     if args.ignore:
         rel, spec = args.ignore
-        bib.parse_ranges(spec)  # validates
+        bib.parse_ranges(spec) # validates
         data = load_ignored()
         data.setdefault(rel, [])
         if spec not in data[rel]:

@@ -22,7 +22,6 @@ def test_valid_json_has_no_errors(valid, errors):
     assert errors(valid) == []
 
 
-# ---- required fields -------------------------------------------------------
 @pytest.mark.parametrize("field", ["title", "year", "summary", "filename"])
 def test_required_field_empty(valid, errors, field):
     valid["metadados"][field] = ""
@@ -39,7 +38,6 @@ def test_no_source_url(valid, errors):
     assert has(errors(valid), "pelo menos uma URL")
 
 
-# ---- filename --------------------------------------------------------------
 def test_filename_copy_of_raw_name(valid, errors):
     valid["metadados"]["filename"] = "Asa Noturna #079 (2021)"
     assert has(errors(valid), "igual ao nome do arquivo original")
@@ -55,7 +53,6 @@ def test_filename_number_must_be_three_digits(valid, errors):
     assert has(errors(valid), "sem zero-padding")
 
 
-# ---- closed lists ----------------------------------------------------------
 def test_invalid_publisher(valid, errors):
     valid["metadados"]["publisher"] = "Panini"
     assert has(errors(valid), "publisher inválido")
@@ -76,7 +73,6 @@ def test_invalid_seriesgroup(valid, errors):
     assert has(errors(valid), "seriesgroup inválido")
 
 
-# ---- series / title language ----------------------------------------------
 def test_series_in_english(valid, errors):
     valid["metadados"]["serie"] = "Nightwing"
     assert has(errors(valid), "serie parece estar em inglês")
@@ -95,7 +91,6 @@ def test_english_title_flagged_and_escape_hatch(valid, errors):
     assert not has(errors(valid), "parece estar em inglês")
 
 
-# ---- GTIN ------------------------------------------------------------------
 def test_gtin_valid(valid, errors):
     valid["metadados"]["gtin"] = gtin13("978855000000")
     assert errors(valid) == []
@@ -112,7 +107,6 @@ def test_gtin_wrong_length(valid, errors):
     assert has(errors(valid), "gtin inválido")
 
 
-# ---- storyarc --------------------------------------------------------------
 def test_storyarc_canonical_ok(valid, errors):
     valid["metadados"]["storyarc"] = "Hora Zero"
     assert not has(errors(valid), "storyarc")
@@ -128,7 +122,6 @@ def test_storyarc_unknown_event(valid, errors):
     assert has(errors(valid), "fora do registro STORYARC_EVENTS")
 
 
-# ---- year_end / status -----------------------------------------------------
 def test_year_end_not_four_digits(valid, errors):
     valid["metadados"].update(status="Ended", year_end="21")
     assert has(errors(valid), "year_end inválido")
@@ -149,7 +142,6 @@ def test_continuing_must_not_have_year_end(valid, errors):
     assert has(errors(valid), "mas status é 'Continuing'")
 
 
-# ---- Coleta line (collected formats) ---------------------------------------
 TPB_BODY = "Dick Grayson enfrenta um velho inimigo nas ruas de Bludhaven."
 
 
@@ -188,7 +180,6 @@ def test_single_issue_never_needs_collection(valid, errors):
     assert not has(errors(valid), "Coleta")
 
 
-# ---- characters / tags -----------------------------------------------------
 def test_tags_must_include_all_characters(valid, errors):
     valid["metadados"]["tags"] = "Dick Grayson, Bludhaven"
     assert has(errors(valid), "tags não inclui todos os personagens")

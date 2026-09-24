@@ -111,7 +111,7 @@ def _existing_list(cliente: Cliente, nome: str):
     return None
 
 
-SUFIXO_LEGADO = " — só a trilha"  # old two-list layout; removed on sync
+SUFIXO_LEGADO = " — só a trilha" # old two-list layout; removed on sync
 
 
 def summary_list(completa: dict) -> str:

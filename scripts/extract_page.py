@@ -28,7 +28,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config  # noqa: F401  (ensures project-relative constants/venv sanity)
+import config # noqa: F401  (ensures project-relative constants/venv sanity)
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 DEFAULT_OUT_DIR = "/tmp/opencode/paginas"
@@ -44,7 +44,6 @@ def _is_zip_file(path: str) -> bool:
 
 def _image_files_sorted(names):
     imgs = [n for n in names if os.path.splitext(n.lower())[1] in SUPPORTED_IMAGE_EXTS]
-    # Natural sort: Page_9 < Page_10 (plain sort makes "last" the wrong page)
     import re
     return sorted(imgs, key=lambda n: [int(t) if t.isdigit() else t.lower()
                                        for t in re.split(r"(\d+)", n)])
@@ -68,7 +67,6 @@ def _list_names(raw_file: str):
     if _is_zip_file(raw_file):
         with zipfile.ZipFile(raw_file) as zf:
             return _image_files_sorted(zf.namelist())
-    # RAR (truncated archives exit nonzero even when listing worked)
     result = subprocess.run(["unrar", "lb", raw_file], capture_output=True, text=True)
     names = _image_files_sorted(result.stdout.splitlines())
     if not names:
@@ -103,7 +101,6 @@ def _extract(raw_file: str, name: str, dest_dir: str) -> str:
             ["unrar", "e", "-o+", "-p-", raw_file, name, dest_dir],
             capture_output=True,
         )
-        # unrar keeps the internal basename (spaces included)
         produced = os.path.join(dest_dir, os.path.basename(name))
         if produced != dest_path:
             if not os.path.exists(produced):

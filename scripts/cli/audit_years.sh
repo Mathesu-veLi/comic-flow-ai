@@ -1,43 +1,4 @@
 #!/usr/bin/env bash
-# audit_years.sh — Check that every series folder's year matches its metadata.
-#
-# A folder name encodes the series' publication window:
-#
-#     Series (YYYY-)        status Continuing — still being published
-#     Series (YYYY-YYYY)    status Ended, spanned more than one year
-#     Series (YYYY)          status Ended, started AND ended in the same year
-#
-# Those three years come from research, not from the files on disk, so they are
-# exactly the fields that drift. Research can also pick up the ORIGINAL US
-# publisher's run for what is actually a foreign reprint — the folder year has
-# to be the year THIS publisher's edition was released (docs/folder-structure.md),
-# which is why `publisher` is part of every report line here.
-#
-# Read-only: it opens series.json and each CBZ's ComicInfo.xml and never writes.
-#
-# Usage:
-#   ./scripts/cli/audit_years.sh
-#       Report every folder that holds .cbz files. Exit 0 if nothing is off.
-#
-#   ./scripts/cli/audit_years.sh --json <out.json>
-#       Also dump the full per-folder table as JSON for later review.
-#
-# Findings (one tag per problem, listed on the report line):
-#   STATUS-SUFIXO  folder suffix says ongoing/ended but status says the opposite
-#   VOLUME         series.json volume != the folder's start year
-#   RUN            series.json publication_run != the folder's suffix
-#   CBZ-FORA       a CBZ's <Year> falls outside the folder's year range
-#   EDICAO-ANO     non-DC publisher whose CBZ <Year> range *overflows* the folder
-#                  range — i.e. some CBZ year sits outside it (lo < start, or
-#                  hi > end on a finished series). A folder that only holds a
-#                  subset of the run (CBZ range inside the folder range) is fine:
-#                  the folder names the whole run, the CBZs name what we own.
-#   CONTINUING-VELHO  status Continuing but the newest <Year> is stale
-#
-# Exit codes:
-#   0 — every folder consistent
-#   1 — usage or fatal error
-#   2 — findings reported
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1
@@ -67,8 +28,6 @@ from scripts.cli.progress import log, beat
 LIBRARY = os.path.realpath(config.LIBRARY_DIR)
 JSON_OUT = sys.argv[1]
 
-# Publishers that set the canonical run themselves; anyone else is a reprint,
-# so their folder years must come from their own release dates.
 ORIGINAL_PUBLISHERS = {"DC Comics"}
 YEAR_NOW = 2026
 
@@ -96,7 +55,6 @@ def read_cbz_fields(path):
 
 rows = []
 
-# Pre-pass: count folders with CBZ so the heartbeat can show i/total.
 targets = []
 for base, dirs, files in os.walk(LIBRARY):
     if any(f.lower().endswith(".cbz") for f in files):
@@ -128,7 +86,6 @@ for base, dirs, files in os.walk(LIBRARY):
         except (json.JSONDecodeError, OSError):
             entry["achados"].append("SERIES-JSON ilegível")
     else:
-        # _oneshots and loose files have no series folder contract to check.
         continue
 
     entry.update({
@@ -152,25 +109,21 @@ for base, dirs, files in os.walk(LIBRARY):
 
     entry.update({"inicio": start, "fim": end, "em_andamento": trailing})
 
-    # 1. suffix vs status
     if trailing and meta.get("status") != "Continuing":
         entry["achados"].append(f"STATUS-SUFIXO pasta diz 'em andamento', status={meta.get('status')!r}")
     elif not trailing and meta.get("status") != "Ended":
         entry["achados"].append(f"STATUS-SUFIXO pasta diz 'finalizada', status={meta.get('status')!r}")
 
-    # 2. volume vs folder start
     vol = meta.get("volume")
     if vol is not None and str(vol).isdigit() and int(vol) != start:
         entry["achados"].append(f"VOLUME volume={vol} != inicio da pasta={start}")
 
-    # 3. publication_run vs folder suffix
     run = str(meta.get("publication_run") or "").strip()
     if run:
         want = f"{start}-{end}" if end else str(start)
         if run.rstrip("-") != want.rstrip("-"):
             entry["achados"].append(f"RUN publication_run={run!r} != sufixo={want!r}")
 
-    # 4/5. CBZ years
     years = []
     publishers = set()
     for f in cbzs:

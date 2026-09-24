@@ -1,7 +1,7 @@
 """dl_source.py — turns a scan-forum page (Darkseid Club) into a download plan.
 
 One edition = one `<span class="thumb ...">` block (label + link). Parsed block by block:
-the label (`#05`, `Renascimento`, `Anual #01`) names the file, NEVER the file name inside
+the label (`#05`, `Renascimento`, `Anual#01`) names the file, NEVER the file name inside
 the link. `(2016)` in the topic title is the VOLUME start year, not each cover year.
 """
 
@@ -31,11 +31,11 @@ MEGA_NEW_RE = re.compile(r"/file/([A-Za-z0-9_-]+)#([A-Za-z0-9_-]+)")
 @dataclass
 class Item:
     label: str
-    kind: str            # issue | annual | label
+    kind: str           # issue | annual | label
     number: float | None
     url: str
-    host: str            # mediafire | mega | 4shared | terabox
-    nome: str = ""       # destination stem, e.g. "Asa Noturna #001 (2016)"
+    host: str           # mediafire | mega | 4shared | terabox
+    nome: str = ""      # destination stem, e.g. "Asa Noturna #001 (2016)"
 
 
 @dataclass
@@ -43,11 +43,10 @@ class Fonte:
     series: str = ""
     volume: str = ""
     itens: list = field(default_factory=list)
-    ignorados: list = field(default_factory=list)   # (label, url, motivo) for edition blocks only
-    duplicados: list = field(default_factory=list)  # labels repeated in the page
+    ignorados: list = field(default_factory=list)  # (label, url, motivo) for edition blocks only
+    duplicados: list = field(default_factory=list) # labels repeated in the page
 
 
-# ---------------------------------------------------------------- urls
 def host_of(url: str) -> str | None:
     """Handler name when the URL's domain is allowlisted, else None."""
     try:
@@ -71,7 +70,6 @@ def mega_parts(url: str):
     return (m.group(1), m.group(2)) if m else None
 
 
-# ---------------------------------------------------------------- names
 def parse_label(label: str) -> tuple:
     """'#05' -> ('issue', 5.0); 'Anual #01' -> ('annual', 1.0); 'Renascimento' -> ('label', None)."""
     m = NUM_LABEL_RE.match(label.strip())
@@ -98,7 +96,6 @@ def build_stem(serie: str, volume: str, label: str, kind: str, number) -> str:
     return f"{core} ({volume})" if volume else core
 
 
-# ---------------------------------------------------------------- page
 def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", "", text))).strip()
 
@@ -182,7 +179,6 @@ def read_source(path_or_text: str) -> str:
         return fh.read()
 
 
-# ---------------------------------------------------------------- library pre-skip
 def library_index(library_dir: str) -> list:
     """[(folder_name, kind, number)] for every CBZ in the library (kind issue|annual; numbers as int)."""
     out = []

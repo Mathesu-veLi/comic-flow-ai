@@ -158,7 +158,6 @@ def render_cbl(consulta: dict) -> str:
             + "\n".join(livros) + "\n  </Books>\n  <Matchers />\n</ReadingList>\n")
 
 
-# ---------------------------------------------------------------- HTML
 def _html_line(ln: dict) -> dict:
     via = ln["via"]
     return {"id": ln["id"], "t": ln["titulo"], "e": ln["estado"], "f": ln["faltam"], "n": len(ln["itens"]),

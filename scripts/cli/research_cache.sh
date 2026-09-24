@@ -1,35 +1,4 @@
 #!/usr/bin/env bash
-# research_cache.sh — Manage the series-level research cache.
-#
-# The cache holds STABLE series fields (nucleo, personagem, serie, publisher,
-# status, volume, year_end, format, oneshot, crossover) under the single key
-# "series_info". The orchestrator fills it once per series; researchers read
-# it so sibling JSONs agree (convert_batch.sh blocks divergent values).
-#
-# NEVER store per-issue fields here (title, credits, summary, characters,
-# tags, storyarc, gtin, month, year, number) and NEVER "seriesgroup" (the era
-# of each issue's content — one run can cross eras). Anything that can change
-# inside a run must come from fresh research; per-issue state lives in
-# CACHE_RESEARCH/<slug>.json and the cover sidecars only.
-#
-# Usage:
-#   ./scripts/cli/research_cache.sh get <serie> "series_info"
-#   ./scripts/cli/research_cache.sh set <serie> "series_info" < data.json
-#   ./scripts/cli/research_cache.sh list
-#
-# Subcommands:
-#   get <serie> "series_info"
-#     Print cached JSON, or "NAO_ENCONTRADO" if not in cache.
-#     If NAO_ENCONTRADO, the orchestrator does the series-level research.
-#
-#   set <serie> "series_info"  (reads JSON from stdin)
-#     Store the stable series fields after series-level research.
-#     Pass the data as JSON on stdin:
-#       echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | \
-#         ./scripts/cli/research_cache.sh set "Lanterna Verde" "series_info"
-#
-#   list
-#     List all cached keys.
 
 set -euo pipefail
 

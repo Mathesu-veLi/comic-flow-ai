@@ -48,18 +48,15 @@ def _record(lote: str, fase: str, seconds: float, **extra) -> None:
     try:
         from scripts.download_queue import record_timing
         record_timing(lote, fase, seconds, extra)
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         pass
 
 
 def _cfg():
-    import config  # noqa: WPS433  (late: tests build their own config)
+    import config # noqa: WPS433  (late: tests build their own config)
     return config
 
 
-# ---------------------------------------------------------------------------
-# Fandom wikitext → per-issue cheat sheet
-# ---------------------------------------------------------------------------
 
 _FIELD_RE = re.compile(
     r"^\|\s*([A-Za-z0-9_]+)\s*=(.*?)(?=^\|\s*[A-Za-z0-9_]+\s*=|^\}\}|\Z)", re.M | re.S
@@ -71,7 +68,7 @@ _SECTION_NON_CHAR = re.compile(r"location|item|vehicle|race|species|object|weapo
 def _strip_markup(text: str) -> str:
     text = re.sub(r"<ref[^>]*?/>|<ref[^>]*?>.*?</ref>", "", text, flags=re.S)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    for _ in range(4):  # nested simple templates
+    for _ in range(4): # nested simple templates
         new = re.sub(r"\{\{[^{}]*\}\}", "", text)
         if new == text:
             break
@@ -171,7 +168,7 @@ def fetch_wikitext(title: str) -> tuple[str | None, str]:
             if page.get("missing"):
                 return None, "page missing"
             return page["revisions"][0]["slots"]["main"]["content"], ""
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc: # noqa: BLE001
             last = f"{type(exc).__name__}: {exc}"
             time.sleep(1.5 * (attempt + 1))
     return None, last
@@ -259,9 +256,6 @@ def cmd_wikitext(args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------------------
-# preparar
-# ---------------------------------------------------------------------------
 
 def _slug(path: str) -> str:
     from scripts.research import slug_for
@@ -277,7 +271,7 @@ def _already_processed(raw: str) -> str:
     try:
         with open(jp, encoding="utf-8") as fh:
             result = router.resolve(json.load(fh))
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return ""
     return result.get("destino", "") if result.get("erro") == "reprocessamento" else ""
 
@@ -418,13 +412,12 @@ def cmd_prepare(args) -> int:
         for e in ready:
             try:
                 e["cover"] = cover_f[e["idx"]].result()
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc: # noqa: BLE001
                 e.update(status="ERROR", reason=f"cover extraction: {exc}")
         for idx, fut in wiki_f.items():
             entries[idx - 1]["wiki"] = fut.result()
     t_extract = time.time() - t0
 
-    # montages: only for covers without a sidecar; one `read` per montage
     montages = {"top": None, "bottom": None, "barcode": None}
     t0 = time.time()
     need = [e for e in entries if e["status"] == "READY" and not e["sidecar"] and e["cover"]]
@@ -434,9 +427,8 @@ def cmd_prepare(args) -> int:
         try:
             montages["top"] = _run_montage(imgs, labels, "top:0.20", os.path.join(lote_dir, "montagem_top.png"))
             montages["bottom"] = _run_montage(imgs, labels, "bottom:0.20", os.path.join(lote_dir, "montagem_bottom.png"))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc: # noqa: BLE001
             log(f"AVISO: cover montages failed: {exc}")
-        # barcode montage: only files that do not look like scans (legit editions)
         from scripts.extract_page import extract_page
         pages, plabels = [], []
         for e in need:
@@ -445,13 +437,13 @@ def cmd_prepare(args) -> int:
             try:
                 pages.append(extract_page(e["raw"], "last", os.path.join(lote_dir, "pages", f"{e['idx']:02d}")))
                 plabels.append(f"{e['idx']:02d}")
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc: # noqa: BLE001
                 log(f"AVISO: last page of {e['name']}: {exc}")
         if pages:
             try:
                 montages["barcode"] = _run_montage(pages, plabels, "bottom:0.50",
                                                    os.path.join(lote_dir, "montagem_barcode.png"))
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc: # noqa: BLE001
                 log(f"AVISO: barcode montage failed: {exc}")
     t_montage = time.time() - t0
 
@@ -484,9 +476,6 @@ def cmd_prepare(args) -> int:
     return 0 if n["ERROR"] == 0 else 2
 
 
-# ---------------------------------------------------------------------------
-# sidecars
-# ---------------------------------------------------------------------------
 
 def cmd_sidecars(args) -> int:
     cfg = _cfg()
@@ -549,9 +538,6 @@ def cmd_sidecars(args) -> int:
     return 0 if bad == 0 else 2
 
 
-# ---------------------------------------------------------------------------
-# zip-lote — batch zips of raws expand into input/ before any processing
-# ---------------------------------------------------------------------------
 
 RAW_EXTS = {".cbr", ".cbz", ".rar", ".pdf", ".zip"}
 JUNK_EXTS = {".txt", ".nfo", ".sfv", ".log", ".cue"}
@@ -570,13 +556,13 @@ def _classify_zip(path):
     try:
         with zipfile.ZipFile(path) as zf:
             names = zf.namelist()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: # noqa: BLE001
         return [], [], f"zip ilegível: {exc}"
     raws, other = [], []
     for name in names:
         base = os.path.basename(name.rstrip("/"))
         if not base:
-            continue  # folder entry
+            continue # folder entry
         low = base.lower()
         if "__macosx" in name.replace("\\", "/").lower() or low.startswith("._") or low in JUNK_NAMES:
             continue
@@ -630,7 +616,7 @@ def _expand_zip(path, dry_run=False):
             for member, target in targets.items():
                 with zf.open(member) as src, open(target, "wb") as fh:
                     shutil.copyfileobj(src, fh)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: # noqa: BLE001
         for target in targets.values():
             if os.path.exists(target):
                 os.remove(target)
@@ -681,9 +667,6 @@ def cmd_extract(args) -> int:
     return 1 if res["erros"] else 0
 
 
-# ---------------------------------------------------------------------------
-# converter
-# ---------------------------------------------------------------------------
 
 def _validate(jsons: list) -> int:
     res = subprocess.run([os.path.join(ROOT, "scripts", "cli", "validate_json.sh"), *jsons],
@@ -762,7 +745,6 @@ def cmd_convert(args) -> int:
     return 0 if n["FAIL"] == 0 else 2
 
 
-# ---------------------------------------------------------------------------
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Deterministic batch helpers.")
@@ -804,7 +786,7 @@ def main() -> None:
     args = p.parse_args()
     try:
         sys.exit(args.fn(args))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: # noqa: BLE001
         print(f"ERRO: {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(1)
 

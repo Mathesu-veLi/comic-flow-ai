@@ -31,17 +31,16 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scripts import library as bib # noqa: E402
-from scripts import order_disk as disco # noqa: E402
-from scripts import order_era as era_mod # noqa: E402
-from scripts import order_graph as grafo # noqa: E402
-from scripts import order_komga as komga # noqa: E402
-from scripts import order_outputs as saidas # noqa: E402
+from scripts import library as bib# noqa: E402
+from scripts import order_disk as disco# noqa: E402
+from scripts import order_era as era_mod# noqa: E402
+from scripts import order_graph as grafo# noqa: E402
+from scripts import order_komga as komga# noqa: E402
+from scripts import order_outputs as saidas# noqa: E402
 
 GRUPO_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
-# ---------------------------------------------------------------- helpers
 def _load_validated(args) -> dict | None:
     dados = grafo.load(args.order_dir)
     erros, avisos = grafo.validate(dados)
@@ -86,7 +85,6 @@ def _pares(dados: dict, ids: list, res) -> list:
     return [(_query(dados, aid, res, True, opcional=True), _query(dados, aid, res, False)) for aid in ids]
 
 
-# ---------------------------------------------------------------- commands
 def cmd_validate(args) -> int:
     dados = grafo.load(args.order_dir)
     erros, avisos = grafo.validate(dados)
@@ -188,7 +186,6 @@ def cmd_generate(args) -> int:
         return 1
     res = _resolver(disco.index(bib.library_root(args.lib)))
     destino = _saida_dir(args)
-    # The HTML page always carries every target (cross-track links need them), regardless of the filter.
     todos = list(dados["alvos"])
     pares = _pares(dados, todos, res)
     escritos = saidas.generate_all(pares, destino)
@@ -218,7 +215,6 @@ def cmd_sync_komga(args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------- new comics
 def _neighbors(dados: dict, entrada: dict, limite: int = 3) -> list:
     """Units that already track the same series, nearest number first, with the tracks they sit in."""
     try:
@@ -272,7 +268,7 @@ def cmd_new(args) -> int:
             print(f"ERRO: arquivo não encontrado: {caminho}", file=sys.stderr)
             return 1
         rel = os.path.relpath(ap, raiz)
-        entrada = disco._input(ap, rel, os.path.dirname(rel))  # noqa: SLF001
+        entrada = disco._input(ap, rel, os.path.dirname(rel)) # noqa: SLF001
         resultados.append(suggest(dados, entrada))
     if args.json:
         print(json.dumps(resultados, indent=2, ensure_ascii=False))
@@ -286,7 +282,6 @@ def cmd_new(args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------- proposals
 CAMPOS_EDICAO = {"id", "add_precisa", "set_fonte", "set_data", "set_refs", "set_motivo"}
 CAMPOS_INSERIR = {"trilha", "unidade", "depois_de", "antes_de", "inicio"}
 CAMPOS_MOVER = {"trilha", "unidade", "depois_de", "antes_de", "inicio"}
@@ -606,7 +601,6 @@ def cmd_era(args) -> int:
     return 0
 
 
-# ---------------------------------------------------------------- main
 def _query_flags(s) -> None:
     s.add_argument("--solo", action="store_true", help="só a trilha, sem expandir pré-requisitos de outras")
     s.add_argument("--since", default=None, help="id de unidade: começa a partir dela (o resto você já conhece)")

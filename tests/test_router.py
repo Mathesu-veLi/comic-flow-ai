@@ -28,7 +28,6 @@ def rel(path):
     return os.path.relpath(path, root)
 
 
-# ------------------------------------------------- ownerless, numbered
 def test_ownerless_numbered_series_gets_series_folder():
     r = router.resolve(payload())
     assert rel(r["destino"]) == os.path.join(
@@ -74,7 +73,6 @@ def test_ownerless_continuing_series_uses_open_suffix():
     assert rel(r["pasta_serie"]) == os.path.join("_crossovers", "The Final Night (1996-)")
 
 
-# ------------------------------------------------- ownerless, not a series
 def test_lone_collectible_without_number_stays_flat():
     r = router.resolve(payload(
         serie="Zero Hora: Crise no Tempo",
@@ -107,7 +105,6 @@ def test_missing_series_without_number_stays_flat():
     assert r["nova_serie"] is False
 
 
-# ------------------------------------------------- other branches
 def test_crossover_still_wins():
     r = router.resolve(payload(crossover=True, serie="Batman e Superman: Os Melhores do Mundo",
                                filename="Batman e Superman - Os Melhores do Mundo #001",

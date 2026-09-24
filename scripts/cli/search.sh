@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# search.sh — Web search for the research phase (no subagents, no ad-hoc curl).
-#
-# Prints title / URL / snippet for each hit so a research question can be
-# answered from the terminal. Logs every phase (fetch, parse, emit) because a
-# silent script gets killed by the shell timeout — see "Logging" in README.md.
-#
-# Usage:
-#   ./scripts/cli/search.sh "consulta com aspas"
-#   ./scripts/cli/search.sh -n 15 "consulta"
-#
-# Engines (tried in order until one returns results):
-#   brave, bing, bing-rss
-#
-# Exit: 0 results found, 2 no results, 1 error.
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1

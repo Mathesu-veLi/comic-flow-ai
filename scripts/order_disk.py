@@ -13,8 +13,8 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scripts import library as bib # noqa: E402
-from scripts.order_graph import unit_editions, ref_items, norm  # noqa: E402
+from scripts import library as bib# noqa: E402
+from scripts.order_graph import unit_editions, ref_items, norm # noqa: E402
 
 YEAR_SUFFIX = re.compile(r"\s*\((\d{4})(?:-\d{0,4})?\)\s*$")
 NUM_OK = re.compile(r"^\d+(?:\.\d+)?$")

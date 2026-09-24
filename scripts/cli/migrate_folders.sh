@@ -1,59 +1,4 @@
 #!/usr/bin/env bash
-# migrate_folders.sh — Rename series folders and keep series.json in sync.
-#
-# Use it when research retroactively fixes a series' end year (year_end) or
-# status: folder names must follow the "Year suffix rules" in
-# docs/folder-structure.md and series.json must agree with them.
-#
-# Usage:
-#   ./scripts/cli/migrate_folders.sh --audit
-#       Scan every folder that has a series.json under LIBRARY_DIR and report
-#       folders whose name does not match metadata.status /
-#       metadata.publication_run / metadata.volume. Never writes.
-#
-#   ./scripts/cli/migrate_folders.sh --dry-run <manifest.json>
-#   ./scripts/cli/migrate_folders.sh --apply   <manifest.json>
-#       Plan / perform the renames and metadata updates listed in the manifest.
-#
-# Manifest format (JSON):
-#   {
-#     "items": [
-#       {
-#         "path":            "Lanternas/Lanterna Verde (1990)",
-#         "new_folder":      "Lanterna Verde (1990-2004)",   // optional
-#         "volume":          "1990",                          // optional
-#         "publication_run": "1990-2004",                      // optional
-#         "status":          "Ended",                          // optional
-#         "name":            "Lanterna Verde"                  // optional
-#       }
-#     ]
-#   }
-#   "path" is relative to LIBRARY_DIR. All other keys are optional and are
-#   only written when they differ from the current value.
-#
-#   "name" corrects series.json metadata.name — the editorial series name,
-#   which may legitimately differ from the folder (folders replace ":" with
-#   " - ", so `Batman - Silencio (2015)` carries name `Batman: Silêncio`).
-#   generate_series_json.sh only creates series.json and explicitly defers field
-#   corrections to this script.
-#
-#   "new_folder" renames within the current parent directory.
-#   "new_path"   (alternative, mutually exclusive with new_folder) moves the
-#                folder to a full path relative to LIBRARY_DIR — use it when
-#                the router would place a series somewhere else entirely,
-#                e.g. move a stray root-level series folder into its
-#                character folder. Missing parent directories are created.
-#
-# Safety:
-#   - refuses paths that resolve outside LIBRARY_DIR
-#   - refuses to overwrite an existing folder
-#   - --dry-run writes nothing
-#
-# Output: one line per item ([RENOMEAR] / [SERIES] / [OK] / [ERRO]), summary.
-# Exit codes:
-#   0 — success (audit clean / migration applied)
-#   1 — usage or fatal error
-#   2 — completed with per-item errors (or audit found mismatches)
 
 set -euo pipefail
 
@@ -87,7 +32,6 @@ MANIFEST = sys.argv[2]
 LIBRARY = os.path.realpath(config.LIBRARY_DIR)
 APPLY = MODE == "apply"
 
-# "(1990)" / "(2019-)" / "(2019-2024)"
 SUFFIX = re.compile(r"^(?P<base>.*?)\s*\((?P<y>\d{4})(?P<a>-(?P<end>\d{4})?)?\)$")
 
 END_KEYS = ("volume", "publication_run", "status", "name")
@@ -145,9 +89,6 @@ def safe_path(rel):
     return full
 
 
-# ---------------------------------------------------------------------------
-# audit
-# ---------------------------------------------------------------------------
 
 if MODE == "audit":
     checked = mismatches = 0
@@ -199,9 +140,6 @@ if MODE == "audit":
     print(f"divergentes:{mismatches}")
     sys.exit(0 if mismatches == 0 else 2)
 
-# ---------------------------------------------------------------------------
-# manifest load
-# ---------------------------------------------------------------------------
 
 if not MANIFEST or not os.path.isfile(MANIFEST):
     print(f"[ERRO] manifest não encontrado: {MANIFEST}", file=sys.stderr)
@@ -233,9 +171,6 @@ for i, it in enumerate(items):
               file=sys.stderr)
         sys.exit(1)
 
-# ---------------------------------------------------------------------------
-# plan
-# ---------------------------------------------------------------------------
 
 plan = []          # dicts: src, dst, rel, newrel, meta_updates, has_series, rename
 errors = []
@@ -298,9 +233,6 @@ for i, it in enumerate(items):
     if bad_value:
         continue
 
-    # series.json `year` mirrors `volume` — process_cbz writes both from the
-    # same value, so correcting `volume` must not leave a stale `year` behind.
-    # Derived, never researched, so it is not a manifest key.
     if "volume" in updates and "year" in meta and meta.get("year") is not None:
         new_year = updates["volume"]
         new_year = int(new_year) if str(new_year).isdigit() else new_year
@@ -318,7 +250,6 @@ for i, it in enumerate(items):
         errors.append(f"[ERRO]      {rel} | destino já existe: {os.path.basename(dst)}")
         continue
 
-    # metadata must agree with the folder we are about to produce
     merged = dict(meta)
     merged.update(updates)
     if has_series:
@@ -350,9 +281,6 @@ for i, it in enumerate(items):
         }
     )
 
-# ---------------------------------------------------------------------------
-# apply
-# ---------------------------------------------------------------------------
 
 n_rename = n_series = n_same = 0
 out = []

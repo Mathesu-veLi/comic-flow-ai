@@ -1,38 +1,4 @@
 #!/usr/bin/env bash
-# restore_cbz.sh — Rebuild a bloated/corrupt CBZ from a sibling backup file.
-#
-# A common accident: a CBZ that is really "the good archive plus a pile of
-# foreign images" (a temp extraction that got zipped in), often stored
-# uncompressed and an order of magnitude larger than its siblings. The original
-# good archive is frequently still sitting next to it as `<name>.bak`.
-#
-# This script rebuilds <cbz> using:
-#   * every entry of <backup>, in backup order, with the backup's own
-#     compression method and timestamps (so images are never recompressed);
-#   * <cbz>'s ComicInfo.xml, preferred because the in-library file is the one
-#     the pipeline validated — falling back to <backup>'s if the CBZ has none.
-#
-# ComicInfo.xml is always written as the FIRST entry, which is what
-# verify_cbz.sh and repair_cbz.sh require.
-#
-# The backup is NEVER deleted here unless --apagar-backup is given together
-# with --fix, and only after the rebuilt CBZ has passed verification.
-#
-# Usage:
-#   ./scripts/cli/restore_cbz.sh --audit <cbz> <backup>
-#       Report what a fix would do (sizes, entry counts, ComicInfo source).
-#       Read-only. Exit 0 if restorable, 2 if not.
-#
-#   ./scripts/cli/restore_cbz.sh --fix <cbz> <backup> [--apagar-backup]
-#       Rebuild <cbz>, verify it, and only then optionally delete <backup>.
-#
-# Both paths must be regular files inside LIBRARY_DIR.
-#
-# Output: one line per check ([OK] / [PLANO] / [ERRO]), then a summary.
-# Exit codes:
-#   0 — clean / restored
-#   1 — usage or fatal error
-#   2 — not restorable / verification failed
 
 set -euo pipefail
 
@@ -130,7 +96,6 @@ for label, path in (("<cbz>", cbz), ("<backup>", bak)):
 if not imgs_bak:
     fail("<backup> não tem imagens — nada para restaurar")
 
-# ComicInfo source: prefer the CBZ's own (that is what the pipeline validated).
 xml_src, xml_origin = None, ""
 for label, path in (("<cbz>", cbz), ("<backup>", bak)):
     try:
@@ -161,7 +126,6 @@ if MODE == "audit":
     print("erros:       0")
     sys.exit(0)
 
-# ------------------------------------------------------------------ fix ----
 tmp = cbz + ".restaurar.tmp"
 
 with zipfile.ZipFile(bak) as src, zipfile.ZipFile(xml_src) as xsrc:
@@ -180,7 +144,6 @@ with zipfile.ZipFile(bak) as src, zipfile.ZipFile(xml_src) as xsrc:
             new.comment = info.comment
             dst.writestr(new, src.read(info.filename))
 
-# verify before replacing anything
 problems = []
 try:
     with zipfile.ZipFile(tmp) as z:

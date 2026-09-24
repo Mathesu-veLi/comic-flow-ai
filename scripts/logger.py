@@ -40,13 +40,12 @@ class Logger:
         day_dir = os.path.join(config.LOGS_DIR, now.strftime("%Y-%m-%d"))
         os.makedirs(day_dir, exist_ok=True)
         log_path = os.path.join(day_dir, now.strftime("%H%M%S") + f"_{self.name}.log")
-        self._file = open(log_path, "a", buffering=1)  # line-buffered
+        self._file = open(log_path, "a", buffering=1) # line-buffered
 
     def _write(self, level: str, message: str):
         ts = datetime.datetime.now().strftime("%H:%M:%S")
         tag = LEVELS.get(level, "   ")
         line = f"[{ts}] {tag} [{self.name}] {message}"
-        # stdout: flush immediately so the shell sees it and stays alive
         print(line, flush=True)
         if self._file:
             print(line, file=self._file, flush=True)

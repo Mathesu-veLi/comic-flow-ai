@@ -25,23 +25,9 @@ from scripts.constants import (
     EVENT_TAG_DENY, SERIESGROUP_TAG_DENY_SET,
 )
 
-# ---------------------------------------------------------------------------
-# Closed lists
-# ---------------------------------------------------------------------------
 
-# Pattern that indicates the agent forgot to research the title
 _SERIES_NUMBER_PATTERN = re.compile(r"^.+\s#\d+$")
 
-# ---------------------------------------------------------------------------
-# English-title heuristic — docs/comicinfo.md <Title> / research-workflow Step 2
-# ---------------------------------------------------------------------------
-# `title` must be PT-BR. The docs have always said so, but nothing enforced it,
-# so untranslated dc.fandom titles sailed through validate_json.sh and landed in
-# ComicInfo.xml (63 such issues found in Lanterna Verde 1990-2004).
-#
-# Two signals, both validated against 368 real titles (the 63 PT-BR titles of
-# that run + the whole research cache): NONE of these words occurs in a PT-BR
-# title, and the dictionary rule produced no false alarm on that sample.
 _TITLE_EN_WORDS = frozenset("""
 about adventure adventures after again all always are at back been before beginning
 between but by can child children city could dark day dead down eight end evil first
@@ -52,18 +38,13 @@ this those three times traveling two under up war was we were what when where wh
 why with woman women would yet you your part power to will that
 """.split())
 
-# Portuguese signals: a title carrying one of these is at least a PT/EN mix
-# (`Robin War, Parte 1`, `Anarquia em Gotham City`) and neither rule fires.
-# Only words that cannot occur in English qualify — `a`, `o`, `e`, `as`, `no`
-# are English words too and must NOT silence the check (`A Beginning`,
-# `Funeral for a Hero` are real untranslated titles).
 _TITLE_PT_SIGNAL = frozenset("""
 de da do das dos em por com sem para que nao não uma um na nas nos ao aos os entre
 sobre ate até quem qual onde quando porque seu sua seus suas mais mas isso este esta
 estes estas parte capitulos capítulo conclusao conclusão epilogo epílogo anual
 """.split())
 
-_PT_DICTIONARY = None       # lazy: spylls takes ~4s to load, once per process
+_PT_DICTIONARY = None      # lazy: spylls takes ~4s to load, once per process
 _PT_DICTIONARY_TRIED = False
 
 
@@ -79,7 +60,7 @@ def _pt_dictionary():
         try:
             from spylls.hunspell import Dictionary
             _PT_DICTIONARY = Dictionary.from_system("pt_BR")
-        except Exception as e:  # missing spylls / pt_BR.aff / pt_BR.dic
+        except Exception as e: # missing spylls / pt_BR.aff / pt_BR.dic
             print(
                 f"[AVISO] dicionario pt_BR indisponivel — teste de idioma do "
                 f"title pulado: {type(e).__name__}: {e}",
@@ -101,7 +82,7 @@ def _title_looks_english(title: str) -> str | None:
     if not words:
         return None
     if _TITLE_PT_SIGNAL & set(words):
-        return None          # mixed PT/EN title: Portuguese wins, not a finding
+        return None         # mixed PT/EN title: Portuguese wins, not a finding
     dic = _pt_dictionary()
     if dic is not None:
         unknown = sum(1 for w in words if not dic.lookup(w))
@@ -112,10 +93,6 @@ def _title_looks_english(title: str) -> str | None:
         return f"palavras exclusivas do ingles: {', '.join(hit[:4])}"
     return None
 
-# GTIN accepted in metadados.gtin:
-#   13 digits -> EAN-13 / ISBN-13 (Brazilian editions, Panini/Eaglemoss books)
-#   12 digits -> UPC-A (American single issues)
-# ISBN-10 must be converted to ISBN-13 before filling the field.
 _GTIN_EAN13 = re.compile(r"\d{13}")
 _GTIN_UPCA = re.compile(r"\d{12}")
 
@@ -148,14 +125,10 @@ def _gtin_error(value: str) -> str | None:
     return None
 
 
-# ---------------------------------------------------------------------------
-# Slug generation
-# ---------------------------------------------------------------------------
 
 def _slugify(filename: str) -> str:
     """Convert a raw filename (without extension) to a cache slug."""
     name = os.path.splitext(os.path.basename(filename))[0]
-    # Normalize unicode (remove accents)
     name = unicodedata.normalize("NFD", name)
     name = "".join(c for c in name if unicodedata.category(c) != "Mn")
     name = name.lower()
@@ -172,9 +145,6 @@ def json_path_for(original_file: str) -> str:
     return os.path.join(config.CACHE_RESEARCH, slug_for(original_file) + ".json")
 
 
-# ---------------------------------------------------------------------------
-# JSON template — base + per-format presets
-# ---------------------------------------------------------------------------
 
 TEMPLATE = {
     "arquivo": "",
@@ -219,14 +189,7 @@ TEMPLATE = {
     "notas": "",
 }
 
-# Per-format presets: fields that are always the same for that format.
-# These are merged on top of TEMPLATE when `criar --format <fmt>` is used.
-# The agent still fills every other field; these just skip obvious defaults.
 FORMAT_PRESETS = {
-    # Publisher is intentionally NOT set in any preset — it depends on the
-    # specific edition (American original, Panini BR license, Eaglemoss, scan
-    # group, etc.) and must always be researched individually.
-    # Valid publishers: "DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"
     "single-issue": {
         "metadados": {
             "format": "Single Issue",
@@ -245,8 +208,6 @@ FORMAT_PRESETS = {
             "oneshot": True,
         }
     },
-    # Values MUST come from scripts.constants.Format — the presets, the research
-    # validator and the post-conversion verifiers all share that single list.
     "tpb": {
         "metadados": {
             "format": "TPB",
@@ -291,9 +252,6 @@ def _apply_preset(data: dict, formato: str) -> dict:
     return data
 
 
-# ---------------------------------------------------------------------------
-# Research cache
-# ---------------------------------------------------------------------------
 
 def _cache_dir() -> str:
     return os.path.join(config.CACHE_DIR, "research") if hasattr(config, "CACHE_DIR") \
@@ -340,9 +298,6 @@ def cache_set(serie: str, number: str, data: dict) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-# ---------------------------------------------------------------------------
-# Commands
-# ---------------------------------------------------------------------------
 
 def cmd_model(args):
     """Print the JSON template to stdout, optionally with a format preset applied."""
@@ -392,7 +347,6 @@ def cmd_create(args):
             existing = None
 
         if _is_pristine_template(existing):
-            # Untouched template → reusable (apply the requested preset)
             if fmt:
                 existing = _apply_preset(existing, fmt)
                 with open(dest, "w") as f:
@@ -403,11 +357,10 @@ def cmd_create(args):
         print(f"EXISTENTE: {dest}", file=sys.stderr)
         sys.exit(1)
 
-    data = json.loads(json.dumps(TEMPLATE))  # deep copy
+    data = json.loads(json.dumps(TEMPLATE)) # deep copy
     data["arquivo"] = os.path.basename(original)
     data["metadados"]["filename"] = os.path.splitext(os.path.basename(original))[0]
 
-    # Apply format preset if provided
     if fmt:
         data = _apply_preset(data, fmt)
 
@@ -465,7 +418,6 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
         m = data.get("metadados")
         return m if isinstance(m, dict) else {}
 
-    # 1. `arquivo` must point at a raw that is really in INPUT_DIR
     indexed = _input_basenames()
     if indexed is None:
         warnings.append(
@@ -486,8 +438,6 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
                     "(raw errado, renomeado ou já convertido)."
                 )
 
-    # 2. storyarc left empty while the batch carries an event
-    #    (exempt: one-shots and the event's own core miniseries — Step 7)
     events = sorted({
         _norm_key(_s(meta_of(d), "storyarc"))
         for _p, d in items
@@ -513,7 +463,6 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
                 "minissérie central do evento, preencha com o valor byte-idêntico (Step 7)."
             )
 
-    # 3. one series ⇒ one volume / year_end / status; and no duplicate filename
     series: dict = {}
     for path, data in items:
         meta = meta_of(data)
@@ -618,8 +567,6 @@ def cmd_validate(args):
         else:
             print(f"OK   [{os.path.basename(path)}]")
 
-    # Cross-file assertions (arquivo/storyarc/series coherence) — the errors
-    # per-file validation structurally cannot see.
     if len(paths) > 1 and items and not _report_cross_checks(items):
         all_ok = False
 
@@ -736,9 +683,6 @@ def cmd_verify(args):
     sys.exit(0)
 
 
-# ---------------------------------------------------------------------------
-# Validation logic
-# ---------------------------------------------------------------------------
 
 def _s(meta: dict, field: str) -> str:
     """Read a string field defensively: null/absent/non-str → ''.
@@ -758,28 +702,17 @@ def _s(meta: dict, field: str) -> str:
     return ""
 
 
-# Non-Latin / mojibake guard: CJK ideographs and punctuation, kana, Hangul,
-# fullwidth forms, CJK ext. B and U+FFFD. A stray '蝙蝠侠' (= "Batman") once
-# shipped inside a PT <Summary> of a CBZ — per-file validation is the only
-# gate that can stop it before conversion.
 _NON_LATIN_RE = re.compile(
     r"[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF"
     r"\uFF00-\uFFEF\uFFFD\U00020000-\U0003134F]"
 )
 
-# Fields whose value is reader-visible prose and must stay in PT-BR/Latin.
 _TEXT_FIELDS = (
     "title", "summary", "serie", "filename", "tags", "characters",
     "mainchar", "storyarc", "seriesgroup", "writer", "penciller", "inker",
     "colorist", "letterer", "editor", "format",
 )
 
-# Scan-group markers between parentheses inside the RAW filename (the raw keeps
-# them; metadados.filename must strip them — checked separately below). Covers
-# the groups seen in the cover sidecars (Darkseid Club, Os Impossíveis/GibiHQ,
-# MultiversoHQ, Tropa BR, SoQuadrinhos/EpistarSeis…) plus the classic ones.
-# Parentheses are required so a legitimate "(Darkseid War…)" edition name never
-# reads as a scan.
 _SCAN_GROUP_PATTERNS = re.compile(
     r"\(.*?(?:ZonaFantasma|HQsOnline|DarkseidClub|Darkseid|Circulo|SQ|"
     r"GibiHQ|Imposs[ií]veis|MultiversoHQ|Tropa\s*BR|SoQuadrinhos|EpistarSeis|"
@@ -803,7 +736,7 @@ def _is_scan(arquivo: str) -> bool:
                 sidecar = json.load(fh)
             return bool(sidecar.get("scan_group"))
         except (OSError, ValueError):
-            pass  # sidecar ilegível — cai para o nome bruto
+            pass # sidecar ilegível — cai para o nome bruto
     return bool(_SCAN_GROUP_PATTERNS.search(arquivo))
 
 
@@ -844,16 +777,13 @@ def _validate(data: dict) -> list[str]:
     if not isinstance(arquivo, str):
         arquivo = ""
 
-    # Required non-empty fields
     for field in ("title", "year", "publisher", "format", "summary", "filename"):
         val = _s(meta, field)
         if not val:
             errors.append(f"Campo obrigatório vazio: metadados.{field}")
 
-    # Non-Latin script / mojibake inside reader-visible prose
     errors.extend(_mojibake_errors(meta, data))
 
-    # filename must not be a copy of the original raw filename
     filename = _s(meta, "filename")
     arquivo_stem = os.path.splitext(arquivo)[0] if arquivo else ""
     if filename and arquivo_stem and filename == arquivo_stem:
@@ -863,14 +793,12 @@ def _validate(data: dict) -> list[str]:
             "nunca uma cópia do nome bruto."
         )
 
-    # filename must not contain scan group markers or parenthetical year+group patterns
     if filename and _SCAN_GROUP_PATTERNS.search(filename):
         errors.append(
             f"metadados.filename contém nome de grupo de scan: '{filename}'. "
             "Remova qualquer referência ao grupo de scan do filename."
         )
 
-    # filename issue number must be zero-padded to 3 digits
     _UNPADDED_NUMBER = re.compile(r"#(\d{1,2})$")
     m = _UNPADDED_NUMBER.search(filename)
     if m:
@@ -880,8 +808,6 @@ def _validate(data: dict) -> list[str]:
             f"Use '#{n:03d}' (3 dígitos)."
         )
 
-    # serie must not be in English when a PT-BR title exists
-    # Heuristic: flag well-known English series names that have PT-BR equivalents
     _ENGLISH_SERIE_PATTERNS = [
         (re.compile(r"\bGreen Lantern\b", re.IGNORECASE), "Lanterna Verde"),
         (re.compile(r"\bNightwing\b", re.IGNORECASE), "Asa Noturna"),
@@ -900,7 +826,6 @@ def _validate(data: dict) -> list[str]:
             )
             break
 
-    # title must not be "Series #N" pattern
     title = _s(meta, "title")
     if _SERIES_NUMBER_PATTERN.match(title):
         errors.append(
@@ -908,7 +833,6 @@ def _validate(data: dict) -> list[str]:
             "Deve ser o título individual da edição, não 'Serie #N'."
         )
 
-    # title must be PT-BR, not the untranslated English original
     if title:
         notas = data.get("notas")
         notas = notas if isinstance(notas, str) else ""
@@ -925,7 +849,6 @@ def _validate(data: dict) -> list[str]:
                 "em notas: \"Título em inglês mantido: '<motivo>'\"."
             )
 
-    # Closed list: publisher
     publisher = _s(meta, "publisher")
     if publisher and publisher not in VALID_PUBLISHERS:
         errors.append(
@@ -933,7 +856,6 @@ def _validate(data: dict) -> list[str]:
             f"Valores aceitos: {sorted(VALID_PUBLISHERS)}"
         )
 
-    # Closed list: format
     fmt = _s(meta, "format")
     if fmt and fmt not in VALID_FORMATS:
         errors.append(
@@ -941,10 +863,6 @@ def _validate(data: dict) -> list[str]:
             f"Valores aceitos: {sorted(VALID_FORMATS)}"
         )
 
-    # storyarc — registro fechado de eventos MULTI-SÉRIE (≥2 séries).
-    # O valor vira lista de leitura no Komga e precisa ser byte-idêntico em
-    # todas as séries do evento (join key). Ver STORYARC_EVENTS em
-    # scripts/constants.py e docs/research-workflow.md Step 7.
     storyarc = _s(meta, "storyarc")
     if storyarc:
         sf = storyarc.casefold()
@@ -970,14 +888,12 @@ def _validate(data: dict) -> list[str]:
                 "storyarc vazio e registre o arco em notas."
             )
 
-    # GTIN: EAN-13/ISBN-13 (13) or UPC-A (12), check digit required
     gtin = _s(meta, "gtin")
     if gtin:
         gtin_err = _gtin_error(gtin)
         if gtin_err:
             errors.append(gtin_err)
 
-    # Closed list: status
     status = _s(meta, "status")
     if status and status not in VALID_STATUS:
         errors.append(
@@ -985,7 +901,6 @@ def _validate(data: dict) -> list[str]:
             f"Valores aceitos: {sorted(VALID_STATUS)}"
         )
 
-    # year_end — year the series ended; drives the '<Serie> (YYYY-YYYY)' folder name
     year_end = _s(meta, "year_end")
     volume   = _s(meta, "volume")
     oneshot  = bool(meta.get("oneshot", False))
@@ -1011,7 +926,6 @@ def _validate(data: dict) -> list[str]:
             "série em curso não tem ano final. Corrija o status ou limpe year_end."
         )
 
-    # Closed list: seriesgroup (empty string is valid)
     sg = _s(meta, "seriesgroup")
     if sg not in VALID_SERIES_GROUPS:
         errors.append(
@@ -1019,16 +933,12 @@ def _validate(data: dict) -> list[str]:
             f"Valores aceitos: {sorted(v for v in VALID_SERIES_GROUPS if v)}"
         )
 
-    # Summary length
     summary = _s(meta, "summary")
     if summary and len(summary) < 30:
         errors.append(
             f"metadados.summary muito curta ({len(summary)} chars). Mínimo: 30."
         )
 
-    # Linha final 'Coleta:' — formatos colecionáveis (coletam >1 issue) devem
-    # terminar a sinopse dizendo o que a HQ coleta, salvo scan ou escape
-    # documentado. Regra: docs/comicinfo.md <Summary> + research-workflow Step 3.
     if summary and fmt in COLLECTED_FORMATS and not _is_scan(arquivo):
         coleta_lines = [ln for ln in summary.splitlines() if ln.strip()]
         last_line = coleta_lines[-1].strip() if coleta_lines else ""
@@ -1036,7 +946,6 @@ def _validate(data: dict) -> list[str]:
             last_line.startswith("Coleta:")
             and len(last_line[len("Coleta:"):].strip()) >= 10
         )
-        # exige linha em branco entre a sinopse e 'Coleta:' (formato dos docs)
         sep_ok = re.search(r"\n[ \t]*\n[ \t]*Coleta:[ \t]*\S", summary) is not None
         notas_val = data.get("notas")
         notas_str = notas_val if isinstance(notas_val, str) else ""
@@ -1056,7 +965,6 @@ def _validate(data: dict) -> list[str]:
                 "são isentos desta linha."
             )
 
-    # tags must include all characters from characters field
     characters = _s(meta, "characters")
     tags = _s(meta, "tags")
     if characters and tags:
@@ -1070,9 +978,6 @@ def _validate(data: dict) -> list[str]:
                 "Tags deve conter todos os personagens de Characters mais locais e conceitos."
             )
 
-    # Tags nunca carregam nomes de EVENTO/HISTÓRIA (PT, EN ou alias) — só
-    # entidades pesquisáveis. Evento vai em storyarc (registro STORYARC_EVENTS),
-    # história em title. Ver EVENT_TAG_DENY em scripts/constants.py.
     if tags:
         def _tnorm(s: str) -> str:
             return " ".join(str(s).replace("&", "and").split()).casefold()
@@ -1088,8 +993,6 @@ def _validate(data: dict) -> list[str]:
                 "entidades pesquisáveis (personagens, equipes, locais, "
                 "organizações, conceitos; nunca eras: era é seriesgroup)."
             )
-        # Eras: o nome de era é o SeriesGroup do volume — redundante em Tags
-        # (traduções/alternatas também: 'Alvorecer DC' = 'Dawn of DC' …).
         def _eranorm(s: str) -> str:
             return " ".join(str(s).replace("-", " ").split()).casefold()
         bad_era_tags = [
@@ -1103,7 +1006,6 @@ def _validate(data: dict) -> list[str]:
                 "remova a(s) tag(s); eras não são entidades de busca em Tags."
             )
 
-    # Characters must not contain obvious codenames
     _KNOWN_CODENAMES = {
         "batman", "superman", "super-boy", "superboy", "supergirl",
         "flash", "kid flash", "reverse-flash", "reverse flash",
@@ -1137,8 +1039,6 @@ def _validate(data: dict) -> list[str]:
                 "Codinomes vão em MainCharacterOrTeam."
             )
 
-    # Tags are searchable entities (people, places, organizations, concepts) —
-    # never the issue's own title or its story-arc name.
     if title and tags:
         title_cf = title.strip().casefold()
         title_root = re.split(r"\s+-\s+", title.strip(), maxsplit=1)[0]
@@ -1153,7 +1053,7 @@ def _validate(data: dict) -> list[str]:
         for ent in (e.strip() for e in tags.split(",") if e.strip()):
             ent_cf = ent.casefold()
             if len(ent_cf) < 5 or ent_cf in (serie_cf, mainchar_cf):
-                continue  # series/mainchar legitimately repeat inside `title`
+                continue # series/mainchar legitimately repeat inside `title`
             words = len(ent.split())
             is_title = (
                 ent_cf == title_cf
@@ -1172,7 +1072,6 @@ def _validate(data: dict) -> list[str]:
                 )
                 break
 
-    # At least one source URL
     all_urls = [
         u for key in ("creditos", "sinopse", "personagens")
         for u in (fontes.get(key) or [])
@@ -1181,20 +1080,16 @@ def _validate(data: dict) -> list[str]:
     if not any(u.strip() for u in all_urls):
         errors.append("fontes: pelo menos uma URL é obrigatória.")
 
-    # nucleo must be intentionally null or a known nucleus
     nucleo = meta.get("nucleo")
     if nucleo is not None:
         from scripts.router import _discover_nuclei
         known = _discover_nuclei()
         if known and nucleo not in known:
-            pass  # new nucleus — router handles creation automatically
+            pass # new nucleus — router handles creation automatically
 
     return errors
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 def main():
     FORMATS = sorted(FORMAT_PRESETS.keys())

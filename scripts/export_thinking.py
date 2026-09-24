@@ -39,7 +39,6 @@ def _log(msg: str) -> None:
 def _connect() -> sqlite3.Connection:
     if not os.path.exists(DB):
         raise SystemExit(f"ERRO: opencode store não encontrado: {DB}")
-    # read-only: never touch the live store
     return sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
 
 
@@ -58,7 +57,6 @@ def _resolve(conn, args) -> str:
         return row[0]
 
     sid = args.session_id
-    # a parent batch session -> newest child (the subagent we actually want)
     kids = conn.execute(
         "SELECT id FROM session WHERE parent_id = ? ORDER BY time_updated DESC", (sid,)).fetchall()
     if kids:

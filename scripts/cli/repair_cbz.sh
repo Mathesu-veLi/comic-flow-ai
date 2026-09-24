@@ -1,96 +1,4 @@
 #!/usr/bin/env bash
-# repair_cbz.sh — Fix structural problems inside library CBZs.
-#
-# Two classes of defect are repaired:
-#
-#   ORDEM  — ComicInfo.xml is not the first zip entry. Some readers (and
-#            verify_cbz.sh) expect it at position 0 so the metadata is
-#            visible without scanning the whole archive.
-#
-#   VOLUME — <Volume> disagrees with the owning folder's series.json
-#            `metadata.volume` (or is empty). <Volume> must be the year of the
-#            series' issue #1, so it has to match the folder's `volume`.
-#
-# Findings that need research rather than a rewrite are reported but never
-# touched:
-#
-#   TITLE      — <Title> is empty or is a "Series #N" placeholder.
-#   XML        — ComicInfo.xml is missing, nested or unparseable.
-#   SEM-SERIES — folder has no series.json, so <Volume> cannot be synced.
-#
-# Rewrites preserve the order of every other entry, each entry's compression
-# method and timestamp, and the archive comment. ComicInfo.xml bytes are kept
-# verbatim unless <Volume> actually changes, in which case only that tag is
-# edited textually — the rest of the document is untouched.
-#
-# Usage:
-#   ./scripts/cli/repair_cbz.sh --audit [path]
-#       Scan a directory (default: all of LIBRARY_DIR) or a single .cbz and
-#       report every finding. Read-only and fast — reads only the zip central
-#       directory plus ComicInfo.xml. Exit 2 if anything was found.
-#
-#   ./scripts/cli/repair_cbz.sh --dry-run <path>
-#       Same report, framed as the plan --fix would execute.
-#
-#   ./scripts/cli/repair_cbz.sh --dry-run <manifest.json>
-#       Preview an --apply manifest: builds and fully verifies every
-#       candidate CBZ, then discards it instead of replacing the original,
-#       and reports what would change. The file argument selects the mode —
-#       a .json target is always treated as a manifest.
-#
-#   ./scripts/cli/repair_cbz.sh --fix <path>
-#       Rewrite only the CBZs that need it, then re-verify each one.
-#       path is REQUIRED for --fix so a whole-library rewrite never happens
-#       by accident.
-#
-#   ./scripts/cli/repair_cbz.sh --apply <manifest.json>
-#       Apply researched metadata and file renames from a manifest. This is
-#       how a TITLE finding (and the empty <Year>/<PageCount> that sometimes
-#       come with it) gets written back once the research is done.
-#
-#       Manifest format (JSON):
-#         { "items": [
-#             { "cbz":      "Titãs/.../Arquivo #004.cbz",
-#               "renomear": "Arquivo #004.cbz",              // optional, same folder
-#               "tags":     { "Title": "...", "Year": "2021" }, // optional
-#               "substituir": { "Series": [["- ", ": "]] },    // optional
-#               "apagar":   ["Inker"]                          // optional
-#             }
-#         ] }
-#
-#       "cbz" is relative to LIBRARY_DIR (or absolute / relative to the CWD).
-#       Tags are patched textually — only the listed tags change, the rest of
-#       ComicInfo.xml stays byte-identical — and ComicInfo.xml is rewritten as
-#       the first zip entry. Empty/null values in "tags" are refused: "tags"
-#       and "substituir" exist to FILL or correct metadata, never to blank it.
-#       Blanking is a separate, explicit act — see "apagar" below. The rename
-#       is refused if the destination already exists. Every item is verified
-#       before it is reported as applied.
-#
-#       "substituir" corrects a value IN PLACE: { tag: [[old, new], ...] }.
-#       Each pair is a plain string replace inside that one tag; old and new
-#       must be non-empty and old must actually occur, otherwise the item is
-#       reported as an error and the CBZ is left untouched. Use it for
-#       spelling/accent fixes (Koriandr -> Koriand'r) where you do not want
-#       to retype the whole tag, or for insertions — keep `old` inside `new`
-#       (["Jim Corrigan", "Jim Corrigan, Billy Batson"] appends a list item).
-#       "tags" runs first, then "substituir". An insertion is not idempotent:
-#       applying the same manifest twice inserts twice.
-#
-#       "apagar" blanks values: { "apagar": ["Inker"] } — a list of tag names
-#       whose researched value is wrong and has no correct replacement. Each
-#       listed tag must exist and currently be non-empty, otherwise the item is
-#       reported as an error and the CBZ is left untouched; on success it is
-#       rewritten as <Tag></Tag>, so the element keeps its position but carries
-#       no value. A tag named in both "tags" and "apagar" is a contradiction
-#       and is rejected. Order: "tags", then "substituir", then "apagar".
-#
-# Output: one line per finding ([ORDEM] / [VOLUME] / [TITLE] / [XML] /
-# [SEM-SERIES] / [CORRIGIDO] / [PENDENTE] / [ERRO] / [APLICADO]), then a summary.
-# Exit codes:
-#   0 — clean (nothing found / everything fixed)
-#   1 — usage or fatal error
-#   2 — findings remain (including report-only ones such as empty <Title>)
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1
@@ -101,8 +9,6 @@ case "${1:-}" in
     --audit)   MODE="audit";   TARGET="${2:-}" ;;
     --dry-run)
         TARGET="${2:-}"
-        # A .json target means "preview this manifest"; anything else keeps
-        # the original meaning of --dry-run (report findings for a path).
         case "$TARGET" in
             *.json) MODE="apply-dry" ;;
             *)      MODE="dry-run" ;;
@@ -218,9 +124,6 @@ def inspect(cbz, expected):
             volume, title = get("Volume"), get("Title")
 
             if expected is None:
-                # _oneshots folders never have a series.json (they are not
-                # series folders), so "cannot sync Volume" is not a finding
-                # there — only a genuinely missing series.json is.
                 if os.path.basename(os.path.dirname(cbz)) != "_oneshots":
                     out.append(("SEM-SERIES", "sem series.json — <Volume> não pode ser sincronizado"))
             elif volume != expected:
@@ -313,9 +216,6 @@ def verify(cbz, expected):
     return problems
 
 
-# ---------------------------------------------------------------------------
-# --apply <manifest.json>
-# ---------------------------------------------------------------------------
 
 if MODE in ("apply", "apply-dry"):
     DRY = MODE == "apply-dry"
@@ -362,8 +262,6 @@ if MODE in ("apply", "apply-dry"):
             if val is None or str(val).strip() == "":
                 return None, f"valor vazio recusado em <{tag}> (manifesto só preenche)"
             val = str(val).strip()
-            # XML-escape: a raw "&"/"<"/">" in a value would produce a
-            # malformed ComicInfo.xml and break every later reader.
             esc = (val.replace("&", "&amp;")
                       .replace("<", "&lt;")
                       .replace(">", "&gt;"))
@@ -411,8 +309,6 @@ if MODE in ("apply", "apply-dry"):
                 n = inner.count(old)
                 if n == 0:
                     return None, f"'substituir.{tag}': não achou {old!r}"
-                # `old` is matched against the RAW XML text (so it must already
-                # be XML-escaped if it holds &/</>); `new` is escaped on write.
                 newx = (new.replace("&", "&amp;")
                            .replace("<", "&lt;")
                            .replace(">", "&gt;"))
@@ -480,7 +376,6 @@ if MODE in ("apply", "apply-dry"):
         if any(not x for x in blank):
             errs.append(f"[ERRO]      {rel} | 'apagar' com entrada vazia")
             continue
-        # A tag cannot be filled/corrected and blanked by the same item.
         clash = sorted(set(blank) & (set(tags) | set(subs)))
         if clash:
             errs.append(f"[ERRO]      {rel} | tag em 'apagar' e também em "
@@ -553,8 +448,6 @@ if MODE in ("apply", "apply-dry"):
             errs.append(f"[ERRO]      {rel} | rewrite falhou: {e}")
             continue
 
-        # Verify the CANDIDATE before it is allowed to replace the real file:
-        # a rewrite that does not hold up must never touch the original.
         problems = []
         try:
             with zipfile.ZipFile(tmp if tmp else cbz) as z:
@@ -576,8 +469,6 @@ if MODE in ("apply", "apply-dry"):
                     txt = (el.text or "") if el is not None else ""
                     for p in pairs:
                         old, new = str(p[0]), str(p[1])
-                        # An insertion keeps `old` inside `new`, so its absence
-                        # cannot be the success criterion — only `new` can be.
                         if old not in new and old in txt:
                             problems.append(f"<{tag}> ainda contém {old!r}")
                         elif new not in txt:
@@ -598,8 +489,6 @@ if MODE in ("apply", "apply-dry"):
             continue
         if tmp:
             if DRY:
-                # Preview: the candidate was fully built and verified above,
-                # so it is discarded instead of replacing the real file.
                 try:
                     os.unlink(tmp)
                 except OSError as e:

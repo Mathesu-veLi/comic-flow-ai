@@ -37,9 +37,6 @@ from scripts.research import slug_for
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 
 
-# ---------------------------------------------------------------------------
-# Format detection
-# ---------------------------------------------------------------------------
 
 def _is_zip_file(path: str) -> bool:
     """Check if a file is a ZIP archive by reading magic bytes."""
@@ -51,9 +48,6 @@ def _is_zip_file(path: str) -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
-# Image extraction helpers
-# ---------------------------------------------------------------------------
 
 def _image_files_sorted(names: list) -> list:
     return sorted(n for n in names if os.path.splitext(n.lower())[1] in SUPPORTED_IMAGE_EXTS)
@@ -72,8 +66,6 @@ def _extract_first_from_zip(archive_path: str, dest_dir: str):
 
 
 def _extract_first_from_rar(archive_path: str, dest_dir: str):
-    # Truncated RARs ("Unexpected end of archive") make unrar exit 1 even
-    # when listing/extraction succeeded — tolerate nonzero exit if output is valid.
     result = subprocess.run(
         ["unrar", "lb", archive_path],
         capture_output=True, text=True,
@@ -111,7 +103,6 @@ def _extract_first_image(raw_file: str, dest_dir: str):
     if ext == ".pdf":
         img, names = _extract_first_from_pdf(raw_file, dest_dir)
         return img, names, "pdf"
-    # Detect actual format by magic bytes, not extension
     if _is_zip_file(raw_file):
         img, names = _extract_first_from_zip(raw_file, dest_dir)
         return img, names, "zip"
@@ -131,9 +122,6 @@ def _save_jpeg(src_path: str, dest_path: str) -> None:
         shutil.copy2(src_path, dest_path)
 
 
-# ---------------------------------------------------------------------------
-# Archive manipulation (rename ad page — called by agent after classification)
-# ---------------------------------------------------------------------------
 
 def _rename_ad_in_zip(archive_path: str, ad_name: str, new_name: str) -> None:
     tmp = archive_path + ".tmp_rename"
@@ -147,7 +135,6 @@ def _rename_ad_in_zip(archive_path: str, ad_name: str, new_name: str) -> None:
 
 def _rename_ad_in_rar(archive_path: str, ad_name: str, new_name: str) -> None:
     """Repack RAR as ZIP with the ad page renamed."""
-    # Tolerate nonzero unrar exit on truncated archives (see _extract_first_from_rar).
     result = subprocess.run(
         ["unrar", "lb", archive_path], capture_output=True, text=True,
     )
@@ -169,9 +156,6 @@ def _rename_ad_in_rar(archive_path: str, ad_name: str, new_name: str) -> None:
         os.replace(new_archive, archive_path)
 
 
-# ---------------------------------------------------------------------------
-# Public functions
-# ---------------------------------------------------------------------------
 
 def extract_cover(raw_file: str) -> str:
     """
@@ -210,7 +194,6 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     else:
         _rename_ad_in_rar(raw_file, ad_name, new_ad_name)
 
-    # Re-extract real cover (zzz_ sorts last; first non-zzz image is the cover)
     if _is_zip_file(raw_file):
         with zipfile.ZipFile(raw_file) as zf:
             names = [n for n in _image_files_sorted(zf.namelist())
@@ -238,9 +221,6 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     return cache_path
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(

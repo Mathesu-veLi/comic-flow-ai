@@ -24,9 +24,6 @@ from scripts.constants import Status
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 
 
-# ---------------------------------------------------------------------------
-# Format detection
-# ---------------------------------------------------------------------------
 
 def _is_zip_file(path: str) -> bool:
     """Check if a file is a ZIP archive by reading magic bytes."""
@@ -38,9 +35,6 @@ def _is_zip_file(path: str) -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
-# Step 3: Image extraction
-# ---------------------------------------------------------------------------
 
 def _image_files(names):
     return [n for n in names if os.path.splitext(n.lower())[1] in SUPPORTED_IMAGE_EXTS]
@@ -88,10 +82,7 @@ def _extract_zip(archive, dest_dir, log):
 
 def _extract_rar(archive, dest_dir, log):
     log.step(f"Extracting RAR/CBR: {os.path.basename(archive)}")
-    # Truncated RARs ("Unexpected end of archive") make unrar exit 1 even
-    # when listing/extraction succeeded — tolerate nonzero exit if output is valid.
     result = subprocess.run(["unrar", "lb", archive], capture_output=True, text=True)
-    # RAR stores Windows separators; normalize so basename()/joins behave.
     members = [m.replace("\\", "/") for m in result.stdout.splitlines()]
     members = sorted(_image_files(members), key=_natural_key)
     if not members:
@@ -99,10 +90,6 @@ def _extract_rar(archive, dest_dir, log):
             f"No images found in RAR archive: {result.stderr.strip() or result.stdout.strip()}"
         )
     log.info(f"Found {len(members)} image(s)")
-    # `x` keeps the archive's folders, so same-named pages from different
-    # chapters stay in different paths; `e` would flatten them and let the
-    # last one overwrite the others. _flatten_members then renames each page
-    # to a unique flat name in archive order.
     subprocess.run(["unrar", "x", "-o+", "-p-", archive, dest_dir], capture_output=True)
     extraidos = [m for m in members if os.path.exists(os.path.join(dest_dir, m))]
     if not extraidos:
@@ -130,16 +117,12 @@ def extract_images(raw_file, dest_dir, log):
     ext = os.path.splitext(raw_file)[1].lower()
     if ext == ".pdf":
         return _extract_pdf(raw_file, dest_dir, log)
-    # Detect actual format by magic bytes, not extension
     if _is_zip_file(raw_file):
         return _extract_zip(raw_file, dest_dir, log)
     else:
         return _extract_rar(raw_file, dest_dir, log)
 
 
-# ---------------------------------------------------------------------------
-# Step 4: Fix EXIF orientation
-# ---------------------------------------------------------------------------
 
 def fix_exif_orientation(image_path):
     try:
@@ -169,9 +152,6 @@ def fix_exif_orientation(image_path):
         pass
 
 
-# ---------------------------------------------------------------------------
-# Step 5: Sequential rename
-# ---------------------------------------------------------------------------
 
 def sequential_rename(image_paths, work_dir, log):
     log.step(f"Renaming {len(image_paths)} image(s) sequentially")
@@ -200,9 +180,6 @@ def sequential_rename(image_paths, work_dir, log):
     return final_paths
 
 
-# ---------------------------------------------------------------------------
-# Step 6: ComicInfo.xml
-# ---------------------------------------------------------------------------
 
 FIELD_MAP = [
     ("title", "Title"), ("serie", "Series"), ("number", "Number"),
@@ -232,9 +209,6 @@ def generate_comicinfo(meta, page_count):
     return b'<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode").encode("utf-8")
 
 
-# ---------------------------------------------------------------------------
-# Step 7: Package CBZ
-# ---------------------------------------------------------------------------
 
 def package_cbz(comicinfo_bytes, image_paths, output_path, log):
     log.step(f"Packaging CBZ with {len(image_paths)} pages")
@@ -246,9 +220,6 @@ def package_cbz(comicinfo_bytes, image_paths, output_path, log):
     log.ok(f"CBZ written: {os.path.basename(output_path)}")
 
 
-# ---------------------------------------------------------------------------
-# Step 8: Validate CBZ
-# ---------------------------------------------------------------------------
 
 def validate_cbz(cbz_path, log):
     log.step("Validating CBZ integrity")
@@ -264,9 +235,6 @@ def validate_cbz(cbz_path, log):
     log.ok("CBZ is valid")
 
 
-# ---------------------------------------------------------------------------
-# Step 10: series.json
-# ---------------------------------------------------------------------------
 
 def ensure_series_json(series_folder, meta, log):
     """Create series.json in `series_folder` if missing. Returns True if created."""
@@ -275,11 +243,8 @@ def ensure_series_json(series_folder, meta, log):
         return False
     year = int(meta["volume"]) if meta.get("volume", "").isdigit() else None
     status = meta.get("status", Status.CONTINUING.value)
-    # Validar status
     if status not in (Status.CONTINUING.value, Status.ENDED.value):
         status = Status.CONTINUING.value
-    # publication_run mirrors the folder suffix: "1990" / "1990-2004"
-    # (Ended + year_end != volume => span, otherwise the start year alone)
     publication_run = str(year) if year else None
     if publication_run and status == Status.ENDED.value:
         year_end = str(meta.get("year_end", "") or "").strip()
@@ -303,7 +268,6 @@ def ensure_series_json(series_folder, meta, log):
             "ComicImage": "",
             "collects": None,
         },
-        # campos internos do projeto (não usados pelo Komga)
         "character": meta.get("personagem"),
         "nucleus": meta.get("nucleo"),
     }
@@ -313,15 +277,11 @@ def ensure_series_json(series_folder, meta, log):
     return True
 
 
-# ---------------------------------------------------------------------------
-# Main pipeline
-# ---------------------------------------------------------------------------
 
 def process(raw_file, json_path):
     log = get_logger("process_cbz")
     log.step(f"=== Processing: {os.path.basename(raw_file)} ===")
 
-    # Step 1: Validate JSON
     log.step("Step 1 — Validating research JSON")
     with open(json_path) as f:
         pesquisa = json.load(f)
@@ -332,7 +292,6 @@ def process(raw_file, json_path):
 
     meta = pesquisa["metadados"]
 
-    # Step 2: Check for reprocessing
     log.step("Step 2 — Checking for prior processing")
     result = router.resolve(pesquisa)
     if result.get("erro") == "reprocessamento":
@@ -348,43 +307,31 @@ def process(raw_file, json_path):
         extract_dir = os.path.join(tmp, "extracted")
         os.makedirs(extract_dir)
 
-        # Step 3: Extract images
         image_paths = extract_images(raw_file, extract_dir, log)
         if not image_paths:
             raise RuntimeError("No images extracted from archive.")
 
-        # Step 4: Fix EXIF orientation
         log.step(f"Step 4 — Fixing EXIF orientation on {len(image_paths)} image(s)")
         for img in image_paths:
             fix_exif_orientation(img)
         log.ok("EXIF done")
 
-        # Step 5: Sequential rename
         image_paths = sequential_rename(image_paths, extract_dir, log)
 
-        # Step 6: Generate ComicInfo.xml
         log.step("Step 6 — Generating ComicInfo.xml")
         comicinfo_bytes = generate_comicinfo(meta, len(image_paths))
         log.ok(f"ComicInfo.xml generated ({len(image_paths)} pages)")
 
-        # Step 7: Package CBZ
         cbz_tmp = os.path.join(tmp, "output.cbz")
         package_cbz(comicinfo_bytes, image_paths, cbz_tmp, log)
 
-        # Step 8: Validate CBZ
         validate_cbz(cbz_tmp, log)
 
-        # Step 9: Move to destination
         log.step("Step 9 — Moving to library")
         os.makedirs(os.path.dirname(destino), exist_ok=True)
         shutil.move(cbz_tmp, destino)
         log.ok(f"Moved to: {destino}")
 
-    # Step 10: series.json
-    # Idempotent, and deliberately NOT gated on `nova_serie`: resolve() may
-    # already have been called for this JSON (resolve_target.sh preflight),
-    # which used to leave the folder existing and silently skip this step.
-    # `_oneshots` / `_crossovers` are not series folders — no series.json there.
     is_special = os.path.basename(os.path.normpath(series_folder)) in {"_oneshots", "_crossovers"}
     if not meta.get("oneshot") and not meta.get("crossover") and not is_special:
         log.step("Step 10 — Ensuring series.json")

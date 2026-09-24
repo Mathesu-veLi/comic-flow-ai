@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# setup_venv.sh — Ensure the Python virtual environment is ready.
-#
-# Usage:
-#   source scripts/cli/setup_venv.sh
-#   # or, if you just want the exit code:
-#   ./scripts/cli/setup_venv.sh
-#
-# Creates .venv and installs requirements if missing.
-# Activates the venv in the current shell when sourced.
-# Safe to run multiple times.
 
 set -euo pipefail
 

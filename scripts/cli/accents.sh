@@ -1,65 +1,4 @@
 #!/usr/bin/env bash
-# accents.sh — normalizar a acentuação dos ComicInfo.xml da biblioteca.
-#
-# spylls/hunspell é CORRETOR, não tradutor: ele sugere trocas que mudam o
-# significado. Regra de ouro aplicada aqui (e nada além dela):
-#
-#   só proponho uma forma acentuada quando
-#     (1) a forma sem acento é RECONHECIDA COMO ERRO  (lookup == False), e
-#     (2) a forma acentuada EXISTE NO DICIONÁRIO      (lookup == True), e
-#     (3) as duas formas têm EXATAMENTE as mesmas letras (só diferem em
-#         diacríticos — nunca troco uma palavra por outra), e
-#     (4) o candidato é ÚNICO; havendo mais de um, desempato pelo dicionário
-#         (raiz léxica) e, na falta dele, pelo menor número de diacríticos;
-#         ainda empatando, POUPO o caso e reporto como ambíguo.
-#
-# Caixa alta: hunspell ignora maiúsculas, então a consulta é sempre em
-# minúsculas e o padrão de caixa original é devolvido no resultado.
-# Pontuação, travessão, espaços e quebras de linha nunca são tocados — só os
-# intervalos de palavra mudam.
-#
-# Nada é gravado aqui: --dry-run só reporta, --manifesto escreve um manifesto
-# em docs/migrations/ para ser aplicado por repair_cbz.sh (que faz build,
-# verificação completa e substituição atômica).
-#
-# Uso:
-#   ./scripts/cli/accents.sh --baseline  [path]
-#       Conta ascii / acentuado / vazio por tag em todos os CBZ (somente
-#       leitura). Também inventaria as tags presentes, as Series distintas e
-#       anomalias de escrita (espaço nas bordas, entidades XML).
-#
-#   ./scripts/cli/accents.sh --dry-run   [path] [tsv]
-#       Proposta completa: arquivo | tag | valor_atual | valor_proposto |
-#       confiança. Lista integral em /tmp/opencode/acentos-dry-run.tsv,
-#       casos poupados em /tmp/opencode/acentos-poupados.tsv. Somente leitura.
-#       O TSV é sem perda: tab, quebra de linha, CR e barra invertida dos
-#       valores viram \t \n \r \\ (um Summary multilinha continua sendo UMA
-#       linha do arquivo) e a coluna confiança traz as confianças daquela
-#       tag separadas por "+" (ex.: alta+baixa).
-#
-#   ./scripts/cli/accents.sh --manifesto-tsv <in.tsv> <out.json> [regras.txt]
-#       Monta o manifesto a partir do TSV do dry-run — sem reanalisar a
-#       biblioteca (mesmos dados, ~1 min em vez de ~25 min). Use o TSV gerado
-#       com ACENTOS_REGRAS apontando para a regra aprovada.
-#       regras.txt é só registro (vai no campo "regras" do documento).
-#
-#   ./scripts/cli/accents.sh --manifesto <out.json> [regras.txt] [path]
-#       Gera o manifesto reanalisando a biblioteca (equivalente lento de
-#       --manifesto-tsv; mantido como fallback caso o TSV se perca).
-#       regras.txt (opcional) — decisão do usuário, uma regra por linha:
-#           # comentário
-#           -palavra           → nunca alterar esta palavra
-#           palavra corrigida  → forçar (validado: mesmas letras + destino
-#                                no dicionário; necessária quando o hunspell
-#                                aceita a forma sem acento ou há 2 candidatos)
-#
-# Formato do manifesto (repair_cbz.sh --dry-run / --apply):
-#   {"items": [{"cbz": "<rel>",
-#               "substituir": {"Title": [["valor antigo", "valor novo"]]}}]}
-# "substituir" dá a pré-condição: se o valor antigo não estiver mais lá,
-# repair_cbz.sh recusa em vez de sobrescrever no escuro.
-#
-# Exit codes: 0 = ok / sem propostas; 1 = erro de uso; 2 = achados (dry-run).
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1
@@ -97,18 +36,14 @@ DRY_TSV = "/tmp/opencode/acentos-dry-run.tsv"
 POUP_TSV = "/tmp/opencode/acentos-poupados.tsv"
 HUNSPELL_DIC = "/usr/share/hunspell/pt_BR.dic"
 
-# Palavras poupadas por decisão gramatical — nunca mudar o sentido de uma
-# frase: "esta" pode ser demonstrativo, "ha"/"há" e "so"/"só" são ambíguos.
 REGRA2 = {"esta", "ha", "so"}
 
-# Diacríticos que posso acrescentar (só isso — as letras nunca mudam).
 ACC_MAP = {
     "a": "àáâã", "e": "èéêë", "i": "ìíîï",
     "o": "òóôõ", "u": "ùúûü", "c": "ç",
 }
 WORD_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
 
-# ---------------------------------------------------------------- helpers ---
 
 _acc_cache = {}
 
@@ -148,8 +83,6 @@ def esc(v):
     return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-# O TSV do dry-run tem de ser linha-orientado E sem perda: um Summary com
-# quebra de linha não pode partir o arquivo em pedaços. Escape de 4 chars.
 _TSV_MAP = {"\\": "\\\\", "\t": "\\t", "\r": "\\r", "\n": "\\n"}
 
 
@@ -247,7 +180,6 @@ def load_rules(path):
     return ignore, forcar
 
 
-# --------------------------------------------------------------- baseline ---
 
 def classify(v):
     """ascii / acentuado / vazio — acentuado = qualquer caractere >= U+0080
@@ -323,7 +255,6 @@ def baseline(cbzs):
     sys.exit(0 if n_err == 0 else 2)
 
 
-# --------------------------------------------------------------- análise ----
 
 class Motor:
     def __init__(self, ignore, forcar):
@@ -409,8 +340,6 @@ class Motor:
             return restore_case(w, novo), conf, None
         cands = self.candidatos(lw)
         if self.dic.lookup(lw):
-            # Regra de ouro: o hunspell NÃO trata a forma sem acento como
-            # erro — poupado (aqui ficam "esta", "ha", "amanha"…).
             if cands:
                 aceite = "" if lw in self.roots else " · aceito só por regra " \
                                                      "de flexão (não é raiz)"
@@ -468,11 +397,9 @@ def run_analysis(cbzs, motor, tags=REPORT_TAGS):
     return plans, props, spares, erros
 
 
-# ---------------------------------------------------------------- dry-run ---
 
 def dry_run(cbzs, motor, out_tsv):
     plans, props, spares, erros = run_analysis(cbzs, motor)
-    # confiança de cada troca, agrupada por (arquivo, tag) para a coluna 5
     conf_de = defaultdict(set)
     for rel, tag, w, n, c in props:
         conf_de[(rel, tag)].add(c)
@@ -557,7 +484,6 @@ def dry_run(cbzs, motor, out_tsv):
     sys.exit(0 if not props else 2)
 
 
-# ------------------------------------------------------------- manifesto ----
 
 def manifesto(cbzs, motor, out_json, regras_path):
     plans, props, spares, erros = run_analysis(cbzs, motor)
@@ -597,7 +523,6 @@ def manifesto(cbzs, motor, out_json, regras_path):
     sys.exit(1 if erros else 0)
 
 
-# --------------------------------------------------- manifesto a partir TSV ---
 
 def manifesto_tsv(tsv_path, out_json, regras_path):
     """Monta o manifesto a partir do TSV do dry-run — sem reanalisar nada.
@@ -650,8 +575,6 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
             continue
         subs = {}
         for tag, (old, new) in sorted(tags_de[rel].items()):
-            # `old` casa contra o TEXTO XML BRUTO (por isso já escapado);
-            # `new` é escapado pelo próprio repair_cbz.sh na escrita.
             subs[tag] = [[esc(old), new]]
         items.append({"cbz": rel, "substituir": subs})
 
@@ -689,7 +612,6 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
     sys.exit(1 if faltando else 0)
 
 
-# ------------------------------------------------------------------- main ---
 
 if MODE == "--baseline":
     baseline(collect(ARGS[0] if ARGS else ""))

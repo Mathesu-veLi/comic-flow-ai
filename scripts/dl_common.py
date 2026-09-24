@@ -49,7 +49,6 @@ def redact(text: str, *secrets: str) -> str:
     return re.sub(r"(ndus=)[^;\s'\"]+", r"\1***", text)
 
 
-# ---------------------------------------------------------------- names
 def sanitize(name: str, default: str = "arquivo") -> str:
     """Safe single path component: no separators, no `..`, no control characters."""
     name = re.sub(r"[\x00-\x1f\x7f]", "", str(name))
@@ -63,7 +62,6 @@ def stem_of(filename: str) -> str:
     return os.path.splitext(filename)[0]
 
 
-# ---------------------------------------------------------------- validation
 def sniff(path: str) -> tuple:
     """-> (kind, ext). kind: ok | html | unsupported | unknown | empty."""
     try:
@@ -134,7 +132,6 @@ def check_space(directory: str, need_bytes: int = 0) -> None:
                             retry=False)
 
 
-# ---------------------------------------------------------------- state
 def downloads_dir() -> str:
     d = os.path.join(_cfg().DATA_DIR, "downloads")
     os.makedirs(d, exist_ok=True)
@@ -165,7 +162,6 @@ def save_state(dl_id: str, state: dict) -> None:
     os.replace(tmp, state_path(dl_id))
 
 
-# ---------------------------------------------------------------- retries / pacing
 def pause_between_items() -> None:
     time.sleep(random.uniform(*C.DOWNLOAD_ITEM_SLEEP))
 
@@ -183,7 +179,7 @@ def with_retries(fn, label: str, verbose: bool = False):
             if verbose:
                 log(f"[AVISO] {label}: tentativa {attempt}/{C.DOWNLOAD_RETRIES} falhou ({exc.reason})")
             time.sleep(C.DOWNLOAD_RETRY_SLEEP)
-        except Exception as exc:  # noqa: BLE001 — network libs raise many types
+        except Exception as exc: # noqa: BLE001 — network libs raise many types
             last = DownloadError(f"{type(exc).__name__}: {str(exc)[:160]}")
             if attempt == C.DOWNLOAD_RETRIES:
                 break
@@ -191,7 +187,6 @@ def with_retries(fn, label: str, verbose: bool = False):
     raise last
 
 
-# ---------------------------------------------------------------- streaming
 def cf_get(url: str, **kw):
     """curl_cffi GET with a Chrome TLS fingerprint (the only method that worked)."""
     from curl_cffi import requests as cfreq
@@ -217,7 +212,7 @@ def stream_to_part(url: str, part: str, get=None, label: str = "", verbose: bool
                     log(f"[-->] {label}: {written / 1024 / 1024:.0f} MB em {time.time() - t0:.0f}s")
     except DownloadError:
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: # noqa: BLE001
         raise DownloadError(f"transferência interrompida: {type(exc).__name__}") from exc
     finally:
         close = getattr(r, "close", None)

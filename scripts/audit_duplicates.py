@@ -36,7 +36,7 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scripts import library as bib # noqa: E402
+from scripts import library as bib# noqa: E402
 
 BR_PUBLISHERS = {"Panini Comics", "Editora Abril", "Eaglemoss Collections"}
 IMG_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif")
@@ -46,7 +46,7 @@ def cache_path() -> str:
     try:
         import config
         base = os.path.join(config.DATA_DIR, "cache")
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         base = os.path.join(ROOT, ".data", "cache")
     os.makedirs(base, exist_ok=True)
     return os.path.join(base, "hashes.json")
@@ -56,7 +56,7 @@ def load_cache() -> dict:
     try:
         with open(cache_path(), encoding="utf-8") as fh:
             return json.load(fh)
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return {}
 
 
@@ -73,7 +73,7 @@ def ahash_bits(data: bytes) -> int | None:
         from PIL import Image
         img = Image.open(io.BytesIO(data))
         img.draft("L", (64, 64))
-        img = img.convert("L").resize((17, 16))  # dHash: 16 rows x 16 left>right comparisons
+        img = img.convert("L").resize((17, 16)) # dHash: 16 rows x 16 left>right comparisons
         px, bits, k = img.tobytes(), 0, 0
         for y in range(16):
             for x in range(16):
@@ -81,7 +81,7 @@ def ahash_bits(data: bytes) -> int | None:
                     bits |= 1 << k
                 k += 1
         return bits
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         return None
 
 
@@ -97,7 +97,7 @@ def zip_facts(path: str) -> dict:
             if "ComicInfo.xml" in z.namelist():
                 root = ET.fromstring(z.read("ComicInfo.xml"))
                 facts["publisher"] = (root.findtext("Publisher") or "").strip()
-    except Exception:  # noqa: BLE001
+    except Exception: # noqa: BLE001
         pass
     return facts
 
@@ -189,7 +189,7 @@ def find_groups(entries: list, with_cover: bool = True, dist: int = 10) -> list:
         add("NOME", members)
 
     if with_cover:
-        covered = [ids for ids in seen]  # pairs already explained by EXATO/NOME
+        covered = [ids for ids in seen] # pairs already explained by EXATO/NOME
         hashed = [e for e in entries if e.get("ahash") is not None]
         for i, a in enumerate(hashed):
             for b in hashed[i + 1:]:

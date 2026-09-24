@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# clean_input.sh — Batch Phase 2: verify processed raws and delete them.
-#
-# For every raw file under INPUT_DIR:
-#   1. Its pesquisa.json exists AND router says the destination CBZ exists
-#      (same check as verify.sh exit 2 — JA PROCESSADO)
-#   2. verify_cbz.sh passes on that CBZ (its full check — one source of
-#      truth; stricter than the old inline copy, so more raws are kept)
-#   3. Only then the raw is deleted (refuses paths outside INPUT_DIR)
-#
-# Files that are not yet processed, have no JSON, or fail CBZ verification
-# are left in place and reported.
-#
-# Usage:
-#   ./scripts/cli/clean_input.sh           # delete verified raws
-#   ./scripts/cli/clean_input.sh --dry-run # report only, delete nothing
-#
-# Output: one line per file, then a summary block.
-# Exit codes:
-#   0 — completed (even if some files were kept)
-#   1 — usage / fatal error
 
 set -euo pipefail
 

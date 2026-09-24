@@ -1,53 +1,4 @@
 #!/usr/bin/env bash
-# generate_series_json.sh — Create series.json for a series folder that lacks one.
-#
-# series.json is what the router and migrate_folders.sh rely on (volume, status,
-# publication_run, character, nucleus). A folder without it is invisible to the
-# folder/metadata audit, so every series folder must have one.
-#
-# Creation only — to correct fields on an existing series.json use
-# migrate_folders.sh, which also renames the folder when needed.
-#
-# Usage:
-#   ./scripts/cli/generate_series_json.sh --audit
-#       List every folder under LIBRARY_DIR that contains .cbz files but no
-#       series.json. `_oneshots` folders are excluded — they are not series
-#       folders and the router never creates a series.json there. Never writes.
-#       Exit 2 if any are missing.
-#
-#   ./scripts/cli/generate_series_json.sh --dry-run <manifest.json>
-#   ./scripts/cli/generate_series_json.sh --apply   <manifest.json>
-#       Plan / create the missing series.json files.
-#
-# Manifest format (JSON):
-#   {
-#     "items": [
-#       {
-#         "path":         "Hawk and Dove/Hawk and Dove (1989-1991)",  // required
-#         "name":         "Hawk and Dove",      // default: folder name without suffix
-#         "publisher":    "DC Comics",           // default: DC Comics
-#         "volume":       "1989",                // default: parsed from the folder suffix
-#         "status":       "Ended",               // default: parsed from the folder suffix
-#         "year_end":     "1991",                // default: parsed from the folder suffix
-#         "booktype":     "Print",               // default: Print
-#         "total_issues": 28,                    // default: null
-#         "character":    "Hawk and Dove",       // default: null
-#         "nucleus":      null,                  // default: null
-#         "description":  "..."                  // default: ""
-#       }
-#     ]
-#   }
-#
-#   "path" is relative to LIBRARY_DIR. volume / status / year_end default to
-#   the folder's year suffix, so the created file always satisfies
-#   migrate_folders.sh --audit; overriding them without renaming the folder is
-#   rejected.
-#
-# Output: one line per item ([CRIAR] / [EXISTS] / [ERRO]), summary.
-# Exit codes:
-#   0 — success (audit clean / all created)
-#   1 — usage or fatal error
-#   2 — completed with per-item errors (or audit found missing files)
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1
@@ -86,7 +37,6 @@ LIBRARY = os.path.realpath(config.LIBRARY_DIR)
 APPLY = MODE == "apply"
 AUDIT = MODE == "audit"
 
-# "(1990)" / "(2019-)" / "(2019-2024)"
 SUFFIX = re.compile(r"^(?P<base>.*?)\s*\((?P<y>\d{4})(?P<a>-(?P<end>\d{4})?)?\)$")
 
 DEFAULTS = {
@@ -118,8 +68,6 @@ def parse_suffix(name):
     if not m:
         return None
     volume = m.group("y")
-    # "(2019-2024)" — closed run: check `end` first, because group `a`
-    # captures the whole "-2024" and would otherwise look like an open run.
     if m.group("end"):
         return {"volume": volume, "status": "Ended", "year_end": m.group("end")}
     if m.group("a"):                       # "(2019-)" open run
@@ -166,9 +114,6 @@ def has_cbz(folder):
         return False
 
 
-# ---------------------------------------------------------------------------
-# audit
-# ---------------------------------------------------------------------------
 
 if AUDIT:
     lines = []
@@ -198,9 +143,6 @@ if AUDIT:
     print(f"sem arquivo:{len(lines)}")
     sys.exit(0 if not lines else 2)
 
-# ---------------------------------------------------------------------------
-# manifest load
-# ---------------------------------------------------------------------------
 
 if not MANIFEST or not os.path.isfile(MANIFEST):
     print(f"[ERRO] manifest não encontrado: {MANIFEST}", file=sys.stderr)
@@ -226,9 +168,6 @@ for i, it in enumerate(items):
             print(f"[ERRO] item {i} chave desconhecida: {key}", file=sys.stderr)
             sys.exit(1)
 
-# ---------------------------------------------------------------------------
-# plan
-# ---------------------------------------------------------------------------
 
 plan = []
 errors = []
@@ -262,7 +201,6 @@ for i, it in enumerate(items):
         continue
 
     merged = dict(DEFAULTS)
-    # folder suffix is the documented default for volume/status/year_end
     merged.update(implied)
     for k in DEFAULTS:
         if it.get(k) is not None:
@@ -288,7 +226,6 @@ for i, it in enumerate(items):
         errors.append(f"[ERRO]      {rel} | total_issues inválido: {ti!r}")
         continue
 
-    # the folder name must still match what we are about to write
     exp = expected_suffix(volume, year_end, status)
     if exp is not None and exp != folder_suffix:
         errors.append(
@@ -317,9 +254,6 @@ for i, it in enumerate(items):
         "publication_run": expected_suffix(volume, year_end, status)[1:-1],
     })
 
-# ---------------------------------------------------------------------------
-# apply
-# ---------------------------------------------------------------------------
 
 log = get_logger("gerar_series_json")
 n_created = n_existing = 0

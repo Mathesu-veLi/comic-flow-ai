@@ -13,7 +13,6 @@ from scripts import audit_gaps as lac
 from scripts import library as bib
 
 
-# ---------------------------------------------------------------- helpers
 def touch(root, rel):
     path = os.path.join(root, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -26,7 +25,6 @@ def build_series(root, series, numbers, fmt="Asa Noturna #{:03d}.cbz"):
     touch(root, f"{series}/series.json")
 
 
-# ---------------------------------------------------------------- biblioteca
 def test_parse_name_kinds():
     p = bib.parse_name("Asa Noturna #079.cbz")
     assert (p["kind"], p["number"], p["width"]) == ("issue", 79, 3)
@@ -44,7 +42,6 @@ def test_compress_and_ranges():
     assert bib.parse_ranges("70-77, 110") == set(range(70, 78)) | {110}
 
 
-# ---------------------------------------------------------------- lacunas
 def test_gap_detection_and_ignore(tmp_path):
     root = str(tmp_path)
     build_series(root, "Batman/Asa Noturna (2016-)", [1, 2, 3, 4, 7, 8, 12])
@@ -89,17 +86,16 @@ def test_odd_numbers_missing_json_and_stray_files(tmp_path):
     assert res["odd"] and res["no_json"] == ["S/Serie (2020)"] and res["stray"]
 
 
-# ---------------------------------------------------------------- duplicatas
 def _img(kind: int) -> bytes:
     im = Image.new("RGB", (300, 450), (240, 240, 240))
     d = ImageDraw.Draw(im)
-    if kind == 0:      # horizontal stripes
+    if kind == 0:     # horizontal stripes
         for y in range(0, 450, 30):
             d.rectangle([0, y, 300, y + 12], fill=(10, 10, 10))
-    elif kind == 1:    # vertical stripes
+    elif kind == 1:   # vertical stripes
         for x in range(0, 300, 25):
             d.rectangle([x, 0, x + 10, 450], fill=(10, 10, 10))
-    else:              # big diagonal block
+    else:             # big diagonal block
         d.polygon([(0, 0), (300, 450), (0, 450)], fill=(10, 10, 10))
     buf = io.BytesIO()
     im.save(buf, "JPEG")
@@ -138,7 +134,7 @@ def test_name_duplicate_and_suggestion(tmp_path):
     make_cbz(root, "S/Serie (2020)/Serie #001.cbz", 0, "Panini Comics")
     make_cbz(root, "S/Serie (2020)/Serie #01.cbz", 0, "DC Comics", pages=4, extra=b"rezip")
     groups, _ = run(root)
-    assert kinds(groups) == ["NOME"]            # CAPA pair is explained by NOME, not repeated
+    assert kinds(groups) == ["NOME"]           # CAPA pair is explained by NOME, not repeated
     best, why = dup.suggest(groups[0][1])
     assert best["name"] == "Serie #001.cbz" and "brasileira" in why
 

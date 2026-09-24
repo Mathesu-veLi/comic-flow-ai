@@ -1,43 +1,4 @@
 #!/usr/bin/env bash
-# clean_orphans.sh — remove leftover junk from LIBRARY_DIR.
-#
-# The repair/restore scripts write a temporary file next to the target CBZ and
-# only `os.replace()` it into place on success. If a run is interrupted (power
-# loss, Ctrl-C, full disk) the temporary stays behind. Over time the library
-# accumulates several kinds of debris that no other CLI touches:
-#
-#   TMP    <name>.cbz.tmp / <name>.cbz.tmp2 / <name>.cbz.corrupted
-#          Abandoned partial rewrites. Deleted ONLY after the sibling
-#          <name>.cbz exists and passes verify_cbz.sh — the junk is never
-#          the last copy of anything.
-#   TEMP   random unnamed files such as `zigmX0sr` (no extension, no dot).
-#          mkstemp leftovers; there is no sibling to check.
-#   XML    a loose ComicInfo.xml file sitting next to the CBZs. The real one
-#          lives inside every CBZ; a loose copy is an extraction accident.
-#   DIR    empty directories (e.g. a character folder left behind after its
-#          only series moved away).
-#   BAK    <name>.cbz.bak — the pre-rewrite copy kept by reparar_cbz /
-#          restaurar_cbz. These ARE meaningful rollback points and are skipped
-#          unless you pass --com-backup.
-#   OUTRO  a file whose extension the pipeline does not recognize at all.
-#          Reported, never deleted, unless you pass --com-desconhecidos.
-#
-# Deliberately never touched: .cbz / .cbr / .zip / .rar / .pdf, .json,
-# .log, series.json — and anything outside LIBRARY_DIR.
-#
-# Usage:
-#   ./scripts/cli/clean_orphans.sh                  # dry-run (default)
-#   ./scripts/cli/clean_orphans.sh --apply        # delete TMP/TEMP/XML/DIR
-#   ./scripts/cli/clean_orphans.sh --apply --com-backup
-#                                                   # also delete *.cbz.bak
-#   ./scripts/cli/clean_orphans.sh --apply --com-desconhecidos
-#                                                   # also delete OUTRO files
-#
-# Output: one line per candidate (`[ACHOU]` in dry-run, `[REMOVIDO]` when
-# applied, `[MANTIDO]` when a safety check refused), then a summary.
-# Exit codes:
-#   0 — completed
-#   1 — usage / fatal error
 
 set -euo pipefail
 
@@ -76,8 +37,6 @@ LIBRARY = os.path.realpath(config.LIBRARY_DIR)
 VERIFY = os.path.join(os.getcwd(), "scripts", "cli", "verify_cbz.sh")
 
 RANDOM_TMP = re.compile(r"^zi[A-Za-z0-9]{6}$")
-# .cbz.tmp / .cbz.tmp2 / .cbz.corrupted (abandoned partial rewrites) and
-# .cbz.reparar.tmp (repair_cbz.sh's own candidate file, if a run died).
 PARTIAL = re.compile(r"\.(?:cbz\.(?:tmp2?|corrupted)|reparar\.tmp)$")
 KEEP_EXT = (".cbz", ".cbr", ".zip", ".rar", ".pdf", ".json", ".log")
 
@@ -147,7 +106,6 @@ for path, cat in sorted(files, key=lambda x: (x[1], x[0])):
     where = "ACHOU   " if not APPLY else ""
 
     if cat in ("TMP", "BAK"):
-        # refuse to touch the junk unless a healthy CBZ already covers it
         if cat == "BAK":
             target = path[: -len(".bak")]
         elif path.endswith(".reparar.tmp"):

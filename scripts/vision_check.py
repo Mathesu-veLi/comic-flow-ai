@@ -6,11 +6,11 @@ subagent as ``VISION_MODE=<native|none>``. Subagents then never probe for
 vision themselves (no ``describe_image`` round-trips, no OCR workarounds).
 
 Usage:
-    python3 scripts/vision_check.py                  # check (cached 12h)
-    python3 scripts/vision_check.py --refresh        # ignore cache
+    python3 scripts/vision_check.py                 # check (cached 12h)
+    python3 scripts/vision_check.py --refresh       # ignore cache
     python3 scripts/vision_check.py --model opencode/mimo-v2.6-flash-free
-    python3 scripts/vision_check.py probe-make       # unknown model: build a test image
-    python3 scripts/vision_check.py probe-verify XK3QP   # compare what the model read
+    python3 scripts/vision_check.py probe-make      # unknown model: build a test image
+    python3 scripts/vision_check.py probe-verify XK3QP  # compare what the model read
 
 Stdout (key=value, one per line):
     VISION_MODE=native|none|unknown
@@ -43,12 +43,9 @@ sys.path.insert(0, ROOT)
 
 CACHE_TTL = 12 * 3600
 PROBE_DIR = "/tmp/opencode/vision_probe"
-ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I ambiguity
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" # no 0/O/1/I ambiguity
 
 
-# ---------------------------------------------------------------------------
-# Model resolution
-# ---------------------------------------------------------------------------
 
 def _read_json(path: str) -> dict:
     try:
@@ -81,13 +78,10 @@ def resolve_model(cli_model: str | None) -> str | None:
     return agent.get("model") or cfg.get("model")
 
 
-# ---------------------------------------------------------------------------
-# Cache
-# ---------------------------------------------------------------------------
 
 def _cache_path() -> str:
     try:
-        import config  # type: ignore
+        import config # type: ignore
         base = os.path.join(config.DATA_DIR, "cache")
         os.makedirs(base, exist_ok=True)
         return os.path.join(base, "vision.json")
@@ -116,9 +110,6 @@ def _cache_get(model: str) -> str | None:
     return None
 
 
-# ---------------------------------------------------------------------------
-# Detection
-# ---------------------------------------------------------------------------
 
 def _image_flag(info) -> bool | None:
     """Extract 'accepts image input' from the different shapes OpenCode emits."""
@@ -193,9 +184,6 @@ def check(model: str, refresh: bool) -> tuple[str, str]:
     return "unknown", "none"
 
 
-# ---------------------------------------------------------------------------
-# Probe (only for models the catalog cannot classify)
-# ---------------------------------------------------------------------------
 
 def probe_make() -> str:
     from PIL import Image, ImageDraw, ImageFont
@@ -207,7 +195,7 @@ def probe_make() -> str:
     draw.rectangle([4, 4, 635, 235], outline=(200, 30, 30), width=8)
     try:
         font = ImageFont.load_default(size=120)
-    except TypeError:  # Pillow < 10.1
+    except TypeError: # Pillow < 10.1
         font = ImageFont.load_default()
     draw.text((40, 50), code, fill=(20, 20, 20), font=font)
     path = os.path.join(PROBE_DIR, f"probe_{code}.png")
@@ -229,7 +217,6 @@ def probe_verify(answer: str, model: str) -> bool:
     return ok
 
 
-# ---------------------------------------------------------------------------
 
 def main() -> None:
     args = sys.argv[1:]

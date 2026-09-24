@@ -13,14 +13,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config  # noqa: E402
+import config # noqa: E402
 
-from scripts import library as bib # noqa: E402
+from scripts import library as bib# noqa: E402
 
 
-# ---------------------------------------------------------------------------
-# Disk discovery
-# ---------------------------------------------------------------------------
 
 def _discover_nuclei() -> list[str]:
     """
@@ -36,12 +33,10 @@ def _discover_nuclei() -> list[str]:
         for entry in os.scandir(config.LIBRARY_DIR):
             if not entry.is_dir() or entry.name.startswith("_"):
                 continue
-            # Check if this directory contains character subfolders
             has_char_subdirs = False
             try:
                 for child in os.scandir(entry.path):
                     if child.is_dir() and not child.name.startswith("_"):
-                        # A character folder contains series folders or _oneshots
                         has_char_subdirs = True
                         break
             except PermissionError:
@@ -66,9 +61,6 @@ def _discover_characters(nucleus: str) -> list[str]:
     return sorted(characters)
 
 
-# ---------------------------------------------------------------------------
-# Path builders
-# ---------------------------------------------------------------------------
 
 def _safe_fs_name(name: str) -> str:
     """Map a series/file name onto characters the filesystem actually allows.
@@ -113,9 +105,6 @@ def _series_folder_name(
     return f"{serie} ({year_start}-)"
 
 
-# Nuclei where series go directly under the nucleus folder (no character subfolder).
-# These are nuclei where the main character rotates across the editorial run
-# and forcing a single character subfolder would be misleading.
 NUCLEI_SEM_PERSONAGEM = {
     "Lanternas",
     "Liga da Justiça",
@@ -151,15 +140,12 @@ def _resolve_path(meta: dict) -> dict:
     serie: str | None      = meta.get("serie")
     oneshot: bool          = bool(meta.get("oneshot", False))
     crossover: bool        = bool(meta.get("crossover", False))
-    year_start: str | None = meta.get("volume")          # volume = year of issue #1
-    year_end: str | None   = meta.get("year_end")        # year the series ended
-    status: str | None     = meta.get("status")          # status of the series
+    year_start: str | None = meta.get("volume")         # volume = year of issue #1
+    year_end: str | None   = meta.get("year_end")       # year the series ended
+    status: str | None     = meta.get("status")         # status of the series
 
     aviso = None
 
-    # ------------------------------------------------------------------
-    # Case: multi-character crossover series (protagonists from different nuclei)
-    # ------------------------------------------------------------------
     if crossover:
         folder = os.path.join(
             config.LIBRARY_DIR,
@@ -176,16 +162,7 @@ def _resolve_path(meta: dict) -> dict:
             "aviso": aviso,
         }
 
-    # ------------------------------------------------------------------
-    # Case: no single owner (no nucleus and no character)
-    # ------------------------------------------------------------------
     if nucleo is None and personagem is None:
-        # A numbered title is a series even when nobody owns it: an event
-        # mini-series (The Final Night), a multi-volume TPB collection
-        # (A Saga do Batman - Fase 1) or an unowned ongoing. It gets a real
-        # series folder under _crossovers, like any other series. A lone
-        # collectible or a true one-shot has no issue number and stays flat
-        # in _oneshots.
         if serie and not oneshot and bib.parse_name(filename)["kind"] != "other":
             folder = os.path.join(
                 config.LIBRARY_DIR,
@@ -212,16 +189,12 @@ def _resolve_path(meta: dict) -> dict:
             "aviso": aviso,
         }
 
-    # ------------------------------------------------------------------
-    # Case: one-shot belonging to a character
-    # ------------------------------------------------------------------
     if oneshot:
         if nucleo and nucleo in NUCLEI_SEM_PERSONAGEM:
             folder = os.path.join(config.LIBRARY_DIR, nucleo, "_oneshots")
         elif nucleo:
             folder = os.path.join(config.LIBRARY_DIR, nucleo, personagem, "_oneshots")
         else:
-            # Character without a nucleus (e.g. Lobo, Vigilante)
             folder = os.path.join(config.LIBRARY_DIR, personagem, "_oneshots")
         destino = os.path.join(folder, filename)
         nova_pasta = not os.path.isdir(folder)
@@ -233,9 +206,6 @@ def _resolve_path(meta: dict) -> dict:
             "aviso": aviso,
         }
 
-    # ------------------------------------------------------------------
-    # Case: regular series issue / TPB / annual belonging to a character
-    # ------------------------------------------------------------------
     if not serie:
         return {
             "erro": "missing_serie",
@@ -243,7 +213,6 @@ def _resolve_path(meta: dict) -> dict:
         }
 
     if nucleo and nucleo in NUCLEI_SEM_PERSONAGEM:
-        # Series goes directly under the nucleus folder — no character subfolder
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleo,
@@ -257,7 +226,6 @@ def _resolve_path(meta: dict) -> dict:
             _series_folder_name(serie, year_start, status, year_end),
         )
     else:
-        # Character without a nucleus
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             personagem,
@@ -277,9 +245,6 @@ def _resolve_path(meta: dict) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 def resolve(pesquisa: dict) -> dict:
     """
@@ -302,7 +267,6 @@ def resolve(pesquisa: dict) -> dict:
 
     destino = result["destino"]
 
-    # Reprocessing guard
     if os.path.exists(destino):
         return {
             "erro": "reprocessamento",
@@ -313,9 +277,6 @@ def resolve(pesquisa: dict) -> dict:
     return result
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 def _cmd_resolve(args):
     path = args.json

@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# extract_cover.sh — Extract the cover image from a raw comic file.
-#
-# Usage:
-#   ./scripts/cli/extract_cover.sh <raw_file>
-#   ./scripts/cli/extract_cover.sh --rename-ad <ad_filename> <raw_file>
-#
-# Output (stdout):
-#   Absolute path to the extracted cover JPEG, or "ERRO: <message>"
-#
-# Examples:
-#   ./scripts/cli/extract_cover.sh "/path/to/Batman #001.cbr"
-#   ./scripts/cli/extract_cover.sh --rename-ad "001.jpg" "/path/to/Batman #001.cbr"
 
 set -euo pipefail
 

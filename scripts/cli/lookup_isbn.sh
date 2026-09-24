@@ -1,23 +1,4 @@
 #!/usr/bin/env bash
-# lookup_isbn.sh — Resolve um ISBN brasileiro para título/editora/ano/autor.
-#
-# Uso na fase de pesquisa: o código de barras da quarta capa dá o ISBN, este
-# script diz qual livro/edição ele realmente identifica (para bater com a
-# pasta/arquivo). Fonte primária: busca EXATA por ISBN no Estante Virtual.
-#
-# Usage:
-#   ./scripts/cli/lookup_isbn.sh 9788583680635
-#   ./scripts/cli/lookup_isbn.sh --tsv 9788583680635 9788573516340
-#   ./scripts/cli/lookup_isbn.sh --json out.json 9788583680635
-#
-# Output (default): one block per ISBN with `[ OK]`/`[ERRO]` lines.
-#   --tsv  → `ISBN <TAB> titulo <TAB> autor <TAB> ano <TAB> preco`
-#   --json → {"978...": {...}, ...}
-#
-# Logging: every step is printed (fetch, parse, emit) — a silent script looks
-# hung and gets killed by the shell timeout. See "Logging" in README.md.
-#
-# Exit: 0 all ISBNs resolved, 2 some unresolved, 1 error.
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1
@@ -82,18 +63,14 @@ def fetch(url: str) -> str:
 
 def parse(page: str, query: str) -> dict:
     out = {}
-    # Product facets carry the authoritative pair for THIS search:
-    #   {"name":"isbn","value":"978..."} , {"name":"year","value":"2015"}
     m = re.search(r'"name":"isbn","value":"([0-9Xx]+)"', page)
     if m and m.group(1) != query:
-        # The catalog returned an unrelated product → ISBN not in stock here.
         return out
     if m:
         out["isbn"] = m.group(1)
         y = re.search(r'"name":"year","value":"(\d{4})"', page)
         if y:
             out["ano"] = y.group(1)
-    # Title / author / price come from the dataLayer impression of that product.
     m = re.search(r'"ecommerce":\{"currencyCode":"[^"]*","impressions":\[(.*?)\]\}',
                   page, re.S)
     if m:

@@ -15,7 +15,7 @@ CDN_RE = re.compile(r'href="(https?://download[^"]+)"')
 
 
 def requires():
-    return None  # curl_cffi is a pip dependency (requirements.txt)
+    return None # curl_cffi is a pip dependency (requirements.txt)
 
 
 def cdn_link(url: str, get=None, verbose: bool = False) -> str:

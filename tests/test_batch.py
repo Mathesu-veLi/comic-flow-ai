@@ -83,7 +83,6 @@ def test_sidecars_flag_badge_mismatch_and_drop_invalid_gtin(tmp_path, fake_confi
 
 
 def test_resolve_raw_finds_raw_inside_input_subfolder(tmp_path):
-    # research JSONs store only the basename; the raw may sit in a subfolder of INPUT_DIR
     sub = tmp_path / "Pasta da serie" / "Asa Noturna #079 (2021).cbz"
     sub.parent.mkdir(parents=True)
     sub.write_bytes(b"x")
@@ -92,13 +91,9 @@ def test_resolve_raw_finds_raw_inside_input_subfolder(tmp_path):
 
     assert batch._resolve_raw("Asa Noturna #079 (2021).cbz", str(tmp_path)) == str(sub)
     assert batch._resolve_raw("Asa Noturna #080 (2021).cbz", str(tmp_path)) == str(raiz)
-    # unknown raw: direct join (process_cbz reports the missing file)
     assert batch._resolve_raw("Sumido #001.cbz", str(tmp_path)) == os.path.join(str(tmp_path), "Sumido #001.cbz")
 
 
-# ---------------------------------------------------------------------------
-# zip-lote (descompactar / preparar hook)
-# ---------------------------------------------------------------------------
 
 def _mkzip(path, members):
     import zipfile
@@ -115,7 +110,7 @@ def test_expand_zip_batch_extracts_and_deletes(tmp_path):
                "__MACOSX/._Asa Noturna #079 (2021).cbr": b"junk"})
     res = batch.expand_batch_zips(str(tmp_path))
     assert res == {"expandidos": 1, "mantidos": 0, "ignorados": 0, "erros": 0}
-    assert not z.exists()  # verified extraction → zip deleted
+    assert not z.exists() # verified extraction → zip deleted
     dest = tmp_path / "Asa Noturna (2016)"
     assert (dest / "Asa Noturna #079 (2021).cbr").read_bytes() == b"x"
     assert (dest / "Asa Noturna #080 (2021).pdf").read_bytes() == b"y"
@@ -178,8 +173,6 @@ def test_expand_dry_run_reports_but_keeps_everything(tmp_path):
 
 
 def test_extract_zip_flattens_nested_pages_without_collisions(tmp_path):
-    # A CBZ repacked from chapter folders repeats basenames: flattening must
-    # keep every page and preserve the archive's page order.
     import types
     import zipfile
     from scripts import process_cbz
@@ -201,8 +194,6 @@ def test_extract_zip_flattens_nested_pages_without_collisions(tmp_path):
 
 
 def test_extract_rar_keeps_same_named_pages_from_different_folders(tmp_path, monkeypatch):
-    # `unrar e` flattened nested folders and let ch2/001.jpg overwrite
-    # ch1/001.jpg; extraction must keep every page under a unique flat name.
     import subprocess
     import types
     from pathlib import Path
@@ -234,7 +225,6 @@ def test_extract_rar_keeps_same_named_pages_from_different_folders(tmp_path, mon
 
 
 def test_extract_pdf_rasterizes_at_300dpi(tmp_path, monkeypatch):
-    # DPI regression lock: PDF pages must rasterize at 300 DPI (library quality)
     import types
     import sys as _sys
     from scripts import process_cbz

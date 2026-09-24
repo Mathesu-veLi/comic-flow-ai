@@ -7,8 +7,6 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Every agent that carries a model: `build` lives only in opencode.json, `commit`
-# only in .opencode/agents/, the others in both places.
 AGENTS = ("build", "orchestrator", "cover-reader", "issue-researcher", "order-planner", "commit")
 
 

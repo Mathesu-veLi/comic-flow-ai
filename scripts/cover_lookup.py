@@ -31,9 +31,6 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
 
 ALLOWED_DOMAINS = {
     "dc.fandom.com",
@@ -45,7 +42,6 @@ ALLOWED_DOMAINS = {
     "comicbookherald.com",
 }
 
-# Scan group markers — split into separate lists to avoid false positives
 DARKSEID_OCR_MARKERS = [
     "darkseid club", "darkseid-club", "hqsonline", "darkseid",
 ]
@@ -54,9 +50,6 @@ DARKSEID_URL_MARKERS = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Domain filtering
-# ---------------------------------------------------------------------------
 
 def _is_allowed_url(url: str) -> bool:
     try:
@@ -86,9 +79,6 @@ def _detect_scan_group_in_ocr(text: str) -> bool:
     return any(m in text_lower for m in DARKSEID_OCR_MARKERS)
 
 
-# ---------------------------------------------------------------------------
-# Upload cover to catbox.moe for SerpApi (needs public URL)
-# ---------------------------------------------------------------------------
 
 def _upload_to_catbox(image_path: str) -> str | None:
     """Upload image to catbox.moe and return the public URL, or None on failure."""
@@ -127,9 +117,6 @@ def _upload_to_catbox(image_path: str) -> str | None:
     return None
 
 
-# ---------------------------------------------------------------------------
-# Strategy 1: SerpApi Google Lens
-# ---------------------------------------------------------------------------
 
 def _try_serpapi(image_path: str, scan_group: bool) -> dict | None:
     if not getattr(config, "SERPAPI_KEY", ""):
@@ -156,12 +143,10 @@ def _try_serpapi(image_path: str, scan_group: bool) -> dict | None:
             print(f"cover_lookup: serpapi error: {data['error']}", file=sys.stderr)
             return None
 
-        # Extract visual match URLs
         visual_matches = data.get("visual_matches", [])
         raw_urls = [m.get("link", "") for m in visual_matches if m.get("link")]
         filtered_urls = _filter_urls(raw_urls)
 
-        # Extract OCR text
         text_results = data.get("text_results", [])
         raw_ocr = " ".join(r.get("text", "") for r in text_results).strip() or None
 
@@ -180,9 +165,6 @@ def _try_serpapi(image_path: str, scan_group: bool) -> dict | None:
         return None
 
 
-# ---------------------------------------------------------------------------
-# Strategy 2: google-lens-scraper Stealth (Patchright)
-# ---------------------------------------------------------------------------
 
 def _try_stealth(image_path: str, scan_group: bool) -> dict | None:
     try:
@@ -208,9 +190,6 @@ def _try_stealth(image_path: str, scan_group: bool) -> dict | None:
         return None
 
 
-# ---------------------------------------------------------------------------
-# Strategy 3: google-lens-scraper OCR only
-# ---------------------------------------------------------------------------
 
 def _try_ocr(image_path: str, scan_group: bool) -> dict | None:
     try:
@@ -248,9 +227,6 @@ def _run_google_lens_scraper(image_path: str, mode: str) -> dict | None:
         return None
 
 
-# ---------------------------------------------------------------------------
-# Confidence assessment
-# ---------------------------------------------------------------------------
 
 def _assess_confidence(urls: list[str], ocr: str | None) -> str:
     if urls:
@@ -260,9 +236,6 @@ def _assess_confidence(urls: list[str], ocr: str | None) -> str:
     return "none"
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 def preflight() -> dict:
     """
@@ -311,13 +284,8 @@ def lookup(image_path: str, scan_group: bool = False) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 def main():
-    # Legacy form: cover_lookup.py <image> [--scan-group] (no subcommand).
-    # argparse would otherwise treat the image path as an invalid subcommand.
     argv = sys.argv[1:]
     known_first = {"preflight", "lookup", "-h", "--help"}
     if argv and argv[0] not in known_first and not argv[0].startswith("-"):
@@ -326,10 +294,8 @@ def main():
     parser = argparse.ArgumentParser(description="Reverse cover image search.")
     subparsers = parser.add_subparsers(dest="command")
 
-    # cover_lookup.py preflight
     subparsers.add_parser("preflight", help="Check which strategies are available (no image needed).")
 
-    # cover_lookup.py <image> [--scan-group]
     lookup_parser = subparsers.add_parser("lookup", help="Run reverse image search.")
     lookup_parser.add_argument("image", help="Path to the cover image")
     lookup_parser.add_argument("--scan-group", action="store_true")
@@ -340,7 +306,6 @@ def main():
         print(json.dumps(preflight(), ensure_ascii=False))
         return
 
-    # Resolve image path (subcommand or positional)
     image_path = getattr(args, "image", None)
     if not image_path:
         parser.print_help()

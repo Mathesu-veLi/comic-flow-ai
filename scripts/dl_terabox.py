@@ -54,7 +54,7 @@ class Share:
     tokens: dict
     info: dict
     remotes: list = field(default_factory=list)
-    skipped: list = field(default_factory=list)   # (name, reason)
+    skipped: list = field(default_factory=list)  # (name, reason)
 
 
 def ndus() -> str:
@@ -66,7 +66,6 @@ def requires():
     return None if shutil.which("aria2c") else HINT_ARIA2
 
 
-# ---------------------------------------------------------------- surl (single normalization point)
 def extract_surl(url: str):
     """Share id WITHOUT the leading `1` that `/s/1XXXX` links carry.
 
@@ -83,7 +82,6 @@ def extract_surl(url: str):
     return None
 
 
-# ---------------------------------------------------------------- http
 def _session(auth: bool):
     from curl_cffi import requests as cfreq
     s = cfreq.Session(impersonate="chrome")
@@ -215,7 +213,6 @@ def open_file(url: str, dir_override: str = "", session_factory=None) -> Share:
     return share
 
 
-# ---------------------------------------------------------------- download
 def get_dlink(share: Share, fs_id: str) -> str:
     info, tokens = share.info, share.tokens
     params = {**common_params(tokens), "shareid": str(info["shareid"]), "sign": info.get("sign", ""),
@@ -234,8 +231,6 @@ def get_dlink(share: Share, fs_id: str) -> str:
 
 
 def _aria2_cmd(part: str) -> list:
-    # The URL and the auth headers travel through stdin (`-i -`): the cookie
-    # and the token-bearing dlink must never appear in the process argv.
     return ["aria2c", "--continue=true", "--max-connection-per-server=16", "--split=16",
             "--min-split-size=1M", "--file-allocation=none", "--auto-file-renaming=false",
             "--console-log-level=error", "--summary-interval=0",

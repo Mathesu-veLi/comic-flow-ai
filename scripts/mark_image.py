@@ -7,11 +7,9 @@ after reading you can verify which file you actually saw (border color and
 label must match what you asked for).
 
 Usage:
-    # 1) single image
     python3 scripts/mark_image.py mark <image> --label A1 [--color red]
         [--out DIR] [--crop bottom:0.12]
 
-    # 2) montage: N images stacked vertically, read once (saves reads)
     python3 scripts/mark_image.py montage <img1> <img2> ...
         --labels A1,B2 [--colores red,blue]
         [--crop bottom:0.12] [--crop 1:top:0.2]
@@ -95,7 +93,7 @@ def _crop(img, spec):
     if len(parts) == 2:
         side, pct = parts
     elif len(parts) == 3:
-        _idx, side, pct = parts  # caller decides whether to apply
+        _idx, side, pct = parts # caller decides whether to apply
         side, pct = side, pct
     else:
         raise RuntimeError(f"--crop inválido: {spec} (esperado lado:fração)")

@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# verify.sh — Check if a comic file has already been processed.
-#
-# Usage:
-#   ./scripts/cli/verify.sh <raw_file>
-#
-# Exit codes:
-#   0 — not yet processed, safe to continue
-#   2 — already processed (JA PROCESSADO), skip this file
-#   1 — unexpected error
-#
-# Example:
-#   ./scripts/cli/verify.sh "/path/to/input/Batman #001.cbr"
 
 set -euo pipefail
 
