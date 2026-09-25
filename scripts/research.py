@@ -50,6 +50,11 @@ _PT_DICTIONARY = None      # lazy: spylls takes ~4s to load, once per process
 _PT_DICTIONARY_TRIED = False
 
 
+def _schema_warning(message: str) -> None:
+    """Report a schema conflict (both spellings differ) on stderr."""
+    print(f"[AVISO] {message}", file=sys.stderr)
+
+
 def _pt_dictionary():
     """pt_BR hunspell dictionary, or None when the system dict is unavailable.
 
@@ -77,7 +82,7 @@ def _title_looks_english(title: str) -> str | None:
 
     Rule: >= 50% of the words are unknown to the pt_BR dictionary, OR the title
     carries English-only words while carrying no Portuguese signal at all.
-    An explicit `Título em inglês mantido:` note in `notas` is the documented
+    An explicit `Título em inglês mantido:` note in `notes` is the documented
     escape hatch for titles that really are English (proper nouns, brand names).
     """
     words = [w.casefold() for w in re.findall(r"[^\W\d_]+", title or "") if len(w) >= 2]
@@ -115,13 +120,13 @@ def _gtin_error(value: str) -> str | None:
     """Return an error message when the GTIN is unusable, else None."""
     if not _GTIN_EAN13.fullmatch(value) and not _GTIN_UPCA.fullmatch(value):
         return (
-            f"metadados.gtin inválido: '{value}'. "
+            f"metadata.gtin inválido: '{value}'. "
             "Use EAN-13/ISBN-13 (13 dígitos) ou UPC-A (12 dígitos) — "
             "sem zeros à esquerda, sem ISBN-10."
         )
     if not _gtin_check_digit_ok(value):
         return (
-            f"metadados.gtin com dígito verificador incorreto: '{value}'. "
+            f"metadata.gtin com dígito verificador incorreto: '{value}'. "
             "Confira novamente os dígitos do código de barras da edição."
         )
     return None
@@ -147,21 +152,28 @@ def json_path_for(original_file: str) -> str:
     return os.path.join(config_compat.cache_research(), slug_for(original_file) + ".json")
 
 
+def load_research(path: str, warn=_schema_warning) -> dict:
+    """Load a research artifact, normalizing legacy Portuguese keys."""
+    with open(path) as f:
+        data = json.load(f)
+    return normalize_research(data, warn=warn)
+
+
 
 TEMPLATE = {
-    "arquivo": "",
-    "fontes": {
-        "creditos":    [],
-        "sinopse":     [],
-        "personagens": [],
+    "file": "",
+    "sources": {
+        "credits": [],
+        "synopsis": [],
+        "characters": [],
     },
-    "metadados": {
-        "nucleo":     None,
-        "personagem": None,
-        "serie":      None,
-        "oneshot":    False,
-        "crossover":  False,
-        "filename":   "",
+    "metadata": {
+        "nucleus":     None,
+        "character":   None,
+        "series":      None,
+        "one_shot":    False,
+        "crossover":   False,
+        "filename":    "",
 
         "title":            "",
         "number":           "",
@@ -172,11 +184,11 @@ TEMPLATE = {
         "publisher":        "DC Comics",
         "format":           "Single Issue",
         "status":           Status.CONTINUING.value,
-        "seriesgroup":      "",
-        "alternateseries":  "",
-        "alternatenumber":  "",
-        "storyarc":         "",
-        "storyarcnumber":   "",
+        "series_group":     "",
+        "alternate_series": "",
+        "alternate_number": "",
+        "story_arc":        "",
+        "story_arc_number": "",
         "summary":          "",
         "writer":           "",
         "penciller":        "",
@@ -192,56 +204,56 @@ TEMPLATE = {
         "language_pages":      [],
         "language_source":     "",
     },
-    "notas": "",
+    "notes": "",
 }
 
 FORMAT_PRESETS = {
     "single-issue": {
-        "metadados": {
+        "metadata": {
             "format": "Single Issue",
-            "oneshot": False,
+            "one_shot": False,
         }
     },
     "annual": {
-        "metadados": {
+        "metadata": {
             "format": "Annual",
-            "oneshot": False,
+            "one_shot": False,
         }
     },
     "one-shot": {
-        "metadados": {
+        "metadata": {
             "format": "One-Shot",
-            "oneshot": True,
+            "one_shot": True,
         }
     },
     "tpb": {
-        "metadados": {
+        "metadata": {
             "format": "TPB",
-            "oneshot": False,
+            "one_shot": False,
         }
     },
     "hardcover": {
-        "metadados": {
+        "metadata": {
             "format": "Hardcover",
-            "oneshot": False,
+            "one_shot": False,
         }
     },
     "absolute": {
-        "metadados": {
+        "metadata": {
             "format": "Absolute",
-            "oneshot": False,
+            "one_shot": False,
         }
     },
     "omnibus": {
-        "metadados": {
+        "metadata": {
             "format": "Omnibus",
-            "oneshot": False,
+            "one_shot": False,
         }
     },
     "graphic-novel": {
-        "metadados": {
+        "metadata": {
             "format": "Graphic Novel",
-            "oneshot": True,
+            "one_shot": True,
         }
     },
 }
@@ -269,20 +281,20 @@ def _cache_dir() -> str:
     return os.path.join(os.path.dirname(config_compat.cache_research()), "series")
 
 
-def _cache_key(serie: str, number: str) -> str:
-    """Stable filesystem key for a (serie, number) pair."""
-    slug = _slugify(f"{serie}_{number}")
+def _cache_key(series: str, number: str) -> str:
+    """Stable filesystem key for a (series, number) pair."""
+    slug = _slugify(f"{series}_{number}")
     return slug
 
 
-def cache_get(serie: str, number: str) -> dict | None:
+def cache_get(series: str, number: str) -> dict | None:
     """
-    Return cached web research data for (serie, number), or None if not found.
+    Return cached web research data for (series, number), or None if not found.
 
     Cache stores per-issue research results so the same issue is never
-    re-fetched across batches. Keys: serie + issue number.
+    re-fetched across batches. Keys: series + issue number.
     """
-    key = _cache_key(serie, number)
+    key = _cache_key(series, number)
     path = os.path.join(_cache_dir(), key + ".json")
     if not os.path.exists(path):
         return None
@@ -293,9 +305,9 @@ def cache_get(serie: str, number: str) -> dict | None:
         return None
 
 
-def cache_set(serie: str, number: str, data: dict) -> None:
+def cache_set(series: str, number: str, data: dict) -> None:
     """
-    Store web research data for (serie, number) to disk cache.
+    Store web research data for (series, number) to disk cache.
 
     `data` is a free-form dict — store whatever the agent fetched
     (credits, synopsis, characters, URLs). The agent merges this
@@ -303,7 +315,7 @@ def cache_set(serie: str, number: str, data: dict) -> None:
     """
     cache_path = _cache_dir()
     os.makedirs(cache_path, exist_ok=True)
-    key = _cache_key(serie, number)
+    key = _cache_key(series, number)
     path = os.path.join(cache_path, key + ".json")
     with open(path, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -322,26 +334,26 @@ def cmd_model(args):
 def _is_pristine_template(data) -> bool:
     """True when an existing JSON is still the untouched blank template.
 
-    Lets `criar` be re-runnable: a batch that created templates and then died
-    does not turn every re-run into `EXISTENTE` (exit 1). Any filled field,
-    fonte URL or nota disqualifies it — real research is never overwritten.
+    Lets `create` be re-runnable: a batch that created templates and then died
+    does not turn every re-run into `EXISTENTE` (exit 1). Any filled field, a
+    source URL or a note disqualifies it — real research is never overwritten.
     Legacy keys are normalized first; the language fields added later are
     optional, so an older pristine template still counts as pristine.
     """
     data = normalize_research(data)
     if not isinstance(data, dict):
         return False
-    if data.get("notas"):
+    if data.get("notes"):
         return False
-    fontes = data.get("fontes") or {}
-    if not isinstance(fontes, dict) or any(
-        fontes.get(k) for k in ("creditos", "sinopse", "personagens")
+    sources = data.get("sources") or {}
+    if not isinstance(sources, dict) or any(
+        sources.get(k) for k in ("credits", "synopsis", "characters")
     ):
         return False
-    meta = data.get("metadados")
+    meta = data.get("metadata")
     if not isinstance(meta, dict) or not meta:
         return False
-    expected = json.loads(json.dumps(TEMPLATE["metadados"]))
+    expected = json.loads(json.dumps(TEMPLATE["metadata"]))
     expected["filename"] = meta.get("filename", "") or ""
     return all(key in expected and value == expected[key] for key, value in meta.items())
 
@@ -356,9 +368,15 @@ def cmd_create(args):
     if os.path.exists(dest):
         try:
             with open(dest) as f:
-                existing = json.load(f)
+                raw = json.load(f)
         except (OSError, json.JSONDecodeError):
-            existing = None
+            raw = None
+
+        existing = normalize_research(raw, warn=_schema_warning)
+        if isinstance(existing, dict) and existing != raw:
+            with open(dest, "w") as f:
+                json.dump(existing, f, ensure_ascii=False, indent=2)
+            print(f"NORMALIZED: {dest}", file=sys.stderr)
 
         if _is_pristine_template(existing):
             if fmt:
@@ -372,8 +390,8 @@ def cmd_create(args):
         sys.exit(1)
 
     data = json.loads(json.dumps(TEMPLATE)) # deep copy
-    data["arquivo"] = os.path.basename(original)
-    data["metadados"]["filename"] = os.path.splitext(os.path.basename(original))[0]
+    data["file"] = os.path.basename(original)
+    data["metadata"]["filename"] = os.path.splitext(os.path.basename(original))[0]
 
     if fmt:
         data = _apply_preset(data, fmt)
@@ -429,21 +447,21 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
         return errors, warnings
 
     def meta_of(data: dict) -> dict:
-        m = data.get("metadados")
+        m = data.get("metadata")
         return m if isinstance(m, dict) else {}
 
     indexed = _input_basenames()
     if indexed is None:
         warnings.append(
-            "INPUT_DIR sem arquivos — checagem de 'arquivo' pulada "
+            "INPUT_DIR sem arquivos — checagem de 'file' pulada "
             "(raws já removidos?)."
         )
     else:
         for path, data in items:
-            arq = data.get("arquivo")
+            arq = data.get("file")
             name = os.path.basename(path)
             if not isinstance(arq, str) or not arq.strip():
-                warnings.append(f"{name}: 'arquivo' vazio — o lote não identifica o raw a consumir.")
+                warnings.append(f"{name}: 'file' vazio — o lote não identifica o raw a consumir.")
                 continue
             base = os.path.basename(arq.strip())
             if base not in indexed:
@@ -453,26 +471,26 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
                 )
 
     events = sorted({
-        _norm_key(_s(meta_of(d), "storyarc"))
+        _norm_key(_s(meta_of(d), "story_arc"))
         for _p, d in items
-        if _s(meta_of(d), "storyarc")
+        if _s(meta_of(d), "story_arc")
     })
     if events:
         empties = []
         for path, data in items:
             meta = meta_of(data)
-            if _s(meta, "storyarc") or meta.get("oneshot"):
+            if _s(meta, "story_arc") or meta.get("one_shot"):
                 continue
-            serie_n = _norm_key(_s(meta, "serie"))
-            if any(ev and (ev in serie_n or serie_n in ev) for ev in events):
+            series_n = _norm_key(_s(meta, "series"))
+            if any(ev and (ev in series_n or series_n in ev) for ev in events):
                 continue
-            empties.append(f"{os.path.basename(path)} ({_s(meta, 'serie')})")
+            empties.append(f"{os.path.basename(path)} ({_s(meta, 'series')})")
         if empties:
             shown = ", ".join(empties[:15])
             if len(empties) > 15:
                 shown += f" … e mais {len(empties) - 15}"
             warnings.append(
-                f"{len(empties)} arquivo(s) com storyarc vazio num lote que já "
+                f"{len(empties)} arquivo(s) com story_arc vazio num lote que já "
                 f"tem evento ({', '.join(events)}): {shown}. Se não for "
                 "minissérie central do evento, preencha com o valor byte-idêntico (Step 7)."
             )
@@ -480,7 +498,7 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
     series: dict = {}
     for path, data in items:
         meta = meta_of(data)
-        key = tuple(_norm_key(_s(meta, f)) for f in ("nucleo", "personagem", "serie"))
+        key = tuple(_norm_key(_s(meta, f)) for f in ("nucleus", "character", "series"))
         if not key[2]:
             continue
         slot = series.setdefault(
@@ -538,7 +556,7 @@ def cmd_validate(args):
     One path: prints "OK" or "ERRO: …" lines (legacy behaviour).
     Several paths: prints a per-file OK / ERRO summary — validate exactly the
     JSONs of the current batch instead of `--batch <cache dir>`, whose legacy
-    files (older filename/serie/tags problems) would block Phase D.
+    files (older filename/series/tags problems) would block Phase D.
     """
     paths = list(args.json)
 
@@ -546,7 +564,7 @@ def cmd_validate(args):
         path = paths[0]
         try:
             with open(path) as f:
-                data = json.load(f)
+                data = normalize_research(json.load(f), warn=_schema_warning)
         except (FileNotFoundError, json.JSONDecodeError) as e:
             print(f"ERRO: {e}", file=sys.stderr)
             sys.exit(1)
@@ -565,7 +583,7 @@ def cmd_validate(args):
     for path in paths:
         try:
             with open(path) as f:
-                data = json.load(f)
+                data = normalize_research(json.load(f), warn=_schema_warning)
         except (FileNotFoundError, json.JSONDecodeError) as e:
             print(f"ERRO [{os.path.basename(path)}]: {e}")
             all_ok = False
@@ -592,7 +610,7 @@ def cmd_validate_batch(args):
     Validate all research JSONs in a directory.
 
     Prints a summary of OK / ERRO per file, then the batch-consistency
-    section (arquivo vs INPUT_DIR, storyarc vs event, series coherence).
+    section (file vs INPUT_DIR, story_arc vs event, series coherence).
     Exits with code 1 if any JSON fails validation or the batch is
     internally inconsistent, 0 if all pass.
     """
@@ -609,7 +627,7 @@ def cmd_validate_batch(args):
     for path in files:
         try:
             with open(path) as f:
-                data = json.load(f)
+                data = normalize_research(json.load(f), warn=_schema_warning)
         except (FileNotFoundError, json.JSONDecodeError) as e:
             print(f"ERRO [{os.path.basename(path)}]: {e}")
             all_ok = False
@@ -681,16 +699,15 @@ def cmd_verify(args):
         sys.exit(0)
 
     try:
-        with open(json_path) as f:
-            pesquisa = json.load(f)
+        pesquisa = load_research(json_path)
     except json.JSONDecodeError as e:
         print(f"ERRO: JSON inválido em {json_path}: {e}", file=sys.stderr)
         sys.exit(1)
 
     result = router.resolve(pesquisa)
 
-    if result.get("erro") == "reprocessamento":
-        print(f"JA PROCESSADO: {result['destino']}")
+    if result.get("error") == "already_processed":
+        print(f"JA PROCESSADO: {result['destination']}")
         sys.exit(2)
 
     print("NAO PROCESSADO")
@@ -722,8 +739,8 @@ _NON_LATIN_RE = re.compile(
 )
 
 _TEXT_FIELDS = (
-    "title", "summary", "serie", "filename", "tags", "characters",
-    "mainchar", "storyarc", "seriesgroup", "writer", "penciller", "inker",
+    "title", "summary", "series", "filename", "tags", "characters",
+    "mainchar", "story_arc", "series_group", "writer", "penciller", "inker",
     "colorist", "letterer", "editor", "format",
 )
 
@@ -735,15 +752,15 @@ _SCAN_GROUP_PATTERNS = re.compile(
 )
 
 
-def _is_scan(arquivo: str) -> bool:
+def _is_scan(raw_file: str) -> bool:
     """True when the raw file is a scan-group rip.
 
     Precedence: cover sidecar `scan_group` (authoritative — written after the
     mandatory cover read) → scan-group marker in the raw filename → not a scan.
     """
-    if not arquivo:
+    if not raw_file:
         return False
-    sidecar_path = os.path.join(config_compat.cache_covers(), _slugify(arquivo) + ".meta.json")
+    sidecar_path = os.path.join(config_compat.cache_covers(), _slugify(raw_file) + ".meta.json")
     if os.path.exists(sidecar_path):
         try:
             with open(sidecar_path) as fh:
@@ -751,7 +768,7 @@ def _is_scan(arquivo: str) -> bool:
             return bool(sidecar.get("scan_group"))
         except (OSError, ValueError):
             pass # sidecar ilegível — cai para o nome bruto
-    return bool(_SCAN_GROUP_PATTERNS.search(arquivo))
+    return bool(_SCAN_GROUP_PATTERNS.search(raw_file))
 
 
 def _mojibake_errors(meta: dict, data: dict) -> list[str]:
@@ -764,52 +781,53 @@ def _mojibake_errors(meta: dict, data: dict) -> list[str]:
         bad = sorted(set(_NON_LATIN_RE.findall(text)))
         if bad:
             errors.append(
-                f"metadados.{field} contém caracteres não-latinos/mojibake: "
+                f"metadata.{field} contém caracteres não-latinos/mojibake: "
                 f"'{''.join(bad[:8])}' ({len(bad)} distinto(s)). "
                 "Escreva o texto em PT-BR (ex.: '蝙蝠侠' → 'Batman')."
             )
-    notas = data.get("notas")
-    if isinstance(notas, str) and notas.strip():
-        bad = sorted(set(_NON_LATIN_RE.findall(notas)))
+    notes = data.get("notes")
+    if isinstance(notes, str) and notes.strip():
+        bad = sorted(set(_NON_LATIN_RE.findall(notes)))
         if bad:
             errors.append(
-                f"notas contém caracteres não-latinos/mojibake: "
+                f"notes contém caracteres não-latinos/mojibake: "
                 f"'{''.join(bad[:8])}' ({len(bad)} distinto(s))."
             )
     return errors
 
 
 def _validate(data: dict) -> list[str]:
+    data = normalize_research(data, warn=_schema_warning)
     errors = []
-    meta = data.get("metadados") or {}
-    fontes = data.get("fontes") or {}
-    arquivo = data.get("arquivo") or ""
+    meta = data.get("metadata") or {}
+    sources = data.get("sources") or {}
+    raw_file = data.get("file") or ""
     if not isinstance(meta, dict):
         meta = {}
-    if not isinstance(fontes, dict):
-        fontes = {}
-    if not isinstance(arquivo, str):
-        arquivo = ""
+    if not isinstance(sources, dict):
+        sources = {}
+    if not isinstance(raw_file, str):
+        raw_file = ""
 
     for field in ("title", "year", "publisher", "format", "summary", "filename"):
         val = _s(meta, field)
         if not val:
-            errors.append(f"Campo obrigatório vazio: metadados.{field}")
+            errors.append(f"Campo obrigatório vazio: metadata.{field}")
 
     errors.extend(_mojibake_errors(meta, data))
 
     filename = _s(meta, "filename")
-    arquivo_stem = os.path.splitext(arquivo)[0] if arquivo else ""
-    if filename and arquivo_stem and filename == arquivo_stem:
+    raw_stem = os.path.splitext(raw_file)[0] if raw_file else ""
+    if filename and raw_stem and filename == raw_stem:
         errors.append(
-            f"metadados.filename é igual ao nome do arquivo original: '{filename}'. "
+            f"metadata.filename é igual ao nome do arquivo original: '{filename}'. "
             "Deve ser o nome padronizado da edição (ex: 'Lanterna Verde - Amanhecer Esmeralda #004'), "
             "nunca uma cópia do nome bruto."
         )
 
     if filename and _SCAN_GROUP_PATTERNS.search(filename):
         errors.append(
-            f"metadados.filename contém nome de grupo de scan: '{filename}'. "
+            f"metadata.filename contém nome de grupo de scan: '{filename}'. "
             "Remova qualquer referência ao grupo de scan do filename."
         )
 
@@ -818,7 +836,7 @@ def _validate(data: dict) -> list[str]:
     if m:
         n = int(m.group(1))
         errors.append(
-            f"metadados.filename com número sem zero-padding: '#{n}'. "
+            f"metadata.filename com número sem zero-padding: '#{n}'. "
             f"Use '#{n:03d}' (3 dígitos)."
         )
 
@@ -830,11 +848,11 @@ def _validate(data: dict) -> list[str]:
         (re.compile(r"\bSuperman\b.*\bYear One\b", re.IGNORECASE), "Superman - Ano Um"),
         (re.compile(r"\bWonder Woman\b", re.IGNORECASE), "Mulher Maravilha"),
     ]
-    serie = _s(meta, "serie")
+    series = _s(meta, "series")
     for pattern, suggestion in _ENGLISH_SERIE_PATTERNS:
-        if pattern.search(serie):
+        if pattern.search(series):
             errors.append(
-                f"metadados.serie parece estar em inglês: '{serie}'. "
+                f"metadata.series parece estar em inglês: '{series}'. "
                 f"Use o título em português (ex: contém '{suggestion}'). "
                 "Verifique em guiadosquadrinhos.com o título brasileiro oficial."
             )
@@ -843,63 +861,63 @@ def _validate(data: dict) -> list[str]:
     title = _s(meta, "title")
     if _SERIES_NUMBER_PATTERN.match(title):
         errors.append(
-            f"metadados.title parece não pesquisado: '{title}'. "
+            f"metadata.title parece não pesquisado: '{title}'. "
             "Deve ser o título individual da edição, não 'Serie #N'."
         )
 
     if title:
-        notas = data.get("notas")
-        notas = notas if isinstance(notas, str) else ""
-        mantido = "título em inglês mantido" in notas.casefold()
+        notes_val = data.get("notes")
+        notes = notes_val if isinstance(notes_val, str) else ""
+        mantido = "título em inglês mantido" in notes.casefold()
         reason = None if mantido else _title_looks_english(title)
         if reason:
             errors.append(
-                f"metadados.title parece estar em inglês: '{title}' ({reason}). "
+                f"metadata.title parece estar em inglês: '{title}' ({reason}). "
                 "Traduza para PT-BR: prefira o título impresso na capa/página de "
                 "título da edição, depois guiadosquadrinhos.com, e só então a "
                 "tradução fiel do original (docs/research-workflow.md, Step 2). "
-                "Registre o original em notas: \"Título original: '…'\". "
+                "Registre o original em notes: \"Título original: '…'\". "
                 "Se o título for realmente inglês (nome próprio/marca), registre "
-                "em notas: \"Título em inglês mantido: '<motivo>'\"."
+                "em notes: \"Título em inglês mantido: '<motivo>'\"."
             )
 
     publisher = _s(meta, "publisher")
     if publisher and publisher not in VALID_PUBLISHERS:
         errors.append(
-            f"metadados.publisher inválido: '{publisher}'. "
+            f"metadata.publisher inválido: '{publisher}'. "
             f"Valores aceitos: {sorted(VALID_PUBLISHERS)}"
         )
 
     fmt = _s(meta, "format")
     if fmt and fmt not in VALID_FORMATS:
         errors.append(
-            f"metadados.format inválido: '{fmt}'. "
+            f"metadata.format inválido: '{fmt}'. "
             f"Valores aceitos: {sorted(VALID_FORMATS)}"
         )
 
-    storyarc = _s(meta, "storyarc")
+    storyarc = _s(meta, "story_arc")
     if storyarc:
         sf = storyarc.casefold()
         if sf in STORYARC_CANONICAL:
             if STORYARC_CANONICAL[sf] != storyarc:
                 errors.append(
-                    f"metadados.storyarc fora da grafia canônica: {storyarc!r}. "
+                    f"metadata.story_arc fora da grafia canônica: {storyarc!r}. "
                     f"Use byte-idêntico: {STORYARC_CANONICAL[sf]!r}."
                 )
         elif sf in STORYARC_ALIASES:
             errors.append(
-                f"metadados.storyarc é um alias, não o canônico: {storyarc!r} "
+                f"metadata.story_arc é um alias, não o canônico: {storyarc!r} "
                 f"→ use {STORYARC_ALIASES[sf]!r} (join key precisa ser "
                 "byte-idêntica entre as séries do evento)."
             )
         else:
             errors.append(
-                f"metadados.storyarc fora do registro STORYARC_EVENTS "
+                f"metadata.story_arc fora do registro STORYARC_EVENTS "
                 f"(scripts/constants.py): {storyarc!r}. Só eventos que "
                 "abrangem ≥2 séries podem ser preenchidos: se este for um "
                 "evento legítimo, adicione o canônico ao registro; se for "
                 "arco de uma única série ou você não tem certeza, deixe "
-                "storyarc vazio e registre o arco em notas."
+                "story_arc vazio e registre o arco em notes."
             )
 
     gtin = _s(meta, "gtin")
@@ -911,49 +929,49 @@ def _validate(data: dict) -> list[str]:
     status = _s(meta, "status")
     if status and status not in VALID_STATUS:
         errors.append(
-            f"metadados.status inválido: '{status}'. "
+            f"metadata.status inválido: '{status}'. "
             f"Valores aceitos: {sorted(VALID_STATUS)}"
         )
 
     year_end = _s(meta, "year_end")
     volume   = _s(meta, "volume")
-    oneshot  = bool(meta.get("oneshot", False))
+    one_shot = bool(meta.get("one_shot", False))
     if year_end:
         if not re.fullmatch(r"\d{4}", year_end):
             errors.append(
-                f"metadados.year_end inválido: '{year_end}'. Use 4 dígitos (ex: '2019')."
+                f"metadata.year_end inválido: '{year_end}'. Use 4 dígitos (ex: '2019')."
             )
         elif volume.isdigit() and int(year_end) < int(volume):
             errors.append(
-                f"metadados.year_end ({year_end}) anterior a metadados.volume ({volume}) — "
+                f"metadata.year_end ({year_end}) anterior a metadata.volume ({volume}) — "
                 "volume é o ano do 1º número da série."
             )
-    if status == Status.ENDED.value and not oneshot and not year_end:
+    if status == Status.ENDED.value and not one_shot and not year_end:
         errors.append(
-            "metadados.year_end vazio: obrigatório quando status é 'Ended' (preencha o ano "
+            "metadata.year_end vazio: obrigatório quando status é 'Ended' (preencha o ano "
             "em que a série terminou, ex: '2019'). É ele que gera a pasta "
             "'<Série> (YYYY-YYYY)'. Séries de um ano só usam o mesmo ano nos dois lados."
         )
     if status == Status.CONTINUING.value and year_end:
         errors.append(
-            f"metadados.year_end preenchido ({year_end}) mas status é 'Continuing' — "
+            f"metadata.year_end preenchido ({year_end}) mas status é 'Continuing' — "
             "série em curso não tem ano final. Corrija o status ou limpe year_end."
         )
 
-    sg = _s(meta, "seriesgroup")
+    sg = _s(meta, "series_group")
     if sg not in VALID_SERIES_GROUPS:
         errors.append(
-            f"metadados.seriesgroup inválido: '{sg}'. "
+            f"metadata.series_group inválido: '{sg}'. "
             f"Valores aceitos: {sorted(v for v in VALID_SERIES_GROUPS if v)}"
         )
 
     summary = _s(meta, "summary")
     if summary and len(summary) < 30:
         errors.append(
-            f"metadados.summary muito curta ({len(summary)} chars). Mínimo: 30."
+            f"metadata.summary muito curta ({len(summary)} chars). Mínimo: 30."
         )
 
-    if summary and fmt in COLLECTED_FORMATS and not _is_scan(arquivo):
+    if summary and fmt in COLLECTED_FORMATS and not _is_scan(raw_file):
         coleta_lines = [ln for ln in summary.splitlines() if ln.strip()]
         last_line = coleta_lines[-1].strip() if coleta_lines else ""
         content_ok = (
@@ -961,20 +979,20 @@ def _validate(data: dict) -> list[str]:
             and len(last_line[len("Coleta:"):].strip()) >= 10
         )
         sep_ok = re.search(r"\n[ \t]*\n[ \t]*Coleta:[ \t]*\S", summary) is not None
-        notas_val = data.get("notas")
-        notas_str = notas_val if isinstance(notas_val, str) else ""
+        notes_val = data.get("notes")
+        notes_str = notes_val if isinstance(notes_val, str) else ""
         escape_ok = re.search(
-            r"Coleta\s+n[aã]o\s+confirmada\s*:\s*\S", notas_str, re.IGNORECASE
+            r"Coleta\s+n[aã]o\s+confirmada\s*:\s*\S", notes_str, re.IGNORECASE
         )
         if not (content_ok and sep_ok) and not escape_ok:
             errors.append(
-                f"metadados.summary sem a linha final 'Coleta:' — formato "
+                f"metadata.summary sem a linha final 'Coleta:' — formato "
                 f"'{fmt}' coleta mais de uma issue e este arquivo não é scan. "
                 "Pesquise o conteúdo exato (guiadosquadrinhos, página editorial, "
                 "sinopse da Amazon) e anexe, após linha em branco, como ÚLTIMA "
                 "linha: 'Coleta: <Série> (ano) #N1-#N2' (múltiplas séries "
                 "separadas por vírgula). Se o conteúdo não puder ser confirmado, "
-                "registre em notas: 'Coleta não confirmada: <motivo>'. "
+                "registre em notes: 'Coleta não confirmada: <motivo>'. "
                 "Scans (sidecar scan_group ou marcador de grupo no nome bruto) "
                 "são isentos desta linha."
             )
@@ -987,7 +1005,7 @@ def _validate(data: dict) -> list[str]:
         missing = [c for c in char_list if c not in tags_lower]
         if missing:
             errors.append(
-                f"metadados.tags não inclui todos os personagens de characters. "
+                f"metadata.tags não inclui todos os personagens de characters. "
                 f"Faltando (aproximado): {missing}. "
                 "Tags deve conter todos os personagens de Characters mais locais e conceitos."
             )
@@ -1001,11 +1019,11 @@ def _validate(data: dict) -> list[str]:
         ]
         if bad_event_tags:
             errors.append(
-                f"metadados.tags contém nome de evento/história: "
-                f"{bad_event_tags}. Eventos vão em metadados.storyarc (registro "
-                "STORYARC_EVENTS) e histórias em metadados.title — tags só "
+                f"metadata.tags contém nome de evento/história: "
+                f"{bad_event_tags}. Eventos vão em metadata.story_arc (registro "
+                "STORYARC_EVENTS) e histórias em metadata.title — tags só "
                 "entidades pesquisáveis (personagens, equipes, locais, "
-                "organizações, conceitos; nunca eras: era é seriesgroup)."
+                "organizações, conceitos; nunca eras: era é series_group)."
             )
         def _eranorm(s: str) -> str:
             return " ".join(str(s).replace("-", " ").split()).casefold()
@@ -1015,8 +1033,8 @@ def _validate(data: dict) -> list[str]:
         ]
         if bad_era_tags:
             errors.append(
-                f"metadados.tags contém nome de era (SeriesGroup): "
-                f"{bad_era_tags}. A era já vive em metadados.seriesgroup — "
+                f"metadata.tags contém nome de era (SeriesGroup): "
+                f"{bad_era_tags}. A era já vive em metadata.series_group — "
                 "remova a(s) tag(s); eras não são entidades de busca em Tags."
             )
 
@@ -1048,7 +1066,7 @@ def _validate(data: dict) -> list[str]:
         found_codenames = [c for c in char_list if c in _KNOWN_CODENAMES]
         if found_codenames:
             errors.append(
-                f"metadados.characters contém codinomes: {found_codenames}. "
+                f"metadata.characters contém codinomes: {found_codenames}. "
                 "Use nomes reais (ex: 'Bruce Wayne', não 'Batman'). "
                 "Codinomes vão em MainCharacterOrTeam."
             )
@@ -1057,7 +1075,7 @@ def _validate(data: dict) -> list[str]:
         title_cf = title.strip().casefold()
         title_root = re.split(r"\s+-\s+", title.strip(), maxsplit=1)[0]
         title_root = re.sub(r"[!.:…]+$", "", title_root).strip().casefold()
-        serie_cf = _s(meta, "serie").strip().casefold()
+        series_cf = _s(meta, "series").strip().casefold()
         mainchar_cf = _s(meta, "mainchar").strip().casefold()
         part_re = re.compile(
             r"(?i)\b(parte|cap[ií]tulo|chapter|part)\s+"
@@ -1066,7 +1084,7 @@ def _validate(data: dict) -> list[str]:
         )
         for ent in (e.strip() for e in tags.split(",") if e.strip()):
             ent_cf = ent.casefold()
-            if len(ent_cf) < 5 or ent_cf in (serie_cf, mainchar_cf):
+            if len(ent_cf) < 5 or ent_cf in (series_cf, mainchar_cf):
                 continue # series/mainchar legitimately repeat inside `title`
             words = len(ent.split())
             is_title = (
@@ -1078,27 +1096,27 @@ def _validate(data: dict) -> list[str]:
             )
             if is_title:
                 errors.append(
-                    f"metadados.tags contém o título da edição/arco: '{ent}'. "
+                    f"metadata.tags contém o título da edição/arco: '{ent}'. "
                     "Tags são entidades pesquisáveis (personagens, locais, organizações, "
-                    "conceitos) — nunca títulos nem eras (era é seriesgroup). "
-                    "O título vai em metadados.title "
-                    "(o original, em notas)."
+                    "conceitos) — nunca títulos nem eras (era é series_group). "
+                    "O título vai em metadata.title "
+                    "(o original, em notes)."
                 )
                 break
 
     all_urls = [
-        u for key in ("creditos", "sinopse", "personagens")
-        for u in (fontes.get(key) or [])
+        u for key in ("credits", "synopsis", "characters")
+        for u in (sources.get(key) or [])
         if isinstance(u, str)
     ]
     if not any(u.strip() for u in all_urls):
-        errors.append("fontes: pelo menos uma URL é obrigatória.")
+        errors.append("sources: pelo menos uma URL é obrigatória.")
 
-    nucleo = meta.get("nucleo")
-    if nucleo is not None:
+    nucleus = meta.get("nucleus")
+    if nucleus is not None:
         from scripts.router import _discover_nuclei
         known = _discover_nuclei()
-        if known and nucleo not in known:
+        if known and nucleus not in known:
             pass # new nucleus — router handles creation automatically
 
     return errors

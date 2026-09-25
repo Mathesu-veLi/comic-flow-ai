@@ -53,9 +53,39 @@ def gtin13(first12: str) -> str:
 def valid():
     """A research JSON that passes `_validate` with zero errors (Single Issue, PT-BR)."""
     return copy.deepcopy({
-        "arquivo": "Asa Noturna #079 (2021).cbz",
-        "fontes": {"creditos": ["https://dc.fandom.com/wiki/Nightwing_Vol_4_79"],
-                   "sinopse": [], "personagens": []},
+        "file": "Asa Noturna #079 (2021).cbz",
+        "sources": {"credits": ["https://dc.fandom.com/wiki/Nightwing_Vol_4_79"],
+                    "synopsis": [], "characters": []},
+        "metadata": {
+            "nucleus": "Batman", "character": "Dick Grayson", "series": "Asa Noturna",
+            "one_shot": False, "crossover": False, "filename": "Asa Noturna #079",
+            "title": "Um Dia Ruim", "number": "79", "volume": "2016", "year_end": "",
+            "year": "2021", "month": "9", "publisher": "Panini Comics", "format": "Single Issue",
+            "status": "Continuing", "series_group": "", "alternate_series": "", "alternate_number": "",
+            "story_arc": "", "story_arc_number": "",
+            "summary": "Dick Grayson enfrenta um velho inimigo nas ruas de Bludhaven.",
+            "writer": "Tom Taylor", "penciller": "Bruno Redondo", "inker": "Bruno Redondo",
+            "colorist": "Adriano Lucas", "letterer": "Wes Abbott",
+            "characters": "Dick Grayson, Barbara Gordon",
+            "tags": "Dick Grayson, Barbara Gordon, Bludhaven",
+            "mainchar": "Asa Noturna", "gtin": "",
+            "language": "", "language_confidence": None, "language_pages": [],
+            "language_source": "",
+        },
+        "notes": "",
+    })
+
+
+@pytest.fixture
+def legacy(valid):
+    """The same research JSON in the legacy Portuguese spelling."""
+    return {
+        "arquivo": valid["file"],
+        "fontes": {
+            "creditos": list(valid["sources"]["credits"]),
+            "sinopse": [],
+            "personagens": [],
+        },
         "metadados": {
             "nucleo": "Batman", "personagem": "Dick Grayson", "serie": "Asa Noturna",
             "oneshot": False, "crossover": False, "filename": "Asa Noturna #079",
@@ -69,11 +99,9 @@ def valid():
             "characters": "Dick Grayson, Barbara Gordon",
             "tags": "Dick Grayson, Barbara Gordon, Bludhaven",
             "mainchar": "Asa Noturna", "gtin": "",
-            "language": "", "language_confidence": None, "language_pages": [],
-            "language_source": "",
         },
         "notas": "",
-    })
+    }
 
 
 @pytest.fixture

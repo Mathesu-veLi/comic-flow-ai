@@ -39,7 +39,7 @@ def test_phases_are_derived_from_disk(fake_config, valid):
     done = add(fake_config, "Asa Noturna #004 (2021).cbz")
     open(os.path.join(fake_config.CACHE_COVERS, research.slug_for(cover) + ".meta.json"), "w").write("{}")
     write_json(partial, json.loads(json.dumps(research.TEMPLATE)))    # pristine template
-    valid["arquivo"] = os.path.basename(done)
+    valid["file"] = os.path.basename(done)
     write_json(done, valid)
     phases = {i["name"]: i["phase"] for i in download_queue.snapshot()}
     assert phases == {os.path.basename(new): "novo", os.path.basename(cover): "capa_lida",

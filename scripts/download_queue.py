@@ -109,8 +109,7 @@ def phase_of(raw: str) -> str:
     jp = research.json_path_for(raw)
     if os.path.exists(jp):
         try:
-            with open(jp, encoding="utf-8") as fh:
-                data = json.load(fh)
+            data = research.load_research(jp)
             if not research._is_pristine_template(data) and not research._validate(data):
                 return "pesquisado"
         except Exception: # noqa: BLE001

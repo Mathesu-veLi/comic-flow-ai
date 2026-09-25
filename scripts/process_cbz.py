@@ -182,12 +182,12 @@ def sequential_rename(image_paths, work_dir, log):
 
 
 FIELD_MAP = [
-    ("title", "Title"), ("serie", "Series"), ("number", "Number"),
+    ("title", "Title"), ("series", "Series"), ("number", "Number"),
     ("volume", "Volume"), ("year", "Year"), ("month", "Month"),
     ("publisher", "Publisher"), ("format", "Format"),
-    ("seriesgroup", "SeriesGroup"), ("alternateseries", "AlternateSeries"),
-    ("alternatenumber", "AlternateNumber"), ("storyarc", "StoryArc"),
-    ("storyarcnumber", "StoryArcNumber"), ("summary", "Summary"),
+    ("series_group", "SeriesGroup"), ("alternate_series", "AlternateSeries"),
+    ("alternate_number", "AlternateNumber"), ("story_arc", "StoryArc"),
+    ("story_arc_number", "StoryArcNumber"), ("summary", "Summary"),
     ("writer", "Writer"), ("penciller", "Penciller"), ("inker", "Inker"),
     ("colorist", "Colorist"), ("letterer", "Letterer"),
     ("characters", "Characters"), ("tags", "Tags"),
@@ -255,7 +255,7 @@ def ensure_series_json(series_folder, meta, log):
             "type": "comicSeries",
             "publisher": meta.get("publisher", "DC Comics"),
             "imprint": None,
-            "name": meta.get("serie", ""),
+            "name": meta.get("series", ""),
             "comicid": None,
             "year": year,
             "volume": year,
@@ -268,8 +268,8 @@ def ensure_series_json(series_folder, meta, log):
             "ComicImage": "",
             "collects": None,
         },
-        "character": meta.get("personagem"),
-        "nucleus": meta.get("nucleo"),
+        "character": meta.get("character"),
+        "nucleus": meta.get("nucleus"),
     }
     with open(path, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -283,14 +283,13 @@ def process(raw_file, json_path):
     log.step(f"=== Processing: {os.path.basename(raw_file)} ===")
 
     log.step("Step 1 — Validating research JSON")
-    with open(json_path) as f:
-        pesquisa = json.load(f)
+    pesquisa = research.load_research(json_path)
     errors = research._validate(pesquisa)
     if errors:
         raise RuntimeError("JSON inválido:\n" + "\n".join(errors))
     log.ok("JSON valid")
 
-    meta = pesquisa["metadados"]
+    meta = pesquisa["metadata"]
 
     log.step("Step 2 — Checking for prior processing")
     result = router.resolve(pesquisa)
@@ -333,7 +332,7 @@ def process(raw_file, json_path):
         log.ok(f"Moved to: {destino}")
 
     is_special = os.path.basename(os.path.normpath(series_folder)) in {"_oneshots", "_crossovers"}
-    if not meta.get("oneshot") and not meta.get("crossover") and not is_special:
+    if not meta.get("one_shot") and not meta.get("crossover") and not is_special:
         log.step("Step 10 — Ensuring series.json")
         if not ensure_series_json(series_folder, meta, log):
             log.ok("series.json already present")
