@@ -151,6 +151,14 @@ def test_create_normalizes_a_legacy_file_without_overwriting_it(fake_config, leg
     assert not set(all_keys(data)) & set(schema.RESEARCH_ALIASES)
 
 
+def test_model_applies_a_format_preset_from_the_cli(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["research.py", "model", "--format", "tpb"])
+    research.main()
+    data = json.loads(capsys.readouterr().out)
+    assert data["metadata"]["format"] == "TPB"
+    assert data["metadata"]["one_shot"] is False
+
+
 def test_cache_falls_back_to_legacy_config_names(fake_config, monkeypatch, tmp_path):
     legacy_research = str(tmp_path / "pesquisas")
     legacy_covers = str(tmp_path / "capas")

@@ -1130,13 +1130,14 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_modelo = sub.add_parser("model", help="Print JSON template (optionally with format preset)")
-    p_modelo.add_argument("--format", choices=FORMATS, help="Apply a format preset to the template")
+    p_modelo.add_argument("--format", dest="formato", choices=FORMATS,
+                          help="Apply a format preset to the template")
     p_modelo.set_defaults(func=cmd_model)
 
     p_criar = sub.add_parser("create", help="Create blank JSON for a raw file")
     p_criar.add_argument("file", help="Path to the raw file")
     p_criar.add_argument(
-        "--format", choices=FORMATS,
+        "--format", dest="formato", choices=FORMATS,
         help="Apply a format preset (single-issue, annual, one-shot, tpb, hardcover, absolute, omnibus, graphic-novel)"
     )
     p_criar.set_defaults(func=cmd_create)
