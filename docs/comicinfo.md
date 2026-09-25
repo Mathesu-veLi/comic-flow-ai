@@ -10,7 +10,7 @@ This document defines the rules for every field in the `ComicInfo.xml` generated
 The individual issue's story title **in Portuguese (PT-BR)** — **never** `"Series #N"`, never left in English.
 
 - If the issue has no individual title (rare), use the main story arc title for that issue.
-- Prefer the title printed on the story splash page of the edition being processed, or the official Brazilian edition title. If only the English original exists, translate it to PT-BR and note the original in `notas` (`Título original: '…'`).
+- Prefer the title printed on the story splash page of the edition being processed, or the official Brazilian edition title. If only the English original exists, translate it to PT-BR and note the original in `notes` (`Título original: '…'`).
 - Examples: `"Ano Um, Parte 1"`, `"O Cavaleiro das Trevas, Parte 3"`, `"Prelúdio à Guerra"`
 - Wrong: `"Batman #7"`, `"Asa Noturna #15"`, `"All Hallow's Eve"`, `"Future Shock: Part One"`
 
@@ -101,7 +101,7 @@ series (authoritative: `docs/research-workflow.md` → Step 7).
   Fill it even when only one series of the event is on disk — partial downloads are the norm.
 - Single-series arcs (an "event" contained inside one title, e.g. a storyline running #5–9 of the
   same series) → `StoryArc` **empty**: they are read sequentially and only pollute the reading-list
-  tab. The arc name stays in `title` (+ `notas`).
+  tab. The arc name stays in `title` (+ `notes`).
 - Titles with two co-protagonists are Case 1 (`_crossovers/` folder, `"crossover": true`) — they
   are a series, not a `StoryArc`.
 - Standalone issues → empty. Never invent an event name.
@@ -128,7 +128,7 @@ series (authoritative: `docs/research-workflow.md` → Step 7).
   ```
 
   Original series names with year and issue range; multiple series comma-separated; no prose after it. The first entry should carry `#N1` when issues are involved (the TPB `number` ordering in `research-workflow.md` Step 1 parses it). **Enforced** by `research.py::_validate` — `validate_json.sh` and the conversion refuse a collected, non-scan summary without the line.
-- The collected content is **researched, never invented** (guiadosquadrinhos.com, the volume's editorial/publisher page, Amazon synopsis — `research-workflow.md` Step 3). When it genuinely cannot be confirmed, register in `notas`: `Coleta não confirmada: <motivo>` — that escape is the only way a collected non-scan passes without the line.
+- The collected content is **researched, never invented** (guiadosquadrinhos.com, the volume's editorial/publisher page, Amazon synopsis — `research-workflow.md` Step 3). When it genuinely cannot be confirmed, register in `notes`: `Coleta não confirmada: <motivo>` — that escape is the only way a collected non-scan passes without the line.
 - **Scans are exempt** — a scan is a rip of a foreign edition, not this rule's target. Scan is detected by the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename. Invariant: every scan is researched with `publisher: "DC Comics"` (original US publisher), so a Brazilian publisher (Panini, Eaglemoss, Abril) proves the file is **not** a scan — though `DC Comics` alone does not prove the opposite.
 
 ### `Writer`

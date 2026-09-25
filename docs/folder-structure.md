@@ -55,7 +55,7 @@ DC Comics/
 Trigger in JSON: `"crossover": true`
 
 **Ownerless numbered series (no `crossover` flag):** a title whose research JSON has
-`nucleo: null` and `personagem: null` but a `serie` and a numbered filename
+`metadata.nucleus: null` and `metadata.character: null` but a `metadata.series` and a numbered filename
 (`#NNN` / `Volume N`) is still a series, so it gets a folder here too. Examples:
 `The Final Night (1996)`, `Armageddon 2001 (1991)`, `Armageddon - Inferno (1992)`.
 
@@ -63,13 +63,13 @@ The **format never decides this** — a TPB collection is a series exactly like 
 monthly: `A Saga do Batman - Fase 1 #001` (Trade Paperback) would land in a
 `_crossovers/` folder if it had no owner. What keeps a file in `_oneshots/` is
 having **no issue number at all** (a lone collectible such as
-`Zero Hora - Crise no Tempo (2020).cbz`) or `oneshot: true`.
+`Zero Hora - Crise no Tempo (2020).cbz`) or `metadata.one_shot: true`.
 
 ### Case 2 — Cross-series event (StoryArc, no `_crossovers/` folder)
-A storyline spanning multiple existing series without its own series folder (e.g., *Contágio*, *Crise nas Infinitas Terras* individual issues). Each issue goes in its own character's normal folder. The event is captured via `storyarc` in the XML.
+A storyline spanning multiple existing series without its own series folder (e.g., *Contágio*, *Crise nas Infinitas Terras* individual issues). Each issue goes in its own character's normal folder. The event is captured via `metadata.story_arc` in the XML.
 
 ### Case 3 — Guest appearances
-One character clearly owns the story; others appear as supporting cast. Goes to the protagonist's folder. Supporting characters go in `characters`/`tags`, not `storyarc`.
+One character clearly owns the story; others appear as supporting cast. Goes to the protagonist's folder. Supporting characters go in `characters`/`tags`, not `metadata.story_arc`.
 
 **Decision rule:** Does the title explicitly name two or more characters as co-protagonists AND was it published as an independent series with different nuclei? → Case 1. Story spans multiple series as a publishing event? → Case 2. One character drives the narrative? → Case 3.
 
@@ -100,7 +100,7 @@ DC Comics/
     Lobo (2026-)/
 ```
 
-`personagem` no JSON de pesquisa ainda deve ser preenchido com o personagem mais proeminente da obra — ele vai para `characters`, `tags`, `mainchar` e `series.json`. Só não cria subpasta no filesystem.
+`metadata.character` no JSON de pesquisa ainda deve ser preenchido com o personagem mais proeminente da obra — ele vai para `characters`, `tags`, `mainchar` e `series.json`. Só não cria subpasta no filesystem.
 
 Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGEM` em `scripts/router.py`.
 
@@ -109,11 +109,11 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 | Condition | Destination |
 |-----------|------------|
 | `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>…)/` |
-| `nucleo: null`, `personagem: null`, `serie` + `oneshot: false`, numbered filename (`#NNN` / `Volume N`) | `DC Comics/_crossovers/<Series> (<Year>…)/` |
-| `nucleo: null`, `personagem: null` — anything else (no `serie`, no number in the filename, or `oneshot: true`) | `DC Comics/_oneshots/` |
-| `oneshot: true`, núcleo sem personagem | `DC Comics/<Nucleo>/_oneshots/` |
-| `oneshot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
-| `oneshot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
+| `metadata.nucleus: null`, `metadata.character: null`, `metadata.series` + `metadata.one_shot: false`, numbered filename (`#NNN` / `Volume N`) | `DC Comics/_crossovers/<Series> (<Year>…)/` |
+| `metadata.nucleus: null`, `metadata.character: null` — anything else (no `metadata.series`, no number in the filename, or `metadata.one_shot: true`) | `DC Comics/_oneshots/` |
+| `metadata.one_shot: true`, núcleo sem personagem | `DC Comics/<Nucleo>/_oneshots/` |
+| `metadata.one_shot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
+| `metadata.one_shot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
 | Regular series, núcleo sem personagem | `DC Comics/<Nucleo>/<Series> (<Year>…)/` |
 | Regular series, character has nucleus | `DC Comics/<Nucleus>/<Character>/<Series> (<Year>…)/` |
 | Regular series, character has no nucleus | `DC Comics/<Character>/<Series> (<Year>…)/` |
@@ -153,7 +153,7 @@ Nuclei are discovered dynamically by `router.py` from disk (not hardcoded). Curr
 
 ## Lanternas — picking the primary character
 
-For Lanternas series that feature multiple Green Lanterns equally (e.g., *Eclipse Esmeralda*), pick the character with the most narrative focus as the folder owner. `metadados.personagem` must be exactly one name. Additional characters go in `characters` and `tags`.
+For Lanternas series that feature multiple Green Lanterns equally (e.g., *Eclipse Esmeralda*), pick the character with the most narrative focus as the folder owner. `metadata.character` must be exactly one name. Additional characters go in `characters` and `tags`.
 
 ---
 
@@ -165,11 +165,11 @@ Examples: `Batman (2025-)`, `Asa Noturna (1996-2009)`, `A Saga do Batman - Fase 
 **One-shot:** standalone work not part of a numbered series.
 Examples: `Batman - Ano Um`, `Batman - A Piada Mortal`
 
-**Series with no owner** (`nucleo: null` and `personagem: null`, but numbered filename):
+**Series with no owner** (`metadata.nucleus: null` and `metadata.character: null`, but numbered filename):
 → `DC Comics/_crossovers/<Series> (<Year>…)/` — see [Case 1](#case-1--co-protagonist-series-_crossovers).
 
 **Multi-character event TPB** (collecting the full event, filename without an issue number): → `DC Comics/_oneshots/`
-**Single issue of an event** belonging to a character's series: → that character's series folder, with `storyarc` set — **only when the event spans ≥2 series** (the value becomes a Komga reading list; single-series arcs leave it empty, see `docs/research-workflow.md` Step 7).
+**Single issue of an event** belonging to a character's series: → that character's series folder, with `metadata.story_arc` set — **only when the event spans ≥2 series** (the value becomes a Komga reading list; single-series arcs leave it empty, see `docs/research-workflow.md` Step 7).
 
 ---
 
