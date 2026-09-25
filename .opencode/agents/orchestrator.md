@@ -38,7 +38,7 @@ Run this once before anything else. It creates the venv if missing and activates
    - `VISION_MODE=none` (exit 2) → the model cannot see images: never dispatch `@cover-reader`, run `prepare_batch.sh` with `--no-montage`, and give researchers `COVER_MODE=none`.
    - `VISION_MODE=unknown` (exit 3) → probe once: `vision_check.sh probe-make` (prints an image path) → `read` it once → `vision_check.sh probe-verify <the 5 characters>`; use the verified result.
    Never call `describe_image`.
-3. **Queue status:** `./scripts/cli/queue.sh status` (after an Intake download with the first row of the table: add `--download-only <id>`). The queue is derived from disk (nothing to sync): each raw is `novo` / `capa_lida` / `pesquisa_parcial` / `pesquisado` / `convertido`, so an interrupted session resumes exactly where it stopped. Files already `convertido` only need `clean_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retry`.
+3. **Queue status:** `./scripts/cli/queue.sh status` (after an Intake download with the first row of the table: add `--download-only <id>`). The queue is derived from disk (nothing to sync): each raw is `new` / `cover_read` / `research_partial` / `researched` / `converted`, so an interrupted session resumes exactly where it stopped. Files already `converted` only need `clean_input.sh` (Phase 2). Files blocked after 2 failures stay out until the user asks for `--retry`.
 4. Report the queue: pending files, groups, estimated batches, `VISION_MODE`.
 
 ## Intake — comics from a link (only when the user gives a source)
