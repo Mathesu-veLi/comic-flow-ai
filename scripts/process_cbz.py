@@ -293,14 +293,14 @@ def process(raw_file, json_path):
 
     log.step("Step 2 — Checking for prior processing")
     result = router.resolve(pesquisa)
-    if result.get("erro") == "reprocessamento":
-        raise RuntimeError(f"Já processado: {result['destino']}")
-    if "erro" in result:
-        raise RuntimeError(result.get("mensagem", str(result)))
+    if result.get("error") == "already_processed":
+        raise RuntimeError(f"Já processado: {result['destination']}")
+    if "error" in result:
+        raise RuntimeError(result.get("message", str(result)))
 
-    destino      = result["destino"]
-    series_folder = result["pasta_serie"]
-    log.ok(f"Destination: {destino}")
+    destination = result["destination"]
+    series_folder = result["series_folder"]
+    log.ok(f"Destination: {destination}")
 
     with tempfile.TemporaryDirectory() as tmp:
         extract_dir = os.path.join(tmp, "extracted")
@@ -327,9 +327,9 @@ def process(raw_file, json_path):
         validate_cbz(cbz_tmp, log)
 
         log.step("Step 9 — Moving to library")
-        os.makedirs(os.path.dirname(destino), exist_ok=True)
-        shutil.move(cbz_tmp, destino)
-        log.ok(f"Moved to: {destino}")
+        os.makedirs(os.path.dirname(destination), exist_ok=True)
+        shutil.move(cbz_tmp, destination)
+        log.ok(f"Moved to: {destination}")
 
     is_special = os.path.basename(os.path.normpath(series_folder)) in {"_oneshots", "_crossovers"}
     if not meta.get("one_shot") and not meta.get("crossover") and not is_special:
@@ -337,9 +337,9 @@ def process(raw_file, json_path):
         if not ensure_series_json(series_folder, meta, log):
             log.ok("series.json already present")
 
-    log.ok(f"=== Done: {os.path.basename(destino)} ===")
+    log.ok(f"=== Done: {os.path.basename(destination)} ===")
     log.close()
-    return destino
+    return destination
 
 
 def main():

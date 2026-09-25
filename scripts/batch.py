@@ -275,7 +275,7 @@ def _already_processed(raw: str) -> str:
             result = router.resolve(json.load(fh))
     except Exception: # noqa: BLE001
         return ""
-    return result.get("destino", "") if result.get("erro") == "reprocessamento" else ""
+    return result.get("destination", "") if result.get("error") == "already_processed" else ""
 
 
 def _run_montage(images: list, labels: list, faixa: str, out_png: str) -> str:

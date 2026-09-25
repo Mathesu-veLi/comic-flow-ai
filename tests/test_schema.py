@@ -96,6 +96,13 @@ def test_legacy_research_json_validates(legacy, errors):
     assert errors(legacy) == []
 
 
+def test_legacy_research_json_resolves(legacy):
+    result = router.resolve(legacy)
+    assert result["destination"].endswith("Asa Noturna #079.cbz")
+    assert result["series_folder"].endswith("Asa Noturna (2016-)")
+    assert result["new_series"] is True
+
+
 def test_json_path_is_the_unchanged_slug_artifact(legacy):
     path = research.json_path_for("Asa Noturna #079 (2021).cbz")
     assert path == os.path.join(config_compat.cache_research(), "asa_noturna_079_2021.json")

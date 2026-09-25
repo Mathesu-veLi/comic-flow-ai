@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config # noqa: E402
 
 from scripts import library as bib# noqa: E402
+from scripts.schema import normalize_research # noqa: E402
 
 
 
@@ -119,130 +120,108 @@ NUCLEI_SEM_PERSONAGEM = {
 }
 
 
+def _success(destination: str, series_folder: str, new_folder: bool, new_series: bool) -> dict:
+    """Build a successful router result with the canonical English keys."""
+    return {
+        "destination": destination,
+        "series_folder": series_folder,
+        "new_folder": new_folder,
+        "new_series": new_series,
+        "warning": None,
+    }
+
+
 def _resolve_path(meta: dict) -> dict:
     """
-    Given the 'metadados' dict from a research JSON, return the full
+    Given the 'metadata' dict from a research JSON, return the full
     destination path for the processed CBZ.
 
     Returns a dict with keys:
-        destino       — absolute path to the output .cbz
-        pasta_serie   — absolute path to the series/oneshot folder
-        nova_pasta    — True if the destination folder doesn't exist yet
-        nova_serie    — True if the series folder doesn't exist yet
-        aviso         — warning string or None
+        destination    — absolute path to the output .cbz
+        series_folder  — absolute path to the series/oneshot folder
+        new_folder     — True if the destination folder doesn't exist yet
+        new_series     — True if the series folder doesn't exist yet
+        warning        — warning string or None
     """
     filename: str = _safe_fs_name(meta.get("filename", "").strip())
     if not filename.endswith(".cbz"):
         filename = filename + ".cbz"
 
-    nucleo: str | None     = meta.get("nucleo")
-    personagem: str | None = meta.get("personagem")
-    serie: str | None      = meta.get("serie")
-    oneshot: bool          = bool(meta.get("oneshot", False))
+    nucleus: str | None    = meta.get("nucleus")
+    character: str | None  = meta.get("character")
+    series: str | None     = meta.get("series")
+    one_shot: bool         = bool(meta.get("one_shot", False))
     crossover: bool        = bool(meta.get("crossover", False))
     year_start: str | None = meta.get("volume")         # volume = year of issue #1
     year_end: str | None   = meta.get("year_end")       # year the series ended
     status: str | None     = meta.get("status")         # status of the series
 
-    aviso = None
-
     if crossover:
         folder = os.path.join(
             config.LIBRARY_DIR,
             "_crossovers",
-            _series_folder_name(serie, year_start, status, year_end) if serie else "_crossovers",
+            _series_folder_name(series, year_start, status, year_end) if series else "_crossovers",
         )
-        destino = os.path.join(folder, filename)
-        nova_pasta = not os.path.isdir(folder)
-        return {
-            "destino": destino,
-            "pasta_serie": folder,
-            "nova_pasta": nova_pasta,
-            "nova_serie": nova_pasta,
-            "aviso": aviso,
-        }
+        destination = os.path.join(folder, filename)
+        new_folder = not os.path.isdir(folder)
+        return _success(destination, folder, new_folder, new_folder)
 
-    if nucleo is None and personagem is None:
-        if serie and not oneshot and bib.parse_name(filename)["kind"] != "other":
+    if nucleus is None and character is None:
+        if series and not one_shot and bib.parse_name(filename)["kind"] != "other":
             folder = os.path.join(
                 config.LIBRARY_DIR,
                 "_crossovers",
-                _series_folder_name(serie, year_start, status, year_end),
+                _series_folder_name(series, year_start, status, year_end),
             )
-            nova_pasta = not os.path.isdir(folder)
-            return {
-                "destino": os.path.join(folder, filename),
-                "pasta_serie": folder,
-                "nova_pasta": nova_pasta,
-                "nova_serie": nova_pasta,
-                "aviso": aviso,
-            }
+            new_folder = not os.path.isdir(folder)
+            return _success(os.path.join(folder, filename), folder, new_folder, new_folder)
 
         folder = os.path.join(config.LIBRARY_DIR, "_oneshots")
-        destino = os.path.join(folder, filename)
-        nova_pasta = not os.path.isdir(folder)
-        return {
-            "destino": destino,
-            "pasta_serie": folder,
-            "nova_pasta": nova_pasta,
-            "nova_serie": False,
-            "aviso": aviso,
-        }
+        destination = os.path.join(folder, filename)
+        new_folder = not os.path.isdir(folder)
+        return _success(destination, folder, new_folder, False)
 
-    if oneshot:
-        if nucleo and nucleo in NUCLEI_SEM_PERSONAGEM:
-            folder = os.path.join(config.LIBRARY_DIR, nucleo, "_oneshots")
-        elif nucleo:
-            folder = os.path.join(config.LIBRARY_DIR, nucleo, personagem, "_oneshots")
+    if one_shot:
+        if nucleus and nucleus in NUCLEI_SEM_PERSONAGEM:
+            folder = os.path.join(config.LIBRARY_DIR, nucleus, "_oneshots")
+        elif nucleus:
+            folder = os.path.join(config.LIBRARY_DIR, nucleus, character, "_oneshots")
         else:
-            folder = os.path.join(config.LIBRARY_DIR, personagem, "_oneshots")
-        destino = os.path.join(folder, filename)
-        nova_pasta = not os.path.isdir(folder)
+            folder = os.path.join(config.LIBRARY_DIR, character, "_oneshots")
+        destination = os.path.join(folder, filename)
+        new_folder = not os.path.isdir(folder)
+        return _success(destination, folder, new_folder, False)
+
+    if not series:
         return {
-            "destino": destino,
-            "pasta_serie": folder,
-            "nova_pasta": nova_pasta,
-            "nova_serie": False,
-            "aviso": aviso,
+            "error": "missing_serie",
+            "message": "Field 'series' is required for non-oneshot, non-crossover files.",
         }
 
-    if not serie:
-        return {
-            "erro": "missing_serie",
-            "mensagem": "Field 'serie' is required for non-oneshot, non-crossover files.",
-        }
-
-    if nucleo and nucleo in NUCLEI_SEM_PERSONAGEM:
+    if nucleus and nucleus in NUCLEI_SEM_PERSONAGEM:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
-            nucleo,
-            _series_folder_name(serie, year_start, status, year_end),
+            nucleus,
+            _series_folder_name(series, year_start, status, year_end),
         )
-    elif nucleo:
+    elif nucleus:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
-            nucleo,
-            personagem,
-            _series_folder_name(serie, year_start, status, year_end),
+            nucleus,
+            character,
+            _series_folder_name(series, year_start, status, year_end),
         )
     else:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
-            personagem,
-            _series_folder_name(serie, year_start, status, year_end),
+            character,
+            _series_folder_name(series, year_start, status, year_end),
         )
 
-    destino = os.path.join(series_folder, filename)
-    nova_serie = not os.path.isdir(series_folder)
-    nova_pasta = nova_serie
+    destination = os.path.join(series_folder, filename)
+    new_series = not os.path.isdir(series_folder)
 
-    return {
-        "destino": destino,
-        "pasta_serie": series_folder,
-        "nova_pasta": nova_pasta,
-        "nova_serie": nova_serie,
-        "aviso": aviso,
-    }
+    return _success(destination, series_folder, new_series, new_series)
 
 
 
@@ -250,28 +229,30 @@ def resolve(pesquisa: dict) -> dict:
     """
     Given a full research JSON dict, return the routing result.
 
-    If the destination file already exists on disk, returns an error dict
-    with key 'erro': 'reprocessamento'.
+    Legacy Portuguese keys are normalized on read; the result always uses the
+    English keys. If the destination file already exists on disk, returns an
+    error dict with key 'error': 'already_processed'.
 
-    Read-only by design: this never creates a folder. `nova_serie` is derived
+    Read-only by design: this never creates a folder. `new_series` is derived
     from the filesystem, so a resolve that pre-created the destination folder
     (e.g. a resolve_target.sh preflight) would make a later conversion see
-    `nova_serie: false` and skip series.json creation. The destination folder
+    `new_series: false` and skip series.json creation. The destination folder
     is created by process_cbz.py Step 9, at the moment the CBZ is moved.
     """
-    meta = pesquisa.get("metadados", {})
+    pesquisa = normalize_research(pesquisa)
+    meta = pesquisa.get("metadata", {})
     result = _resolve_path(meta)
 
-    if "erro" in result:
+    if "error" in result:
         return result
 
-    destino = result["destino"]
+    destination = result["destination"]
 
-    if os.path.exists(destino):
+    if os.path.exists(destination):
         return {
-            "erro": "reprocessamento",
-            "destino": destino,
-            "mensagem": "File already exists at destination. Not processing again.",
+            "error": "already_processed",
+            "destination": destination,
+            "message": "File already exists at destination. Not processing again.",
         }
 
     return result
@@ -281,7 +262,7 @@ def resolve(pesquisa: dict) -> dict:
 def _cmd_resolve(args):
     path = args.json
     with open(path) as f:
-        pesquisa = json.load(f)
+        pesquisa = normalize_research(json.load(f))
     result = resolve(pesquisa)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

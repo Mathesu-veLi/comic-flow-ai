@@ -240,7 +240,7 @@ Formato Mylar (compatível com Komga):
 - `character` e `nucleus`: campos internos do projeto, não usados pelo Komga.
 
 For one-shot folders (`_oneshots/`), `series.json` is not created — the router
-returns `nova_serie: false` there, because those folders are not series
+returns `new_series: false` there, because those folders are not series
 folders. `_crossovers/` folders **do** get one: the router treats the first
 file in a new crossover folder as a new series.
 

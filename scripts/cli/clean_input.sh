@@ -82,30 +82,30 @@ for raw in raws:
         continue
 
     result = router.resolve(pesquisa)
-    if result.get("erro") != "reprocessamento":
+    if result.get("error") != "already_processed":
         lines.append(f"KEEP  {os.path.basename(raw)} | NAO PROCESSADO (CBZ not at destination)")
         kept += 1
         continue
 
-    destino = result["destino"]
-    if not os.path.isfile(destino):
-        lines.append(f"KEEP  {os.path.basename(raw)} | destination missing: {destino}")
+    destination = result["destination"]
+    if not os.path.isfile(destination):
+        lines.append(f"KEEP  {os.path.basename(raw)} | destination missing: {destination}")
         errors_n += 1
         continue
 
-    cbz_errors = verify_cbz(destino)
+    cbz_errors = verify_cbz(destination)
     if cbz_errors:
         lines.append(f"KEEP  {os.path.basename(raw)} | CBZ verify FAILED: {'; '.join(cbz_errors)}")
         errors_n += 1
         continue
 
     if DRY_RUN:
-        lines.append(f"DRY   {os.path.basename(raw)} | would delete (CBZ OK: {destino})")
+        lines.append(f"DRY   {os.path.basename(raw)} | would delete (CBZ OK: {destination})")
         deleted += 1
     else:
         try:
             os.remove(raw)
-            lines.append(f"DELETED {os.path.basename(raw)} | CBZ OK: {destino}")
+            lines.append(f"DELETED {os.path.basename(raw)} | CBZ OK: {destination}")
             deleted += 1
         except OSError as e:
             lines.append(f"ERROR {os.path.basename(raw)} | delete failed: {e}")

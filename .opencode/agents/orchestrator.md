@@ -128,7 +128,7 @@ Per-file alternative (only when you need custom logging per batch result):
 ```bash
 ./scripts/cli/resolve_target.sh <json_path>
 ```
-Log `nova_serie: true` if present.
+Log `new_series: true` if present.
 
 **Step 2 — Verify CBZ XML**
 ```bash
