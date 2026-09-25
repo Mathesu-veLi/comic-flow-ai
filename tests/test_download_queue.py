@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from scripts import download_queue, research
+from scripts import download_queue, research, schema
 
 
 @pytest.fixture(autouse=True)
@@ -14,7 +14,8 @@ def clean(fake_config, monkeypatch):
     for d in (fake_config.INPUT_DIR, fake_config.CACHE_COVERS, fake_config.CACHE_RESEARCH, fake_config.LOGS_DIR):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
-    for f in (download_queue.errors_path(),):
+    for f in (download_queue.errors_path(), download_queue.legacy_errors_path(),
+              download_queue.timing_path(), download_queue.legacy_timing_path()):
         if os.path.exists(f):
             os.remove(f)
     monkeypatch.setattr("scripts.batch._already_processed", lambda raw: "")
@@ -42,8 +43,8 @@ def test_phases_are_derived_from_disk(fake_config, valid):
     valid["file"] = os.path.basename(done)
     write_json(done, valid)
     phases = {i["name"]: i["phase"] for i in download_queue.snapshot()}
-    assert phases == {os.path.basename(new): "novo", os.path.basename(cover): "capa_lida",
-                      os.path.basename(partial): "pesquisa_parcial", os.path.basename(done): "pesquisado"}
+    assert phases == {os.path.basename(new): "new", os.path.basename(cover): "cover_read",
+                      os.path.basename(partial): "research_partial", os.path.basename(done): "researched"}
 
 
 def test_converted_files_are_excluded_from_next_batch(fake_config, monkeypatch, capsys):
@@ -100,7 +101,44 @@ def test_errors_for_vanished_files_are_forgotten(fake_config):
 
 def test_timing_history_median(fake_config, capsys):
     for s in (10, 20, 60):
-        download_queue.record_timing("l1", "pesquisa", s)
+        download_queue.record_timing("l1", "researched", s)
     download_queue.cmd_history()
     out = capsys.readouterr().out
-    assert "pesquisa" in out and "20s" in out
+    assert "researched" in out and "20s" in out
+
+
+def test_queue_statuses_and_rank_use_the_english_spelling():
+    assert list(download_queue.RANK) == ["new", "cover_read", "research_partial", "researched", "converted"]
+    for old, new in schema.QUEUE_STATUS_ALIASES.items():
+        assert download_queue.normalize_phase(old) == new
+        assert download_queue.normalize_phase(new) == new
+
+
+def test_legacy_error_file_is_read_and_new_errors_go_to_the_english_file(fake_config):
+    name = "Asa Noturna #001 (2021).cbz"
+    add(fake_config, name)
+    with open(download_queue.legacy_errors_path(), "w", encoding="utf-8") as fh:
+        json.dump({name: {"motivo": "antigo", "tentativas": 1, "quando": ""}}, fh)
+    assert download_queue.load_errors()[name]["tentativas"] == 1
+    download_queue.cmd_error(name, "novo")
+    assert download_queue.errors_path().endswith(os.path.join(".data", "queue_errors.json"))
+    with open(download_queue.errors_path(), encoding="utf-8") as fh:
+        assert json.load(fh)[name]["tentativas"] == 2
+    assert download_queue.load_errors()[name]["tentativas"] == 2     # English file wins once written
+    with open(download_queue.legacy_errors_path(), encoding="utf-8") as fh:
+        assert json.load(fh)[name]["tentativas"] == 1                # legacy file untouched
+
+
+def test_legacy_timing_file_is_read_until_the_english_one_exists(fake_config, capsys):
+    with open(download_queue.legacy_timing_path(), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"ts": "", "lote": "l1", "fase": "pesquisado", "s": 30.0}) + "\n")
+    download_queue.cmd_history()
+    out = capsys.readouterr().out
+    assert "researched" in out and "30s" in out
+    download_queue.record_timing("l2", "capa_lida", 10)
+    with open(download_queue.timing_path(), encoding="utf-8") as fh:
+        rec = json.loads(fh.readline())
+    assert (rec["lote"], rec["fase"]) == ("l2", "cover_read")
+    download_queue.cmd_history()
+    out = capsys.readouterr().out
+    assert "cover_read" in out and "10s" in out and "researched" not in out

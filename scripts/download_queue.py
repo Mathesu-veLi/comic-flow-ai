@@ -1,23 +1,27 @@
 """
 download_queue.py — Resumable queue for input/. The phase of every file is DERIVED from what exists on
 disk, so the queue can never drift from reality and needs no manual sync. Only what cannot
-be derived is stored: failures (<DATA_DIR>/fila_erros.json) and phase timings
-(<LOGS_DIR>/lotes.jsonl).
+be derived is stored: failures (<DATA_DIR>/queue_errors.json) and phase timings
+(<LOGS_DIR>/batches.jsonl).
+
+Legacy spellings are still read: <DATA_DIR>/fila_erros.json and <LOGS_DIR>/lotes.jsonl are used
+until the English file exists. New records always go to the English file, and phase names
+written to or read from a timing are mapped to the English spelling.
 
 Usage:
     python3 scripts/download_queue.py status [--download-only <id>]
     python3 scripts/download_queue.py next [--n 10] [--retry] [--download-only <id>]
-    python3 scripts/download_queue.py error "<arquivo>" "<motivo>"
+    python3 scripts/download_queue.py error "<file>" "<reason>"
     python3 scripts/download_queue.py clear-errors
-    python3 scripts/download_queue.py time <lote_id> <fase> <segundos>
+    python3 scripts/download_queue.py time <batch_id> <phase> <seconds>
     python3 scripts/download_queue.py history
 
 Derived phases (most advanced wins):
-    convertido        the CBZ already exists in the library (raw only awaits clean_input.sh)
-    pesquisado        pesquisa.json exists, is filled and passes validation
-    pesquisa_parcial  pesquisa.json exists but is pristine/invalid
-    capa_lida         the cover sidecar exists
-    novo              nothing yet
+    converted         the CBZ already exists in the library (raw only awaits clean_input.sh)
+    researched        the research artifact exists, is filled and passes validation
+    research_partial  the research artifact exists but is pristine/invalid
+    cover_read        the cover sidecar exists
+    new               nothing yet
 """
 
 import json
@@ -30,11 +34,15 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from scripts import config_compat # noqa: E402
+from scripts import config_compat, schema # noqa: E402
 
 EXTS = (".cbz", ".cbr", ".zip", ".rar", ".pdf")
-RANK = {"novo": 0, "capa_lida": 1, "pesquisa_parcial": 2, "pesquisado": 3, "convertido": 4}
+RANK = {"new": 0, "cover_read": 1, "research_partial": 2, "researched": 3, "converted": 4}
 MAX_TRIES = 2
+ERRORS_FILE = "queue_errors.json"
+LEGACY_ERRORS_FILE = "fila_erros.json"
+TIMING_FILE = "batches.jsonl"
+LEGACY_TIMING_FILE = "lotes.jsonl"
 
 
 def _cfg():
@@ -43,27 +51,43 @@ def _cfg():
 
 
 def errors_path() -> str:
-    return os.path.join(_cfg().DATA_DIR, "fila_erros.json")
+    return os.path.join(_cfg().DATA_DIR, ERRORS_FILE)
+
+
+def legacy_errors_path() -> str:
+    return os.path.join(_cfg().DATA_DIR, LEGACY_ERRORS_FILE)
 
 
 def timing_path() -> str:
     d = _cfg().LOGS_DIR
     os.makedirs(d, exist_ok=True)
-    return os.path.join(d, "lotes.jsonl")
+    return os.path.join(d, TIMING_FILE)
+
+
+def legacy_timing_path() -> str:
+    return os.path.join(_cfg().LOGS_DIR, LEGACY_TIMING_FILE)
 
 
 def load_errors() -> dict:
-    try:
-        with open(errors_path(), encoding="utf-8") as fh:
-            return json.load(fh)
-    except Exception: # noqa: BLE001
-        return {}
+    """Failure state; the English file wins and the legacy one is read until it exists."""
+    for path in (errors_path(), legacy_errors_path()):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        except Exception: # noqa: BLE001
+            continue
+    return {}
 
 
 def save_errors(data: dict) -> None:
     os.makedirs(os.path.dirname(errors_path()), exist_ok=True)
     with open(errors_path(), "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, ensure_ascii=False)
+
+
+def normalize_phase(phase: str) -> str:
+    """English spelling of a queue phase, so old names keep matching in batches.jsonl."""
+    return schema.normalize_queue_status(phase)
 
 
 def input_files() -> list:
@@ -105,19 +129,19 @@ def phase_of(raw: str) -> str:
     from scripts import research
     from scripts.batch import _already_processed
     if _already_processed(raw):
-        return "convertido"
+        return "converted"
     jp = research.json_path_for(raw)
     if os.path.exists(jp):
         try:
             data = research.load_research(jp)
             if not research._is_pristine_template(data) and not research._validate(data):
-                return "pesquisado"
+                return "researched"
         except Exception: # noqa: BLE001
             pass
-        return "pesquisa_parcial"
+        return "research_partial"
     if os.path.exists(os.path.join(config_compat.cache_covers(), research.slug_for(raw) + ".meta.json")):
-        return "capa_lida"
-    return "novo"
+        return "cover_read"
+    return "new"
 
 
 def snapshot(only_stems: set | None = None) -> list:
@@ -130,7 +154,7 @@ def snapshot(only_stems: set | None = None) -> list:
         items.append({"raw": raw, "name": name, "group": group_of(raw), "phase": phase_of(raw),
                       "erro": errs.get(name)})
     if only_stems is None: # a filtered view must not forget other files' failures
-        live = {i["name"] for i in items if i["phase"] != "convertido"}
+        live = {i["name"] for i in items if i["phase"] != "converted"}
         pruned = {k: v for k, v in errs.items() if k in live} # gone or converted -> forget
         if pruned != errs:
             save_errors(pruned)
@@ -147,21 +171,21 @@ def cmd_status(only_stems: set | None = None) -> int:
     print(f"  bloqueados (≥{MAX_TRIES} falhas) {len(blocked)}")
     groups = {}
     for i in items:
-        if i["phase"] != "convertido":
+        if i["phase"] != "converted":
             groups.setdefault(i["group"], []).append(i)
     print(f"GRUPOS pendentes: {len(groups)}")
     for g, its in sorted(groups.items(), key=lambda kv: (-max(RANK[i["phase"]] for i in kv[1]), kv[0])):
         best = max(its, key=lambda i: RANK[i["phase"]])["phase"]
         print(f"  {g}: {len(its)} arquivo(s) (mais adiantado: {best})")
-    if by_phase["convertido"]:
-        print(f"AVISO: {len(by_phase['convertido'])} já convertido(s) ainda em input/ — rode ./scripts/cli/clean_input.sh")
+    if by_phase["converted"]:
+        print(f"AVISO: {len(by_phase['converted'])} já convertido(s) ainda em input/ — rode ./scripts/cli/clean_input.sh")
     for i in blocked:
         print(f"BLOQUEADO: {i['name']} — {i['erro']['motivo']} ({i['erro']['tentativas']}×)")
     return 0
 
 
 def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
-    items = [i for i in snapshot(only_stems) if i["phase"] != "convertido"]
+    items = [i for i in snapshot(only_stems) if i["phase"] != "converted"]
     if not retry:
         items = [i for i in items if not (i["erro"] and i["erro"]["tentativas"] >= MAX_TRIES)]
     if not items:
@@ -177,7 +201,7 @@ def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
     print(f"GRUPO: {gname} ({len(files)} pendente(s); lote de {len(batch)})")
     for k, i in enumerate(batch, 1):
         print(f"{k:02d} [{i['phase']}] {i['raw']}")
-    adv = [i for i in batch if i["phase"] in ("pesquisado", "pesquisa_parcial")]
+    adv = [i for i in batch if i["phase"] in ("researched", "research_partial")]
     if adv:
         print(f"NOTA: {len(adv)} arquivo(s) já têm pesquisa.json — o preparar_lote reaproveita capas/sidecars; "
               "o researcher só completa/valida.")
@@ -198,7 +222,8 @@ def cmd_error(name: str, motivo: str) -> int:
 
 
 def record_timing(lote: str, fase: str, segundos: float, extra: dict | None = None) -> None:
-    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "lote": lote, "fase": fase, "s": round(float(segundos), 1)}
+    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "lote": lote, "fase": normalize_phase(fase),
+           "s": round(float(segundos), 1)}
     rec.update(extra or {})
     try:
         with open(timing_path(), "a", encoding="utf-8") as fh:
@@ -207,14 +232,21 @@ def record_timing(lote: str, fase: str, segundos: float, extra: dict | None = No
         pass
 
 
-def cmd_history() -> int:
+def timing_records() -> list:
+    """Timing lines from batches.jsonl, falling back to lotes.jsonl while the English file is absent."""
+    path = timing_path() if os.path.exists(timing_path()) else legacy_timing_path()
     try:
-        with open(timing_path(), encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             recs = [json.loads(ln) for ln in fh if ln.strip()]
     except OSError:
-        recs = []
+        return []
+    return [{**r, "fase": normalize_phase(r.get("fase", ""))} if isinstance(r, dict) else r for r in recs]
+
+
+def cmd_history() -> int:
+    recs = timing_records()
     if not recs:
-        print("Sem histórico ainda (lotes.jsonl vazio).")
+        print("Sem histórico ainda (batches.jsonl vazio).")
         return 0
     by = {}
     for r in recs:

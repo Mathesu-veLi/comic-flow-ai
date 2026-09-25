@@ -46,7 +46,7 @@ def log(msg: str) -> None:
 
 
 def _record(lote: str, fase: str, seconds: float, **extra) -> None:
-    """Append a phase timing to LOGS_DIR/lotes.jsonl (best effort)."""
+    """Append a phase timing to LOGS_DIR/batches.jsonl (best effort)."""
     try:
         from scripts.download_queue import record_timing
         record_timing(lote, fase, seconds, extra)
