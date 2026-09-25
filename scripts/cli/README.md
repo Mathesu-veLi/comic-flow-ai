@@ -59,13 +59,13 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 | `research_cache.sh list` | List all cached keys. |
 | `create_json.sh [--format <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
 | `validate_json.sh <pesquisa.json>` | Validate one research JSON. Exit 0 = OK. |
-| `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`arquivo` vs `INPUT_DIR`, empty `storyarc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERRO]` ⇒ exit 1, `[AVISO]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
+| `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`file` vs `INPUT_DIR`, empty `metadata.story_arc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERRO]` ⇒ exit 1, `[AVISO]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
 | `validate_json.sh --batch <dir>` | Validate all JSONs in a directory at once. |
 
 **Format presets for `create_json.sh --format`:**
 `single-issue` · `annual` · `one-shot` · `tpb` · `hardcover` · `absolute` · `omnibus` · `graphic-novel`
 
-Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** — it depends on the specific edition (American original, Panini BR license, Eaglemoss, Editora Abril) and must always be researched. Valid publishers: `DC Comics` · `Panini Comics` · `Eaglemoss Collections` · `Editora Abril`
+Each preset sets `format` and `metadata.one_shot` only. **Publisher is never pre-filled** — it depends on the specific edition (American original, Panini BR license, Eaglemoss, Editora Abril) and must always be researched. Valid publishers: `DC Comics` · `Panini Comics` · `Eaglemoss Collections` · `Editora Abril`
 
 **Pitfalls (learned the hard way — read before the first batch):**
 
@@ -92,7 +92,7 @@ Each preset sets `format` and `oneshot` only. **Publisher is never pre-filled** 
    (re-marking the same source to the same path/label can keep returning the old image).
 4. **The barcode montage is built by `prepare_batch.sh` — legitimate editions only.**
    A scan-group file is not a trackable product: the script marks it `barcode=-` (no barcode montage), so
-   @cover-reader reads no barcode and the researcher leaves `gtin: ""` with a note in `notas`
+   @cover-reader reads no barcode and the researcher leaves `gtin: ""` with a note in `notes`
    (fan-group scans often have no barcode at all — their own promo page sits on the last page).
    For a real Brazilian edition (Panini/Eaglemoss/Editora Abril) the script stacks every back-cover/last-page
    candidate into ONE montage (`montagem_barcode.jpg`), which @cover-reader reads once.
