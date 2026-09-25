@@ -153,7 +153,8 @@ def test_create_normalizes_a_legacy_file_without_overwriting_it(fake_config, leg
 
 def test_model_applies_a_format_preset_from_the_cli(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["research.py", "model", "--format", "tpb"])
-    research.main()
+    with pytest.raises(SystemExit):
+        research.main()
     data = json.loads(capsys.readouterr().out)
     assert data["metadata"]["format"] == "TPB"
     assert data["metadata"]["one_shot"] is False

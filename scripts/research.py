@@ -6,6 +6,7 @@ Usage:
     python3 scripts/research.py create <original_file>
     python3 scripts/research.py validate <file.json>
     python3 scripts/research.py verify <original_file>
+    python3 scripts/research.py migrate [--dry-run|--apply]
 """
 
 import argparse
@@ -1123,6 +1124,107 @@ def _validate(data: dict) -> list[str]:
 
 
 
+def _is_within(path: str, root: str) -> bool:
+    """True when `path` is `root` or lives under it (no library escapes)."""
+    path = os.path.abspath(path)
+    root = os.path.abspath(root)
+    return path == root or path.startswith(root + os.sep)
+
+
+def _unique_dir(path: str) -> str:
+    """Return `path`, or `path-1`, `path-2`… when it already exists."""
+    if not os.path.exists(path):
+        return path
+    index = 1
+    while os.path.exists(f"{path}-{index}"):
+        index += 1
+    return f"{path}-{index}"
+
+
+def _research_files(root: str) -> list[str]:
+    import glob
+    return sorted(glob.glob(os.path.join(root, "*.json")))
+
+
+def cmd_migrate(args):
+    """Rewrite legacy Portuguese keys in every CACHE_RESEARCH JSON.
+
+    Dry run by default; `--apply` writes. Every changed file is copied to a
+    timestamped backup directory under DATA_DIR/backups before it is rewritten.
+    Idempotent: a second run reports zero changes. Never touches the library.
+    """
+    import shutil
+    import time
+
+    root = config_compat.cache_research()
+    dry_run = not getattr(args, "apply", False)
+    library = getattr(config, "LIBRARY_DIR", "")
+    if library and _is_within(root, library):
+        print(
+            f"ERRO: CACHE_RESEARCH is inside LIBRARY_DIR ({root}); refusing to migrate.",
+            file=sys.stderr,
+        )
+        return 1
+    if not os.path.isdir(root):
+        print(f"schema migrate: nothing to do ({root} does not exist)")
+        return 0
+
+    files = _research_files(root)
+    plans: list = []
+    problems: list = []
+    for path in files:
+        if not _is_within(path, root):
+            problems.append(f"{path}: outside CACHE_RESEARCH")
+            continue
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            problems.append(f"{os.path.basename(path)}: unreadable JSON ({exc})")
+            continue
+        if not isinstance(data, dict):
+            problems.append(f"{os.path.basename(path)}: expected a JSON object at the root")
+            continue
+        normalized = normalize_research(data, warn=_schema_warning)
+        if normalized != data:
+            plans.append((path, normalized))
+
+    if problems:
+        print("ERRO: migration aborted — no file was written.", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        return 1
+
+    if dry_run:
+        for path, _normalized in plans:
+            print(f"DRY  {os.path.relpath(path, root)}")
+        print(
+            f"schema migrate: {len(files)} file(s), {len(plans)} need normalization "
+            "(dry run; use --apply)"
+        )
+        return 0
+
+    backup = ""
+    if plans:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        base = getattr(config, "DATA_DIR", os.path.dirname(root))
+        backup = _unique_dir(os.path.join(base, "backups", f"schema-{stamp}"))
+        for path, normalized in plans:
+            relative = os.path.relpath(path, root)
+            target = os.path.join(backup, relative)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(path, target)
+            with open(path, "w") as f:
+                json.dump(normalized, f, ensure_ascii=False, indent=2)
+            print(f"OK   {relative}")
+        print(f"BACKUP: {backup}")
+    print(
+        f"schema migrate: {len(files)} file(s), {len(plans)} rewritten"
+        + (f" (backup {backup})" if backup else "")
+    )
+    return 0
+
+
 def main():
     FORMATS = sorted(FORMAT_PRESETS.keys())
 
@@ -1154,6 +1256,12 @@ def main():
     p_ver.add_argument("file", help="Path to the original raw file")
     p_ver.set_defaults(func=cmd_verify)
 
+    p_mig = sub.add_parser("migrate", help="Rewrite legacy Portuguese keys as English (dry run by default)")
+    mig_group = p_mig.add_mutually_exclusive_group()
+    mig_group.add_argument("--dry-run", action="store_true", help="Report changes without writing (default)")
+    mig_group.add_argument("--apply", action="store_true", help="Write the changes and create a backup")
+    p_mig.set_defaults(func=cmd_migrate)
+
     p_cache = sub.add_parser("cache", help="Manage per-issue research cache")
     cache_sub = p_cache.add_subparsers(dest="subcmd", required=True)
     p_cache_get = cache_sub.add_parser("get", help="Get cached research for (serie, number)")
@@ -1166,7 +1274,7 @@ def main():
     p_cache.set_defaults(func=cmd_cache)
 
     args = parser.parse_args()
-    args.func(args)
+    sys.exit(args.func(args))
 
 
 if __name__ == "__main__":
