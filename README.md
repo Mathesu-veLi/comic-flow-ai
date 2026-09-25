@@ -109,8 +109,8 @@ orquestrador ─ prepare_batch.sh ─ series_info (cache) ─ @cover-reader ─�
 └── .data/
     ├── input/                   ← arquivos brutos chegam aqui
     ├── cache/
-    │   ├── pesquisas/           ← JSONs de pesquisa (<slug>.json)
-    │   └── capas/               ← capas extraídas (<slug>.jpg)
+    │   ├── research/            ← JSONs de pesquisa (<slug>.json)
+    │   └── covers/              ← capas extraídas (<slug>.jpg)
     └── logs/
 ```
 
@@ -255,7 +255,7 @@ Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/
 ```bash
 python3 scripts/research.py model
 python3 scripts/research.py verify /mnt/HDD/.../input/Batman\ #007.cbr
-python3 scripts/router.py resolve /mnt/HDD/.../cache/pesquisas/batman_007.json
+python3 scripts/router.py resolve /mnt/HDD/.../cache/research/batman_007.json
 python3 scripts/process_cbz.py <arquivo_bruto> <pesquisa.json>
 python3 scripts/trigger_komga_scan.py
 ```
