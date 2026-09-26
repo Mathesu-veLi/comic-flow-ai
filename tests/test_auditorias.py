@@ -1,8 +1,10 @@
 """Tests for the read-only library audits (gaps, padding, duplicates)."""
 
 import io
+import json
 import os
 import shutil
+import sys
 import zipfile
 
 import pytest
@@ -49,6 +51,32 @@ def test_gap_detection_and_ignore(tmp_path):
     assert res["gaps"][0][4] == [5, 6, 9, 10, 11]
     res = lac.analyse(root, 5, {"Batman/Asa Noturna (2016-)": ["5-6", "9-11"]})
     assert res["gaps"] == [] and res["hidden"] == 5
+
+
+def test_ignored_gaps_fall_back_to_the_legacy_file(fake_config, tmp_path, monkeypatch):
+    monkeypatch.setattr(fake_config, "DATA_DIR", str(tmp_path))
+    with open(tmp_path / "lacunas_ignoradas.json", "w", encoding="utf-8") as fh:
+        json.dump({"S/Serie (2020)": ["5-6"]}, fh)
+    assert lac.ignore_path() == str(tmp_path / "ignored_gaps.json")
+    assert lac.load_ignored() == {"S/Serie (2020)": ["5-6"]}
+
+
+def test_english_ignore_file_wins_over_the_legacy_one(fake_config, tmp_path, monkeypatch):
+    monkeypatch.setattr(fake_config, "DATA_DIR", str(tmp_path))
+    with open(tmp_path / "ignored_gaps.json", "w", encoding="utf-8") as fh:
+        json.dump({"new": ["1"]}, fh)
+    with open(tmp_path / "lacunas_ignoradas.json", "w", encoding="utf-8") as fh:
+        json.dump({"old": ["2"]}, fh)
+    assert lac.load_ignored() == {"new": ["1"]}
+
+
+def test_ignore_writes_the_english_file(fake_config, tmp_path, monkeypatch):
+    monkeypatch.setattr(fake_config, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["audit_gaps.py", "--ignore", "S/Serie (2020)", "5-6"])
+    lac.main()
+    with open(tmp_path / "ignored_gaps.json", encoding="utf-8") as fh:
+        assert json.load(fh) == {"S/Serie (2020)": ["5-6"]}
+    assert not os.path.exists(tmp_path / "lacunas_ignoradas.json")
 
 
 def test_short_collections_are_not_gap_checked(tmp_path):

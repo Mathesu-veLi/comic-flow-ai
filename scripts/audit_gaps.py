@@ -8,7 +8,8 @@ Usage:
 Sections:
   LACUNAS   numbered runs with holes (series with >= --min numbered issues). Collections
             are partial on purpose, so holes you accept are recorded with --ignore
-            (stored in <DATA_DIR>/lacunas_ignoradas.json) and stop being reported.
+            (stored in <DATA_DIR>/ignored_gaps.json; lacunas_ignoradas.json is still read
+            until the English file exists) and stop being reported.
   PADDING   issue numbers whose digit width differs inside one series (the validator
             requires 3 digits: '#007').
   ESTRANHOS numbers that look wrong (>= 10000), series folders without series.json,
@@ -29,20 +30,31 @@ sys.path.insert(0, ROOT)
 from scripts import library as bib# noqa: E402
 
 
+IGNORE_FILE = "ignored_gaps.json"
+LEGACY_IGNORE_FILE = "lacunas_ignoradas.json"
+
+
 def ignore_path() -> str:
     try:
         import config
-        return os.path.join(config.DATA_DIR, "lacunas_ignoradas.json")
+        return os.path.join(config.DATA_DIR, IGNORE_FILE)
     except Exception: # noqa: BLE001
-        return os.path.join(ROOT, ".data", "lacunas_ignoradas.json")
+        return os.path.join(ROOT, ".data", IGNORE_FILE)
+
+
+def legacy_ignore_path() -> str:
+    return os.path.join(os.path.dirname(ignore_path()), LEGACY_IGNORE_FILE)
 
 
 def load_ignored() -> dict:
-    try:
-        with open(ignore_path(), encoding="utf-8") as fh:
-            return json.load(fh)
-    except Exception: # noqa: BLE001
-        return {}
+    """Accepted gaps; the English file wins and the legacy one is read until it exists."""
+    for path in (ignore_path(), legacy_ignore_path()):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        except Exception: # noqa: BLE001
+            continue
+    return {}
 
 
 def analyse(root: str, min_run: int = 5, ignored: dict | None = None) -> dict:
