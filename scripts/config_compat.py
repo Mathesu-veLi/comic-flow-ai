@@ -10,10 +10,12 @@ LIBRARY_LANGUAGE is required. A configuration that omits it is read as pt-BR
 "library". Both defaults are the ones fixed by the contract.
 """
 
+import os
 import sys
 
 DEFAULT_LIBRARY_LANGUAGE = "pt-BR"
 DEFAULT_METADATA_MODE = "library"
+DEFAULT_SUPPORTED_LANGUAGES = ("en-US", "pt-BR", "de-DE")
 
 _warned: set = set()
 
@@ -74,3 +76,21 @@ def metadata_mode() -> str:
         f"METADATA_MODE is not set in config.py — reading it as {DEFAULT_METADATA_MODE!r}.",
     )
     return DEFAULT_METADATA_MODE
+
+
+def cache_languages() -> str:
+    """Language probe directory: sibling `languages/` of CACHE_RESEARCH."""
+    return os.path.join(os.path.dirname(cache_research()), "languages")
+
+
+def supported_languages() -> tuple:
+    """Languages with a complete locale pack; the contract defaults to three."""
+    value = getattr(_cfg(), "SUPPORTED_LANGUAGES", ())
+    if value:
+        return tuple(value)
+    _warn_once(
+        "supported_languages",
+        f"SUPPORTED_LANGUAGES is not set in config.py — reading it as "
+        f"{DEFAULT_SUPPORTED_LANGUAGES}.",
+    )
+    return DEFAULT_SUPPORTED_LANGUAGES
