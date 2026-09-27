@@ -63,7 +63,7 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 | `gerar [alvo…] [--output DIR]` | In `<DATA_DIR>/ordem/`: `index.html` (visual, offline), checklist `.md` and `.cbl` per target. Generated — never edit. |
 | `sync-komga [alvo…] [--apply]` | One list per target, `Ordem · <name>`, with **only that character's own track** — prerequisites from other tracks are not expanded into it (it was confusing in Komga); the summary says where they live. Removes the old `Ordem · <name> — só a trilha` lists (only ones this tool created). Dry-run unless `--apply`. |
 | `novos <cbz…> [--json]` | For new CBZs: units already covering them, suggested targets, neighbouring units with their tracks. |
-| `aplicar <proposta.json> [--dry-run]` | Validates everything *with* the proposal; writes only if clean. Idempotent. |
+| `aplicar <proposal.json> [--dry-run]` | Validates everything *with* the proposal; writes only if clean. Idempotent. Legacy `proposta.json` / `PROPOSTA.json` are still read. |
 | `aprovar <id…>\|--all [--force]` | `proposto` → `aprovado`. |
 | `completa <alvo> [--unmark]` | Marks a track as traced to its origin (only after the user checked it). |
 | `lacunas` | Incomplete tracks, unapproved units, weak sources. |
