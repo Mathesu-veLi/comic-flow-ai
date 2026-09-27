@@ -10,7 +10,7 @@ Usage:
     python3 scripts/reading_order.py generate [ALVO ...]           # md + cbl + index.html (visual) in <DATA_DIR>/ordem
     python3 scripts/reading_order.py sync-komga [ALVO ...] [--apply]
     python3 scripts/reading_order.py new CBZ [CBZ ...] [--json]
-    python3 scripts/reading_order.py apply PROPOSTA.json [--dry-run]
+    python3 scripts/reading_order.py apply proposal.json [--dry-run]   # legacy proposta.json / PROPOSTA.json also read
     python3 scripts/reading_order.py approve ID [ID ...] | --all [--force]
     python3 scripts/reading_order.py complete ALVO [--unmark]
     python3 scripts/reading_order.py gaps                     # o que ainda não está confiável/completo
@@ -39,6 +39,19 @@ from scripts import order_komga as komga# noqa: E402
 from scripts import order_outputs as saidas# noqa: E402
 
 GRUPO_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+PROPOSAL_NAMES = ("proposal.json", "proposta.json", "PROPOSTA.json")
+
+
+def resolve_proposal(path: str) -> str:
+    """The given path when it exists, else the first known proposal name in its directory."""
+    if os.path.exists(path):
+        return path
+    directory = os.path.dirname(os.path.abspath(path))
+    for name in PROPOSAL_NAMES:
+        candidate = os.path.join(directory, name)
+        if os.path.exists(candidate):
+            return candidate
+    return path
 
 
 def _load_validated(args) -> dict | None:
@@ -424,8 +437,9 @@ def cmd_apply(args) -> int:
         for e in dados["erros"]:
             print(f"[ERRO] {e}", file=sys.stderr)
         return 1
+    proposal = resolve_proposal(args.proposal)
     try:
-        with open(args.proposal, encoding="utf-8") as fh:
+        with open(proposal, encoding="utf-8") as fh:
             prop = json.load(fh)
     except (OSError, ValueError) as exc:
         print(f"ERRO: proposta ilegível ({exc})", file=sys.stderr)
@@ -639,7 +653,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_new)
     s = sub.add_parser("apply")
-    s.add_argument("proposal")
+    s.add_argument("proposal", help="proposal JSON (proposta.json / PROPOSTA.json are read when it is absent)")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(fn=cmd_apply)
     s = sub.add_parser("approve")

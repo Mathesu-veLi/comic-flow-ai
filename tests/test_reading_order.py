@@ -382,6 +382,22 @@ def test_cli_apply_inserts_into_track_and_approves(order_dir, tmp_path, capsys):
     assert code == 0 and read(order_dir, "unidades", "novo.json")["unidades"][0]["status"] == "aprovado"
 
 
+@pytest.mark.parametrize("legacy_name", ["proposta.json", "PROPOSTA.json"])
+def test_cli_apply_reads_a_legacy_proposal_file(order_dir, tmp_path, capsys, legacy_name):
+    (tmp_path / legacy_name).write_text(json.dumps({"destino": "novo"}), encoding="utf-8")
+    code, so, _ = run(["--order-dir", order_dir, "apply", str(tmp_path / "proposal.json")], capsys)
+    assert code == 0 and "Nada a gravar" in so
+    assert not os.path.exists(os.path.join(order_dir, "unidades", "novo.json"))
+
+
+def test_cli_apply_uses_an_existing_legacy_path_verbatim(order_dir, tmp_path, capsys):
+    p = tmp_path / "proposta.json"
+    p.write_text(json.dumps({"destino": "novo", "unidades": [unit("a0")],
+                             "inserir": [{"trilha": "a", "unidade": "a0", "inicio": True}]}), encoding="utf-8")
+    code, so, _ = run(["--order-dir", order_dir, "apply", str(p), "--dry-run"], capsys)
+    assert code == 0 and "1 unidade(s) nova(s)" in so
+
+
 def test_cli_apply_rejects_without_saving(order_dir, tmp_path, capsys):
     ruins = [
         {"unidades": [unit("x")]}, # new unit without "inserir"

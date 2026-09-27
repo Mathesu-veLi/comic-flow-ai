@@ -9,7 +9,7 @@
 #   ./scripts/cli/order.sh generate [ALVO ...]            # index.html + .md + .cbl
 #   ./scripts/cli/order.sh sync-komga [ALVO ...] [--apply]
 #   ./scripts/cli/order.sh new <cbz> [<cbz> ...] [--json]
-#   ./scripts/cli/order.sh apply <proposta.json> [--dry-run]
+#   ./scripts/cli/order.sh apply <proposal.json> [--dry-run]
 #   ./scripts/cli/order.sh approve <id> ... | --all [--force]
 #   ./scripts/cli/order.sh complete <alvo> [--unmark]
 #   ./scripts/cli/order.sh coverage <personagem>
