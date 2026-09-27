@@ -112,6 +112,11 @@ def _extract(raw_file: str, name: str, dest_dir: str) -> str:
     return dest_path
 
 
+def page_count(raw_file: str) -> int:
+    """Number of image pages in a raw comic file (1-based page addressing)."""
+    return len(_list_names(raw_file))
+
+
 def extract_page(raw_file: str, page, out_dir: str) -> str:
     names = _list_names(raw_file)
     if not names:
