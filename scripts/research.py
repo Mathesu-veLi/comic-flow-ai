@@ -154,11 +154,74 @@ def json_path_for(original_file: str) -> str:
 
 
 def load_research(path: str, warn=_schema_warning) -> dict:
-    """Load a research artifact, normalizing legacy Portuguese keys."""
+    """Load a research artifact, normalizing legacy Portuguese keys.
+
+    When the artifact has no edition language yet, the detection probe written by
+    `prepare` is copied into `metadata` in memory (docs/architecture/
+    language-and-schema.md, section 3). Nothing is written here.
+    """
     with open(path) as f:
         data = json.load(f)
-    return normalize_research(data, warn=warn)
+    data = normalize_research(data, warn=warn)
+    meta = data.get("metadata")
+    if isinstance(meta, dict) and not _s(meta, "language"):
+        probe = _probe_fields_by_slug(os.path.splitext(os.path.basename(path))[0])
+        if probe:
+            meta.update(probe)
+    return data
 
+
+LANGUAGE_FIELDS = (
+    "language", "language_confidence", "language_pages", "language_source",
+)
+
+
+def _probe_fields_by_slug(slug: str) -> dict:
+    """The four metadata fields of a language probe, or {} when it is absent."""
+    from scripts.detect_language import load_probe
+    probe = load_probe(slug)
+    if not probe:
+        return {}
+    return {
+        "language": probe.get("language", ""),
+        "language_confidence": probe.get("confidence", 0.0),
+        "language_pages": list(probe.get("pages") or []),
+        "language_source": probe.get("source", ""),
+    }
+
+
+def apply_language_result(meta: dict, result: dict) -> None:
+    """Copy a detect_language result into `metadata` in place."""
+    meta["language"] = result.get("language", "") or ""
+    meta["language_confidence"] = result.get("confidence", 0.0)
+    meta["language_pages"] = list(result.get("pages") or [])
+    meta["language_source"] = result.get("source", "") or ""
+
+
+def apply_probe_to_json(raw_file: str, result: dict) -> bool:
+    """Fill the detection fields of an existing artifact that lacks a language.
+
+    Returns True when the file was rewritten. A file that already has a language
+    (manual override, consent-based vision result) is never touched.
+    """
+    path = json_path_for(raw_file)
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path) as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    data = normalize_research(data)
+    meta = data.get("metadata")
+    if not isinstance(meta, dict) or _s(meta, "language"):
+        return False
+    apply_language_result(meta, result)
+    with open(path, "w") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    return True
 
 
 TEMPLATE = {
@@ -356,15 +419,23 @@ def _is_pristine_template(data) -> bool:
         return False
     expected = json.loads(json.dumps(TEMPLATE["metadata"]))
     expected["filename"] = meta.get("filename", "") or ""
-    return all(key in expected and value == expected[key] for key, value in meta.items())
+    return all(
+        key in expected and value == expected[key]
+        for key, value in meta.items()
+        if key not in LANGUAGE_FIELDS
+    )
 
 
 def cmd_create(args):
-    """Create a blank research JSON for the given raw file."""
+    """Create a blank research JSON for the given raw file.
+
+    The detection probe written by `prepare` is copied into the new artifact.
+    """
     original = args.file
     dest = json_path_for(original)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     fmt = getattr(args, "formato", None)
+    probe = _probe_fields_by_slug(slug_for(original))
 
     if os.path.exists(dest):
         try:
@@ -380,8 +451,15 @@ def cmd_create(args):
             print(f"NORMALIZED: {dest}", file=sys.stderr)
 
         if _is_pristine_template(existing):
+            changed = False
             if fmt:
                 existing = _apply_preset(existing, fmt)
+                changed = True
+            meta = existing.get("metadata")
+            if isinstance(meta, dict) and probe and not _s(meta, "language"):
+                meta.update(probe)
+                changed = True
+            if changed:
                 with open(dest, "w") as f:
                     json.dump(existing, f, ensure_ascii=False, indent=2)
             print(dest)
@@ -393,6 +471,8 @@ def cmd_create(args):
     data = json.loads(json.dumps(TEMPLATE)) # deep copy
     data["file"] = os.path.basename(original)
     data["metadata"]["filename"] = os.path.splitext(os.path.basename(original))[0]
+    if probe:
+        data["metadata"].update(probe)
 
     if fmt:
         data = _apply_preset(data, fmt)
@@ -713,7 +793,6 @@ def cmd_verify(args):
 
     print("NAO PROCESSADO")
     sys.exit(0)
-
 
 
 def _s(meta: dict, field: str) -> str:
