@@ -204,7 +204,12 @@ The check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989
 **Scan-group files always get `gtin: ""`.** A scan is not a trackable product: `prepare_batch.sh` builds no barcode montage for it and no ISBN/ASIN/GTIN lookup is ever done. Research GTIN/ISBN only for legitimate Brazilian editions (Panini, Eaglemoss, Editora Abril…).
 
 ### `LanguageISO`
-Always `pt-br`. Set automatically by `process_cbz.py` — do not set in the JSON.
+Lowercase BCP 47 tag of the edition's content. Set automatically by `process_cbz.py` from `metadata.language` — do not set it in the JSON.
+
+- `pt-BR` → `pt-br`, `en-US` → `en-us`, `de-DE` → `de-de`.
+- Lowercase only: `PT-br`, `pt_br`, `pt` and `de` are invalid (readers reject them; a missing region is never guessed).
+- `metadata.language` stores the canonical case (`pt-BR`); `LanguageISO` is always its lowercase form.
+- When `metadata.language` is missing (a legacy artifact), the field falls back to `LIBRARY_LANGUAGE` (`pt-BR` by default → `pt-br`), as fixed by `docs/architecture/language-and-schema.md`.
 
 ### `PageCount`
 Set automatically by `process_cbz.py` based on the actual image count. Do not set in the JSON.
