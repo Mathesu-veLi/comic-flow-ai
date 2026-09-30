@@ -6,7 +6,7 @@ sidecars, convert) and is now one script call.
 Usage:
     python3 scripts/batch.py prepare <raw>... [--wiki-prefix P] [--wiki-title N=Title]
                                       [--series <Nome>] [--collection <N>=<Prefix_> <nums>]
-                                      [--no-montage] [--id ID]
+                                      [--no-montage] [--language pt-BR] [--id ID]
     python3 scripts/batch.py wikitext --prefix P N... [--out DIR] [--title N=Title]
     python3 scripts/batch.py sidecars <manifest.json> <covers.json>
     python3 scripts/batch.py convert <pesquisa.json>... [--jobs 2]
@@ -314,6 +314,17 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
     if not e["sidecar"]:
         lines.append("COVER_SIDECAR_STATE: ainda não escrito — @cover-reader anexa a seção "
                      "`## Cover sidecar` a este packet antes de você começar")
+    lang = e.get("language") or {}
+    if lang:
+        payload = {
+            "language": lang.get("language", ""),
+            "language_confidence": lang.get("confidence", 0.0),
+            "language_pages": list(lang.get("pages") or []),
+            "language_source": lang.get("source", ""),
+        }
+        lines += ["", "## Detected language (copy verbatim into metadata)"]
+        lines += ["```json", json.dumps(payload, indent=2, ensure_ascii=False), "```",
+                  "Do not re-detect and do not change these values."]
     lines += ["", "## series_info (campos estáveis — copie verbatim, sem alterar)"]
     if series_info:
         lines += ["```json", json.dumps(series_info, indent=2, ensure_ascii=False), "```"]
@@ -376,6 +387,14 @@ def cmd_prepare(args) -> int:
             log(f"AVISO: series_info não encontrado no cache para {args.series!r} — o researcher vai parar")
 
     entries = []
+    override = ""
+    if getattr(args, "language", ""):
+        from scripts.detect_language import LanguageDetectionError, require_language
+        try:
+            override = require_language(args.language)
+        except LanguageDetectionError as exc:
+            log(f"ERRO: {exc}")
+            return 1
     for i, raw in enumerate(files, 1):
         slug = _slug(raw)
         sidecar = os.path.join(config_compat.cache_covers(), slug + ".meta.json")
@@ -447,11 +466,50 @@ def cmd_prepare(args) -> int:
                 log(f"AVISO: barcode montage failed: {exc}")
     t_montage = time.time() - t0
 
+    t0 = time.time()
+    low_confidence = []
+    language_error = ""
+    if ready:
+        from scripts import detect_language
+        with cf.ThreadPoolExecutor(max_workers=4) as pool:
+            lang_f = {
+                e["idx"]: pool.submit(detect_language.detect_language, e["raw"],
+                                      override=override or None)
+                for e in ready
+            }
+            for e in ready:
+                try:
+                    result = lang_f[e["idx"]].result()
+                except detect_language.LanguageDetectionError as exc:
+                    language_error = language_error or str(exc)
+                    continue
+                except Exception as exc: # noqa: BLE001
+                    result = {"language": config_compat.library_language(), "confidence": 0.0,
+                              "pages": [], "source": "default", "needs_review": True}
+                    log(f"AVISO: language detection failed for {e['name']}: {exc}")
+                e["language"] = result
+                try:
+                    detect_language.write_probe(e["slug"], result)
+                except OSError as exc:
+                    log(f"AVISO: language probe not written for {e['name']}: {exc}")
+                try:
+                    research.apply_probe_to_json(e["raw"], result)
+                except Exception as exc: # noqa: BLE001
+                    log(f"AVISO: language not written to the research JSON for {e['name']}: {exc}")
+                if result.get("needs_review"):
+                    low_confidence.append(e)
+    t_detect = time.time() - t0
+    if language_error:
+        log(f"ERRO: {language_error}")
+        return 1
+
     for e in entries:
         if e["status"] == "READY":
             e["brief"] = _write_brief(lote_dir, e, series_info)
     manifest = {"id": lote_id, "dir": lote_dir, "files": entries, "montages": montages,
-                "timing": {"extract_and_wikitext_s": round(t_extract, 1), "montages_s": round(t_montage, 1)}}
+                "timing": {"extract_and_wikitext_s": round(t_extract, 1),
+                           "montages_s": round(t_montage, 1),
+                           "detection_s": round(t_detect, 1)}}
     mpath = os.path.join(lote_dir, "manifest.json")
     with open(mpath, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2, ensure_ascii=False)
@@ -462,8 +520,10 @@ def cmd_prepare(args) -> int:
     log(f"READY={n['READY']} SKIP={n['SKIP']} ERROR={n['ERROR']}")
     for e in entries:
         wiki = "-" if not e["wiki"] else ("ok" if e["wiki"]["ok"] else "FAIL")
+        lang = e.get("language") or {}
         log(f"{e['idx']:02d} {e['status']:<5} #{e['number'] or '?':<5} sidecar={'yes' if e['sidecar'] else 'no '} "
-            f"scan_by_name={'yes' if e['scan_guess'] else 'no '} wiki={wiki:<4} {e['name']} {e['reason']}")
+            f"scan_by_name={'yes' if e['scan_guess'] else 'no '} wiki={wiki:<4} "
+            f"lang={lang.get('language') or '-':<5} {e['name']} {e['reason']}")
     if need and args.no_montage:
         log("READ_MONTAGES: none (--no-montage)")
     elif need:
@@ -471,7 +531,17 @@ def cmd_prepare(args) -> int:
         log("MONTAGE_LABELS: " + ", ".join(f"{e['idx']:02d}=#{e['number'] or '?'}" for e in need))
     else:
         log("READ_MONTAGES: none (every cover already has a sidecar)" if ready else "READ_MONTAGES: none")
-    log(f"TIMING: extract+wikitext {t_extract:.1f}s · montages {t_montage:.1f}s · total {time.time() - t_all:.1f}s")
+    for e in low_confidence:
+        lang = e["language"]
+        confidence = lang.get("confidence")
+        confidence = float(confidence) if isinstance(confidence, (int, float)) else 0.0
+        log(f"LOW_CONFIDENCE {e['idx']:02d} {e['name']}: language={lang.get('language') or '-'} "
+            f"confidence={confidence:.2f} source={lang.get('source') or '-'} — review with "
+            "--language or `research.py set-language`")
+    if not low_confidence:
+        log("LOW_CONFIDENCE: none")
+    log(f"TIMING: extract+wikitext {t_extract:.1f}s · montages {t_montage:.1f}s · "
+        f"detection {t_detect:.1f}s · total {time.time() - t_all:.1f}s")
     _record(lote_id, "preparar", time.time() - t_all, files=len(ready))
     return 0 if n["ERROR"] == 0 else 2
 
@@ -758,6 +828,8 @@ def main() -> None:
     a.add_argument("--series", default="",
                    help="series name: inlines the cached series_info into every brief")
     a.add_argument("--no-montage", action="store_true", help="skip image montages (VISION_MODE=none)")
+    a.add_argument("--language", default="",
+                   help="supported BCP 47 edition-language override; skips Tesseract detection")
     a.add_argument("--id", default="")
     a.set_defaults(fn=cmd_prepare)
 
