@@ -3,9 +3,10 @@ research.py — Research JSON management for dc-comics-ai.
 
 Usage:
     python3 scripts/research.py model
-    python3 scripts/research.py create <original_file>
-    python3 scripts/research.py validate <file.json>
-    python3 scripts/research.py verify <original_file>
+    python3 scripts/research.py create <original_file> [--language pt-BR]
+    python3 scripts/research.py validate <file.json> [--language pt-BR]
+    python3 scripts/research.py verify <original_file> [--language pt-BR]
+    python3 scripts/research.py set-language <file.json> <lang> --source vision|override
     python3 scripts/research.py migrate [--dry-run|--apply]
 """
 
@@ -224,6 +225,34 @@ def apply_probe_to_json(raw_file: str, result: dict) -> bool:
     return True
 
 
+def _language_override(args) -> str:
+    """Canonical --language tag, or "" when the flag was not given."""
+    value = getattr(args, "language", "") or ""
+    if not value:
+        return ""
+    from scripts.detect_language import LanguageDetectionError, require_language
+    try:
+        return require_language(value)
+    except LanguageDetectionError as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
+        sys.exit(2)
+
+
+def _apply_override(data: dict, tag: str) -> None:
+    """Apply an in-memory language override to a loaded artifact."""
+    if not isinstance(data, dict):
+        return
+    meta = data.get("metadata")
+    if not isinstance(meta, dict):
+        meta = {}
+        data["metadata"] = meta
+    apply_language_result(
+        meta,
+        {"language": tag, "confidence": 1.0, "pages": [], "source": "override"},
+    )
+
+
+
 TEMPLATE = {
     "file": "",
     "sources": {
@@ -429,13 +458,15 @@ def _is_pristine_template(data) -> bool:
 def cmd_create(args):
     """Create a blank research JSON for the given raw file.
 
-    The detection probe written by `prepare` is copied into the new artifact.
+    `--language` records a manual override; otherwise the detection probe written
+    by `prepare` is copied into the new artifact.
     """
     original = args.file
     dest = json_path_for(original)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     fmt = getattr(args, "formato", None)
-    probe = _probe_fields_by_slug(slug_for(original))
+    override = _language_override(args)
+    probe = {} if override else _probe_fields_by_slug(slug_for(original))
 
     if os.path.exists(dest):
         try:
@@ -456,9 +487,15 @@ def cmd_create(args):
                 existing = _apply_preset(existing, fmt)
                 changed = True
             meta = existing.get("metadata")
-            if isinstance(meta, dict) and probe and not _s(meta, "language"):
-                meta.update(probe)
-                changed = True
+            if isinstance(meta, dict):
+                if override:
+                    apply_language_result(
+                        meta, {"language": override, "confidence": 1.0,
+                               "pages": [], "source": "override"})
+                    changed = True
+                elif probe and not _s(meta, "language"):
+                    meta.update(probe)
+                    changed = True
             if changed:
                 with open(dest, "w") as f:
                     json.dump(existing, f, ensure_ascii=False, indent=2)
@@ -471,7 +508,12 @@ def cmd_create(args):
     data = json.loads(json.dumps(TEMPLATE)) # deep copy
     data["file"] = os.path.basename(original)
     data["metadata"]["filename"] = os.path.splitext(os.path.basename(original))[0]
-    if probe:
+    if override:
+        apply_language_result(
+            data["metadata"],
+            {"language": override, "confidence": 1.0, "pages": [], "source": "override"},
+        )
+    elif probe:
         data["metadata"].update(probe)
 
     if fmt:
@@ -640,6 +682,13 @@ def cmd_validate(args):
     files (older filename/series/tags problems) would block Phase D.
     """
     paths = list(args.json)
+    override = _language_override(args)
+    if override:
+        print(
+            f"[INFO] --language {override} applied in memory only; "
+            "use `research.py set-language` to persist it.",
+            file=sys.stderr,
+        )
 
     if len(paths) == 1:
         path = paths[0]
@@ -650,6 +699,8 @@ def cmd_validate(args):
             print(f"ERRO: {e}", file=sys.stderr)
             sys.exit(1)
 
+        if override:
+            _apply_override(data, override)
         errors = _run_validate(data, path)
         if errors:
             for e in errors:
@@ -670,6 +721,8 @@ def cmd_validate(args):
             all_ok = False
             continue
 
+        if override:
+            _apply_override(data, override)
         items.append((path, data))
         errors = _run_validate(data, path)
         if errors:
@@ -785,6 +838,15 @@ def cmd_verify(args):
         print(f"ERRO: JSON inválido em {json_path}: {e}", file=sys.stderr)
         sys.exit(1)
 
+    override = _language_override(args)
+    if override:
+        print(
+            f"[INFO] --language {override} applied in memory only; "
+            "use `research.py set-language` to persist it.",
+            file=sys.stderr,
+        )
+        _apply_override(pesquisa, override)
+
     result = router.resolve(pesquisa)
 
     if result.get("error") == "already_processed":
@@ -793,6 +855,53 @@ def cmd_verify(args):
 
     print("NAO PROCESSADO")
     sys.exit(0)
+
+
+def cmd_set_language(args):
+    """Record a user-confirmed edition language in a research artifact.
+
+    `--source override` is the tag the user supplied; `--source vision` is a
+    result the user explicitly consented to, produced by the agent's vision
+    check. Detection itself never calls a vision model.
+    """
+    from scripts.detect_language import LanguageDetectionError, require_language
+    try:
+        tag = require_language(args.lang)
+    except LanguageDetectionError as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
+        return 1
+    path = os.path.abspath(args.json)
+    library = getattr(config, "LIBRARY_DIR", "")
+    if library and _is_within(path, library):
+        print(
+            f"ERRO: {path} is inside LIBRARY_DIR — refusing to rewrite library metadata.",
+            file=sys.stderr,
+        )
+        return 1
+    if not os.path.isfile(path):
+        print(f"ERRO: file not found: {path}", file=sys.stderr)
+        return 1
+    try:
+        data = load_research(path)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"ERRO: cannot read {path}: {exc}", file=sys.stderr)
+        return 1
+    if not isinstance(data, dict):
+        print(f"ERRO: {path} does not hold a JSON object.", file=sys.stderr)
+        return 1
+    meta = data.get("metadata")
+    if not isinstance(meta, dict):
+        meta = {}
+        data["metadata"] = meta
+    apply_language_result(
+        meta,
+        {"language": tag, "confidence": 1.0, "pages": [], "source": args.source},
+    )
+    with open(path, "w") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    print(f"OK: {path} language={tag} source={args.source}")
+    return 0
+
 
 
 def _s(meta: dict, field: str) -> str:
@@ -1321,10 +1430,18 @@ def main():
         "--format", dest="formato", choices=FORMATS,
         help="Apply a format preset (single-issue, annual, one-shot, tpb, hardcover, absolute, omnibus, graphic-novel)"
     )
+    p_criar.add_argument(
+        "--language", default="",
+        help="Supported BCP 47 edition-language override (e.g. pt-BR)",
+    )
     p_criar.set_defaults(func=cmd_create)
 
     p_val = sub.add_parser("validate", help="Validate a single research JSON")
     p_val.add_argument("json", nargs="+", help="Path(s) to the JSON file(s)")
+    p_val.add_argument(
+        "--language", default="",
+        help="Apply a supported BCP 47 language in memory for this run only",
+    )
     p_val.set_defaults(func=cmd_validate)
 
     p_batch = sub.add_parser("validate-batch", help="Validate all JSONs in a directory at once")
@@ -1333,7 +1450,23 @@ def main():
 
     p_ver = sub.add_parser("verify", help="Check if CBZ already exists on disk")
     p_ver.add_argument("file", help="Path to the original raw file")
+    p_ver.add_argument(
+        "--language", default="",
+        help="Apply a supported BCP 47 language in memory for this run only",
+    )
     p_ver.set_defaults(func=cmd_verify)
+
+    p_set = sub.add_parser(
+        "set-language",
+        help="Record a user-confirmed edition language (override or consented vision)",
+    )
+    p_set.add_argument("json", help="Path to the research JSON")
+    p_set.add_argument("lang", help="Supported BCP 47 tag (e.g. de-DE)")
+    p_set.add_argument(
+        "--source", required=True, choices=("vision", "override"),
+        help="vision = after explicit user consent; override = the user supplied the tag",
+    )
+    p_set.set_defaults(func=cmd_set_language)
 
     p_mig = sub.add_parser("migrate", help="Rewrite legacy Portuguese keys as English (dry run by default)")
     mig_group = p_mig.add_mutually_exclusive_group()
