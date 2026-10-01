@@ -200,6 +200,72 @@ def test_tags_must_not_hold_issue_title(valid, errors):
     assert has(errors(valid), "contém o título da edição")
 
 
+EN_BODY = "Dick Grayson faces an old enemy on the streets of Bludhaven."
+DE_BODY = "Dick Grayson stellt sich in Bludhaven einem alten Feind und muss sich beweisen."
+
+
+def english(valid):
+    valid["file"] = "Nightwing #079 (2021).cbz"
+    valid["metadata"].update(
+        series="Nightwing", filename="Nightwing #079", title="A Bad Day",
+        publisher="DC Black Label", language="en-US", summary=EN_BODY,
+    )
+    return valid
+
+
+def german(valid):
+    valid["file"] = "Nightwing #079 (2021).cbz"
+    valid["metadata"].update(
+        series="Nightwing", filename="Nightwing #079", title="Ein schlechter Tag",
+        publisher="Panini Verlags GmbH", language="de-DE", summary=DE_BODY,
+    )
+    return valid
+
+
+def test_en_us_json_is_valid(valid, errors):
+    assert errors(english(valid)) == []
+
+
+def test_de_de_json_is_valid(valid, errors):
+    assert errors(german(valid)) == []
+
+
+def test_de_de_publisher_alias_is_accepted(valid, errors):
+    data = german(valid)
+    data["metadata"]["publisher"] = "Panini"
+    assert errors(data) == []
+
+
+def test_legacy_pt_br_json_is_still_valid(legacy, errors):
+    assert errors(legacy) == []
+
+
+def test_en_us_tpb_requires_collects_line(valid, errors):
+    data = english(valid)
+    data["metadata"].update(format="TPB", filename="Nightwing Vol 1")
+    assert has(errors(data), "collection line")
+
+
+def test_en_us_tpb_with_collects_line_is_valid(valid, errors):
+    data = english(valid)
+    data["metadata"].update(format="TPB", filename="Nightwing Vol 1",
+                            summary=EN_BODY + "\n\nCollects: Nightwing (2016) #78-#83")
+    assert not has(errors(data), "collection line")
+
+
+def test_de_de_tpb_requires_enthaelt_line(valid, errors):
+    data = german(valid)
+    data["metadata"].update(format="TPB", filename="Nightwing Band 1")
+    assert has(errors(data), "collection line")
+
+
+def test_de_de_tpb_with_enthaelt_line_is_valid(valid, errors):
+    data = german(valid)
+    data["metadata"].update(format="TPB", filename="Nightwing Band 1",
+                            summary=DE_BODY + "\n\nEnthält: Nightwing (2016) #78-#83")
+    assert not has(errors(data), "collection line")
+
+
 def test_non_latin_text_is_not_mojibake(valid, errors):
     valid["metadata"]["title"] = "夜の騎士"
     valid["metadata"]["summary"] = "ディック・グレイソンはブルードヘイブンの街で古い敵と対峙する。"

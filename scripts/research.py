@@ -20,10 +20,10 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
-from scripts import config_compat
+from scripts import config_compat, locales
 from scripts.schema import normalize_research
 from scripts.constants import (
-    VALID_PUBLISHERS, VALID_FORMATS, VALID_SERIES_GROUPS, VALID_STATUS,
+    VALID_FORMATS, VALID_SERIES_GROUPS, VALID_STATUS,
     COLLECTED_FORMATS,
     Status, STORYARC_CANONICAL, STORYARC_ALIASES,
     EVENT_TAG_DENY, SERIESGROUP_TAG_DENY_SET,
@@ -54,9 +54,22 @@ def _gtin_check_digit_ok(value: str) -> bool:
     return False
 
 
-def _gtin_error(value: str) -> str | None:
+def _gtin_accept(language: str | None) -> tuple:
+    """Accepted code types for the locale, defaulting to the library language."""
+    try:
+        return locales.gtin_accept(language or config_compat.library_language())
+    except locales.LocaleError:
+        return ("ean13", "upca")
+
+
+def _gtin_error(value: str, language: str | None = None) -> str | None:
     """Return an English error message when the GTIN is unusable, else None."""
-    if not _GTIN_EAN13.fullmatch(value) and not _GTIN_UPCA.fullmatch(value):
+    accepted = _gtin_accept(language)
+    matches = (
+        ("ean13", bool(_GTIN_EAN13.fullmatch(value))),
+        ("upca", bool(_GTIN_UPCA.fullmatch(value))),
+    )
+    if not any(kind in accepted and ok for kind, ok in matches):
         return (
             f"metadata.gtin invalid: '{value}'. Use EAN-13 (13 digits) or "
             "UPC-A (12 digits) — no leading zeros, ISBN-10 is not accepted."
@@ -460,7 +473,7 @@ def cmd_create(args):
     print(dest)
 
 
-def _run_validate(data, path: str = "") -> list[str]:
+def _run_validate(data, path: str = "", language: str | None = None) -> list[str]:
     """Run _validate without letting a malformed JSON crash the CLI.
 
     Legacy cache files can hold `null` fields or non-dict roots; a validator
@@ -470,7 +483,7 @@ def _run_validate(data, path: str = "") -> list[str]:
     if not isinstance(data, dict):
         return [f"JSON raiz inválido em {path or '<json>'}: esperado objeto."]
     try:
-        return _validate(data)
+        return _validate(data, language)
     except Exception as e:
         return [f"Validação falhou inesperadamente ({type(e).__name__}: {e})."]
 
@@ -636,7 +649,7 @@ def cmd_validate(args):
 
         if override:
             _apply_override(data, override)
-        errors = _run_validate(data, path)
+        errors = _run_validate(data, path, override or None)
         if errors:
             for e in errors:
                 print(f"ERRO: {e}", file=sys.stderr)
@@ -659,7 +672,7 @@ def cmd_validate(args):
         if override:
             _apply_override(data, override)
         items.append((path, data))
-        errors = _run_validate(data, path)
+        errors = _run_validate(data, path, override or None)
         if errors:
             print(f"ERRO [{os.path.basename(path)}]:")
             for e in errors:
@@ -928,7 +941,25 @@ def _mojibake_errors(meta: dict, data: dict) -> list[str]:
     return errors
 
 
-def _validate(data: dict) -> list[str]:
+def _locale_for(meta: dict, language: str | None) -> dict:
+    """Locale pack for validation: explicit tag, stored edition language, library.
+
+    An unknown stored edition language falls back to LIBRARY_LANGUAGE; an unknown
+    explicit tag is an error (the CLI validates the flag before reaching here).
+    """
+    explicit = str(language or "").strip()
+    if explicit:
+        return locales.load_locale(explicit)
+    stored = _s(meta, "language")
+    if stored:
+        try:
+            return locales.load_locale(stored)
+        except locales.LocaleError:
+            pass
+    return locales.load_locale(config_compat.library_language())
+
+
+def _validate(data: dict, language: str | None = None) -> list[str]:
     data = normalize_research(data, warn=_schema_warning)
     errors = []
     meta = data.get("metadata") or {}
@@ -940,6 +971,13 @@ def _validate(data: dict) -> list[str]:
         sources = {}
     if not isinstance(raw_file, str):
         raw_file = ""
+
+    try:
+        pack = _locale_for(meta, language)
+    except locales.LocaleError as exc:
+        return [str(exc)]
+    lang = pack["language"]
+    labels = pack.get("labels") or {}
 
     for field in ("title", "year", "publisher", "format", "summary", "filename"):
         val = _s(meta, field)
@@ -980,10 +1018,11 @@ def _validate(data: dict) -> list[str]:
         )
 
     publisher = _s(meta, "publisher")
-    if publisher and publisher not in VALID_PUBLISHERS:
+    if publisher and not locales.known_publisher(publisher, lang):
+        accepted = sorted(locales.canonical_publishers(lang))
         errors.append(
-            f"metadata.publisher invalid: '{publisher}'. "
-            f"Accepted: {sorted(VALID_PUBLISHERS)}"
+            f"metadata.publisher invalid for {lang}: '{publisher}'. "
+            f"Accepted: {accepted}"
         )
 
     fmt = _s(meta, "format")
@@ -1020,7 +1059,7 @@ def _validate(data: dict) -> list[str]:
 
     gtin = _s(meta, "gtin")
     if gtin:
-        gtin_err = _gtin_error(gtin)
+        gtin_err = _gtin_error(gtin, lang)
         if gtin_err:
             errors.append(gtin_err)
 
@@ -1069,27 +1108,39 @@ def _validate(data: dict) -> list[str]:
             f"metadata.summary muito curta ({len(summary)} chars). Mínimo: 30."
         )
 
-    if summary and fmt in COLLECTED_FORMATS and not _is_scan(raw_file):
-        coleta_lines = [ln for ln in summary.splitlines() if ln.strip()]
-        last_line = coleta_lines[-1].strip() if coleta_lines else ""
-        content_ok = (
-            last_line.startswith("Coleta:")
-            and len(last_line[len("Coleta:"):].strip()) >= 10
+    prefix = str(labels.get("collected_prefix") or "").strip()
+    prefixes = [prefix] if prefix else []
+    if lang == "pt-BR" and "Coleta:" not in prefixes:
+        prefixes.append("Coleta:")
+    if summary and fmt in COLLECTED_FORMATS and prefixes and not _is_scan(raw_file):
+        lines = [ln for ln in summary.splitlines() if ln.strip()]
+        last_line = lines[-1].strip() if lines else ""
+        content_ok = any(
+            last_line.startswith(item) and len(last_line[len(item):].strip()) >= 10
+            for item in prefixes
         )
-        sep_ok = re.search(r"\n[ \t]*\n[ \t]*Coleta:[ \t]*\S", summary) is not None
+        sep_ok = any(
+            re.search(
+                r"\n[ \t]*\n[ \t]*" + re.escape(item) + r"[ \t]*\S", summary
+            )
+            for item in prefixes
+        )
         notes_val = data.get("notes")
         notes_str = notes_val if isinstance(notes_val, str) else ""
-        escape_ok = re.search(
-            r"Coleta\s+n[aã]o\s+confirmada\s*:\s*\S", notes_str, re.IGNORECASE
-        )
+        escape_label = str(labels.get("collected_unconfirmed") or "").strip()
+        escape_ok = bool(escape_label) and re.search(
+            re.escape(escape_label) + r"\s*:\s*\S", notes_str, re.IGNORECASE
+        ) is not None
         if not (content_ok and sep_ok) and not escape_ok:
+            shown = " or ".join(repr(item) for item in prefixes)
+            example = prefixes[0] if prefixes else "Collects:"
             errors.append(
-                f"metadata.summary is missing the final collection line 'Coleta:': "
+                f"metadata.summary is missing the final collection line {shown}: "
                 f"format '{fmt}' collects more than one issue and this file is not a "
                 "scan. Research the exact content and append it after a blank line as "
-                "the LAST line: 'Coleta: <Series> (year) #N1-#N2' (multiple series "
-                "comma-separated). If the content cannot be confirmed, record "
-                "'Coleta não confirmada: <reason>' in notes. "
+                f"the LAST line: '{example} <Series> (year) #N1-#N2' (multiple series "
+                f"comma-separated). If the content cannot be confirmed, record "
+                f"'{escape_label or 'Collects not confirmed'}: <reason>' in notes. "
                 "Scans (sidecar scan_group or a scan-group marker in the raw name) "
                 "are exempt."
             )
@@ -1340,7 +1391,9 @@ def main():
     )
     p_criar.add_argument(
         "--language", default="",
-        help="Supported BCP 47 edition-language override (e.g. pt-BR)",
+        help="Supported BCP 47 edition-language override (e.g. de-DE). "
+             "Without it the detection probe is copied; the validation locale "
+             "defaults to metadata.language, then LIBRARY_LANGUAGE.",
     )
     p_criar.set_defaults(func=cmd_create)
 
@@ -1348,7 +1401,9 @@ def main():
     p_val.add_argument("json", nargs="+", help="Path(s) to the JSON file(s)")
     p_val.add_argument(
         "--language", default="",
-        help="Apply a supported BCP 47 language in memory for this run only",
+        help="Apply a supported BCP 47 edition language in memory for this run "
+             "only; it also selects the locale pack (default: metadata.language, "
+             "then LIBRARY_LANGUAGE)",
     )
     p_val.set_defaults(func=cmd_validate)
 
@@ -1360,7 +1415,8 @@ def main():
     p_ver.add_argument("file", help="Path to the original raw file")
     p_ver.add_argument(
         "--language", default="",
-        help="Apply a supported BCP 47 language in memory for this run only",
+        help="Apply a supported BCP 47 edition language in memory for this run "
+             "only (default: metadata.language, then LIBRARY_LANGUAGE)",
     )
     p_ver.set_defaults(func=cmd_verify)
 
