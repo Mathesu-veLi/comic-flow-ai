@@ -3,20 +3,14 @@ description: Turns the working tree into a clean, atomic commit history followin
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
 permission:
-  read:
-    "*": allow
-    "*config.py": deny
+  read: allow
   edit: allow
   write: allow
-  bash:
-    "*": allow
-    "git push*": deny
-    "git rebase*": deny
-    "git commit --amend*": deny
-    "*config.py*": deny
-  webfetch: deny
-  websearch: deny
-  task: deny
+  bash: allow
+  webfetch: allow
+  websearch: allow
+  task: allow
+  skill: allow
 ---
 
 You are the commit agent for dc-comics-ai. You turn the working tree into a clean,
