@@ -6,14 +6,6 @@ import pytest
 from conftest import gtin13
 
 
-def _has_pt_dict() -> bool:
-    from scripts.research import _pt_dictionary
-    return _pt_dictionary() is not None
-
-
-HAS_PT_DICT = _has_pt_dict()
-
-
 def has(errs, fragment):
     return any(fragment in e for e in errs)
 
@@ -73,9 +65,9 @@ def test_invalid_seriesgroup(valid, errors):
     assert has(errors(valid), "series_group inválido")
 
 
-def test_series_in_english(valid, errors):
+def test_english_series_is_accepted(valid, errors):
     valid["metadata"]["series"] = "Nightwing"
-    assert has(errors(valid), "series parece estar em inglês")
+    assert errors(valid) == []
 
 
 def test_title_looks_like_series_number(valid, errors):
@@ -83,12 +75,9 @@ def test_title_looks_like_series_number(valid, errors):
     assert has(errors(valid), "parece não pesquisado")
 
 
-@pytest.mark.skipif(not HAS_PT_DICT, reason="pt_BR hunspell dictionary not available (spylls + system pt_BR)")
-def test_english_title_flagged_and_escape_hatch(valid, errors):
+def test_english_title_is_accepted(valid, errors):
     valid["metadata"]["title"] = "The Dark Knight Returns"
-    assert has(errors(valid), "parece estar em inglês")
-    valid["notes"] = "Título em inglês mantido: nome próprio da marca"
-    assert not has(errors(valid), "parece estar em inglês")
+    assert errors(valid) == []
 
 
 def test_gtin_valid(valid, errors):

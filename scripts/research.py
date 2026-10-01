@@ -32,75 +32,11 @@ from scripts.constants import (
 
 _SERIES_NUMBER_PATTERN = re.compile(r"^.+\s#\d+$")
 
-_TITLE_EN_WORDS = frozenset("""
-about adventure adventures after again all always are at back been before beginning
-between but by can child children city could dark day dead down eight end evil first
-five for found four from had has have heart her here heroes his home house how in into
-is it its just last lost man men more must never next night nine not on one only our
-out over quest re-entry seven should six so still ten than their then there these they
-this those three times traveling two under up war was we were what when where who whose
-why with woman women would yet you your part power to will that
-""".split())
-
-_TITLE_PT_SIGNAL = frozenset("""
-de da do das dos em por com sem para que nao não uma um na nas nos ao aos os entre
-sobre ate até quem qual onde quando porque seu sua seus suas mais mas isso este esta
-estes estas parte capitulos capítulo conclusao conclusão epilogo epílogo anual
-""".split())
-
-_PT_DICTIONARY = None      # lazy: spylls takes ~4s to load, once per process
-_PT_DICTIONARY_TRIED = False
-
 
 def _schema_warning(message: str) -> None:
     """Report a schema conflict (both spellings differ) on stderr."""
     print(f"[AVISO] {message}", file=sys.stderr)
 
-
-def _pt_dictionary():
-    """pt_BR hunspell dictionary, or None when the system dict is unavailable.
-
-    A missing dictionary must skip this one check, never fail validation —
-    _run_validate turns an exception into a blocking error for every file.
-    """
-    global _PT_DICTIONARY, _PT_DICTIONARY_TRIED
-    if not _PT_DICTIONARY_TRIED:
-        _PT_DICTIONARY_TRIED = True
-        try:
-            from spylls.hunspell import Dictionary
-            _PT_DICTIONARY = Dictionary.from_system("pt_BR")
-        except Exception as e: # missing spylls / pt_BR.aff / pt_BR.dic
-            print(
-                f"[AVISO] dicionario pt_BR indisponivel — teste de idioma do "
-                f"title pulado: {type(e).__name__}: {e}",
-                file=sys.stderr,
-            )
-            _PT_DICTIONARY = None
-    return _PT_DICTIONARY
-
-
-def _title_looks_english(title: str) -> str | None:
-    """Return a reason when `title` looks like untranslated English, else None.
-
-    Rule: >= 50% of the words are unknown to the pt_BR dictionary, OR the title
-    carries English-only words while carrying no Portuguese signal at all.
-    An explicit `Título em inglês mantido:` note in `notes` is the documented
-    escape hatch for titles that really are English (proper nouns, brand names).
-    """
-    words = [w.casefold() for w in re.findall(r"[^\W\d_]+", title or "") if len(w) >= 2]
-    if not words:
-        return None
-    if _TITLE_PT_SIGNAL & set(words):
-        return None         # mixed PT/EN title: Portuguese wins, not a finding
-    dic = _pt_dictionary()
-    if dic is not None:
-        unknown = sum(1 for w in words if not dic.lookup(w))
-        if unknown / len(words) >= 0.5:
-            return f"{unknown}/{len(words)} palavras fora do dicionario pt_BR"
-    if _TITLE_EN_WORDS & set(words):
-        hit = sorted(_TITLE_EN_WORDS & set(words))
-        return f"palavras exclusivas do ingles: {', '.join(hit[:4])}"
-    return None
 
 _GTIN_EAN13 = re.compile(r"\d{13}")
 _GTIN_UPCA = re.compile(r"\d{12}")
@@ -1029,46 +965,12 @@ def _validate(data: dict) -> list[str]:
             f"Use '#{n:03d}' (3 dígitos)."
         )
 
-    _ENGLISH_SERIE_PATTERNS = [
-        (re.compile(r"\bGreen Lantern\b", re.IGNORECASE), "Lanterna Verde"),
-        (re.compile(r"\bNightwing\b", re.IGNORECASE), "Asa Noturna"),
-        (re.compile(r"\bBatman\b.*\bRobin\b.*\bYear One\b", re.IGNORECASE), "Batman e Robin - Ano Um"),
-        (re.compile(r"\bEmerald Dawn\b", re.IGNORECASE), "Amanhecer Esmeralda"),
-        (re.compile(r"\bSuperman\b.*\bYear One\b", re.IGNORECASE), "Superman - Ano Um"),
-        (re.compile(r"\bWonder Woman\b", re.IGNORECASE), "Mulher Maravilha"),
-    ]
-    series = _s(meta, "series")
-    for pattern, suggestion in _ENGLISH_SERIE_PATTERNS:
-        if pattern.search(series):
-            errors.append(
-                f"metadata.series parece estar em inglês: '{series}'. "
-                f"Use o título em português (ex: contém '{suggestion}'). "
-                "Verifique em guiadosquadrinhos.com o título brasileiro oficial."
-            )
-            break
-
     title = _s(meta, "title")
     if _SERIES_NUMBER_PATTERN.match(title):
         errors.append(
             f"metadata.title parece não pesquisado: '{title}'. "
             "Deve ser o título individual da edição, não 'Serie #N'."
         )
-
-    if title:
-        notes_val = data.get("notes")
-        notes = notes_val if isinstance(notes_val, str) else ""
-        mantido = "título em inglês mantido" in notes.casefold()
-        reason = None if mantido else _title_looks_english(title)
-        if reason:
-            errors.append(
-                f"metadata.title parece estar em inglês: '{title}' ({reason}). "
-                "Traduza para PT-BR: prefira o título impresso na capa/página de "
-                "título da edição, depois guiadosquadrinhos.com, e só então a "
-                "tradução fiel do original (docs/research-workflow.md, Step 2). "
-                "Registre o original em notes: \"Título original: '…'\". "
-                "Se o título for realmente inglês (nome próprio/marca), registre "
-                "em notes: \"Título em inglês mantido: '<motivo>'\"."
-            )
 
     publisher = _s(meta, "publisher")
     if publisher and publisher not in VALID_PUBLISHERS:
