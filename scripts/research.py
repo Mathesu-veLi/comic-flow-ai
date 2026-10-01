@@ -55,17 +55,16 @@ def _gtin_check_digit_ok(value: str) -> bool:
 
 
 def _gtin_error(value: str) -> str | None:
-    """Return an error message when the GTIN is unusable, else None."""
+    """Return an English error message when the GTIN is unusable, else None."""
     if not _GTIN_EAN13.fullmatch(value) and not _GTIN_UPCA.fullmatch(value):
         return (
-            f"metadata.gtin inválido: '{value}'. "
-            "Use EAN-13/ISBN-13 (13 dígitos) ou UPC-A (12 dígitos) — "
-            "sem zeros à esquerda, sem ISBN-10."
+            f"metadata.gtin invalid: '{value}'. Use EAN-13 (13 digits) or "
+            "UPC-A (12 digits) — no leading zeros, ISBN-10 is not accepted."
         )
     if not _gtin_check_digit_ok(value):
         return (
-            f"metadata.gtin com dígito verificador incorreto: '{value}'. "
-            "Confira novamente os dígitos do código de barras da edição."
+            f"metadata.gtin has an invalid check digit: '{value}'. "
+            "Re-check the digits printed with the edition's barcode."
         )
     return None
 
@@ -983,8 +982,8 @@ def _validate(data: dict) -> list[str]:
     publisher = _s(meta, "publisher")
     if publisher and publisher not in VALID_PUBLISHERS:
         errors.append(
-            f"metadata.publisher inválido: '{publisher}'. "
-            f"Valores aceitos: {sorted(VALID_PUBLISHERS)}"
+            f"metadata.publisher invalid: '{publisher}'. "
+            f"Accepted: {sorted(VALID_PUBLISHERS)}"
         )
 
     fmt = _s(meta, "format")
@@ -1085,15 +1084,14 @@ def _validate(data: dict) -> list[str]:
         )
         if not (content_ok and sep_ok) and not escape_ok:
             errors.append(
-                f"metadata.summary sem a linha final 'Coleta:' — formato "
-                f"'{fmt}' coleta mais de uma issue e este arquivo não é scan. "
-                "Pesquise o conteúdo exato (guiadosquadrinhos, página editorial, "
-                "sinopse da Amazon) e anexe, após linha em branco, como ÚLTIMA "
-                "linha: 'Coleta: <Série> (ano) #N1-#N2' (múltiplas séries "
-                "separadas por vírgula). Se o conteúdo não puder ser confirmado, "
-                "registre em notes: 'Coleta não confirmada: <motivo>'. "
-                "Scans (sidecar scan_group ou marcador de grupo no nome bruto) "
-                "são isentos desta linha."
+                f"metadata.summary is missing the final collection line 'Coleta:': "
+                f"format '{fmt}' collects more than one issue and this file is not a "
+                "scan. Research the exact content and append it after a blank line as "
+                "the LAST line: 'Coleta: <Series> (year) #N1-#N2' (multiple series "
+                "comma-separated). If the content cannot be confirmed, record "
+                "'Coleta não confirmada: <reason>' in notes. "
+                "Scans (sidecar scan_group or a scan-group marker in the raw name) "
+                "are exempt."
             )
 
     characters = _s(meta, "characters")

@@ -46,8 +46,8 @@ def test_filename_number_must_be_three_digits(valid, errors):
 
 
 def test_invalid_publisher(valid, errors):
-    valid["metadata"]["publisher"] = "Panini"
-    assert has(errors(valid), "publisher inválido")
+    valid["metadata"]["publisher"] = "Marvel"
+    assert has(errors(valid), "publisher invalid")
 
 
 def test_invalid_format(valid, errors):
@@ -88,12 +88,17 @@ def test_gtin_valid(valid, errors):
 def test_gtin_wrong_check_digit(valid, errors):
     good = gtin13("978855000000")
     valid["metadata"]["gtin"] = good[:-1] + str((int(good[-1]) + 1) % 10)
-    assert has(errors(valid), "dígito verificador incorreto")
+    assert has(errors(valid), "invalid check digit")
 
 
 def test_gtin_wrong_length(valid, errors):
     valid["metadata"]["gtin"] = "123"
-    assert has(errors(valid), "gtin inválido")
+    assert has(errors(valid), "gtin invalid")
+
+
+def test_gtin_rejects_isbn10(valid, errors):
+    valid["metadata"]["gtin"] = "0306406152"
+    assert has(errors(valid), "ISBN-10 is not accepted")
 
 
 def test_storyarc_canonical_ok(valid, errors):
@@ -141,32 +146,32 @@ def tpb(valid, summary=TPB_BODY, raw_file="Asa Noturna Vol 1 (2022).cbz"):
 
 
 def test_tpb_without_collection_line(valid, errors):
-    assert has(errors(tpb(valid)), "sem a linha final 'Coleta:'")
+    assert has(errors(tpb(valid)), "collection line")
 
 
 def test_tpb_with_collection_line(valid, errors):
     data = tpb(valid, TPB_BODY + "\n\nColeta: Asa Noturna (2016) #78-#83")
-    assert not has(errors(data), "Coleta")
+    assert not has(errors(data), "collection line")
 
 
 def test_tpb_collection_needs_blank_line(valid, errors):
     data = tpb(valid, TPB_BODY + "\nColeta: Asa Noturna (2016) #78-#83")
-    assert has(errors(data), "sem a linha final 'Coleta:'")
+    assert has(errors(data), "collection line")
 
 
 def test_tpb_collection_escape_in_notes(valid, errors):
     data = tpb(valid)
     data["notes"] = "Coleta não confirmada: editora não publica o sumário"
-    assert not has(errors(data), "Coleta")
+    assert not has(errors(data), "collection line")
 
 
 def test_tpb_scan_is_exempt(valid, errors):
     data = tpb(valid, raw_file="Asa Noturna Vol 1 (Darkseid Club).cbz")
-    assert not has(errors(data), "Coleta")
+    assert not has(errors(data), "collection line")
 
 
 def test_single_issue_never_needs_collection(valid, errors):
-    assert not has(errors(valid), "Coleta")
+    assert not has(errors(valid), "collection line")
 
 
 def test_tags_must_include_all_characters(valid, errors):
