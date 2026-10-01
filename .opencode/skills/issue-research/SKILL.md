@@ -1,18 +1,18 @@
 ---
 name: issue-research
-description: Field-by-field rules for researching ONE comic issue and filling its pesquisa.json (title, credits, summary, characters, tags, storyarc, publisher, gtin), validating it, and reporting. Load it first when acting as @issue-researcher.
+description: Field-by-field rules for researching ONE comic issue and filling its pesquisa.json (title, credits, summary, characters, tags, story_arc, publisher, gtin), validating it, and reporting. Load it first when acting as @issue-researcher.
 ---
 
 # Issue research — fill ONE pesquisa.json
 
-Everything below applies to **your single file only**. Never copy issue fields (title, credits, summary, characters, tags, mainchar, gtin, storyarc, seriesgroup, month, year, number) from another issue, from the series cache, or from a file you saw earlier.
+Everything below applies to **your single file only**. Never copy issue fields (title, credits, summary, characters, tags, mainchar, gtin, story_arc, series_group, month, year, number) from another issue, from the series cache, or from a file you saw earlier.
 
 **Everything you need is in ONE file: your BRIEF packet.** It carries `RAW_FILE`, `JSON_PATH`, `ISSUE_NUMBER_IN_FILENAME`, `SCAN_BY_FILENAME`, the cached `series_info` block, the wikitext cheat sheet and the cover sidecar — all inline. One `read` gets you every input. The wikitext cheat sheet already holds `StoryTitle1`, whether `Synopsis1` is written (+ its full text), credits, cover date, `Event` and the parsed `Appearing1` — **do not fetch or parse wikitext yourself**. A sheet marked `NOT USABLE` means: use `websearch` for that issue.
 
 ## Workflow
 
 1. `read` the BRIEF once. It inlines the cover sidecar, the `series_info` cache and the wikitext sheet — open no other input file (`COVER_MODE=sidecar`; with `none` there is no sidecar — see Missing vision).
-2. Take the **stable** series fields from the packet's `## series_info` block: `nucleo`, `personagem`, `serie`, `publisher`, `status`, `volume`, `year_end`, `format`, `oneshot`, `crossover` — copy them verbatim. If that block says `MISSING`, stop and report it — the orchestrator owns series-level research. `seriesgroup` is never in the cache: derive it per issue (see Field rules).
+2. Take the **stable** series fields from the packet's `## series_info` block: `nucleus`, `character`, `series`, `publisher`, `status`, `volume`, `year_end`, `format`, `one_shot`, `crossover` — copy them verbatim. If that block says `MISSING`, stop and report it — the orchestrator owns series-level research. `series_group` is never in the cache: derive it per issue (see Field rules).
 3. `./scripts/cli/create_json.sh --format <fmt> "<RAW_FILE>"` (skip if `JSON_PATH` already exists). Presets: `single-issue`, `annual`, `one-shot`, `tpb`, `hardcover`, `absolute`, `omnibus`, `graphic-novel`. Publisher is never pre-filled.
 4. **Write the whole JSON in ONE `write` call.** Compose every field first, then issue a single `write` that creates `JSON_PATH` with the complete object — never assemble it from a sequence of `edit`s (each extra call is latency and a chance to drift). Then `./scripts/cli/validate_json.sh "<JSON_PATH>"`; fix each error with one targeted `edit` and re-run until exit 0. Never skip validation.
 5. Reply with the result block (bottom). Do **not** convert — the orchestrator converts the whole batch.
@@ -21,71 +21,71 @@ Everything below applies to **your single file only**. Never copy issue fields (
 
 ```json
 {
-  "arquivo": "<basename do RAW_FILE>",
-  "fontes": { "creditos": ["<url>", "…"], "sinopse": ["<url>", "…"], "personagens": ["<url>", "…"] },
-  "metadados": {
-    "nucleo": null, "personagem": null, "serie": null,
-    "oneshot": false, "crossover": false,
+  "file": "<basename do RAW_FILE>",
+  "sources": { "credits": ["<url>", "…"], "synopsis": ["<url>", "…"], "characters": ["<url>", "…"] },
+  "metadata": {
+    "nucleus": null, "character": null, "series": null,
+    "one_shot": false, "crossover": false,
     "filename": "", "title": "", "number": "", "volume": "", "year_end": "",
     "year": "", "month": "", "publisher": "DC Comics", "format": "Single Issue",
-    "status": "Continuing", "seriesgroup": "",
-    "alternateseries": "", "alternatenumber": "",
-    "storyarc": "", "storyarcnumber": "", "summary": "",
+    "status": "Continuing", "series_group": "",
+    "alternate_series": "", "alternate_number": "",
+    "story_arc": "", "story_arc_number": "", "summary": "",
     "writer": "", "penciller": "", "inker": "", "colorist": "", "letterer": "",
     "characters": "", "tags": "", "mainchar": "", "gtin": ""
   },
-  "notas": ""
+  "notes": ""
 }
 ```
 
-- **`fontes` is mandatory and is a dict of URL lists — exactly three keys**: `creditos`, `sinopse`, `personagens`. Each value is a list of source URLs (strings). **At least one URL in total** or the validator errors with `fontes: pelo menos uma URL é obrigatória.` Put the fandom page under `creditos` and `sinopse`, plus whichever page you actually used for characters.
-- **`year_end`** — required, 4 digits and ≥ `volume`, when `status` is `Ended` **and** `oneshot` is false; `""` when `status` is `Continuing`. It comes from `series_info`; if the block omits it, research the series' last issue year once and record the source in `notas`.
+- **`sources` is mandatory and is a dict of URL lists — exactly three keys**: `credits`, `synopsis`, `characters`. Each value is a list of source URLs (strings). **At least one URL in total** or the validator errors with `sources: pelo menos uma URL é obrigatória.` Put the fandom page under `credits` and `synopsis`, plus whichever page you actually used for characters.
+- **`year_end`** — required, 4 digits and ≥ `volume`, when `status` is `Ended` **and** `one_shot` is false; `""` when `status` is `Continuing`. It comes from `series_info`; if the block omits it, research the series' last issue year once and record the source in `notes`.
 - **`status`** — only `Continuing` or `Ended`; from `series_info`, never guessed.
-- **`nucleo` / `personagem`** — `nucleo` is a team/lane key (`Lanternas`, `Batman`, …) or `null`; a solo character gets `nucleo: null` + `personagem` set. Both come verbatim from `series_info`.
+- **`nucleus` / `character`** — `nucleus` is a team/lane key (`Lanternas`, `Batman`, …) or `null`; a solo character gets `nucleus: null` + `character` set. Both come verbatim from `series_info`.
 - **`mainchar`** — the **codename** (not the real name): `"Batman"`, `"Lanterna Verde"`, `"Liga da Justiça"`.
-- **`notas`** — free text; every escape hatch (`Título original: '…'`, `Título em inglês mantido: '…'`, `Coleta não confirmada: …`, scan watermark, synthesized summary) is recorded here.
+- **`notes`** — free text; every escape hatch (`Título original: '…'`, `Título em inglês mantido: '…'`, `Coleta não confirmada: …`, scan watermark, synthesized summary) is recorded here.
 
 ## Missing vision (`COVER_MODE=none`)
-No sidecar exists because the model cannot see images. Take title from `StoryTitle1` (translated), scan group from filename markers only, `gtin: ""`, and write `Capa não inspecionada: modelo sem visão` in `notas`. Never try OCR or any other workaround.
+No sidecar exists because the model cannot see images. Take title from `StoryTitle1` (translated), scan group from filename markers only, `gtin: ""`, and write `Capa não inspecionada: modelo sem visão` in `notes`. Never try OCR or any other workaround.
 
 ## Field rules
 
-- `title` — PT-BR only (never `"Série #N"`, never English). Priority: (1) title from the cover sidecar (`COVER_MODE=sidecar`; with `none` skip to 2), (2) translate fandom `StoryTitle1` + `Título original: '…'` in `notas`. Never use OCR to "see" an image.
+- `title` — PT-BR only (never `"Série #N"`, never English). Priority: (1) title from the cover sidecar (`COVER_MODE=sidecar`; with `none` skip to 2), (2) translate fandom `StoryTitle1` + `Título original: '…'` in `notes`. Never use OCR to "see" an image.
 - `writer`, `penciller`, `inker`, `colorist`, `letterer` — from the wikitext cheat sheet (`Writer1_1`, `Penciler1_1`, `Inker1_1`, `Colorist1_1`, `Letterer1_1`); verify only if missing.
 - `summary` — ≥ 30 chars, Portuguese, from a real source. Source priority:
   1. fandom `Synopsis1` (translate; do not invent) — but only when it is actually written;
-  2. a `websearch` recap/review of that exact issue (comicbookrevolution / thebatmanuniverse / batman-on-film …) — label it in `notas` as synthesized from reviews;
-  3. dcuguide "Solicitation" as a last resort, explicitly marked as solicitation in `notas`. dcuguide usually carries `Synopsis Needed` and is **not** a synopsis source.
-  - **Collected formats (TPB, Hardcover, Omnibus, Absolute, Graphic Novel):** end `summary` with a blank line + last line `Coleta: <Série> (ano) #N1-#N2` (multiple series comma-separated) stating what the volume collects — research the content first (guiadosquadrinhos / editorial page / Amazon synopsis of that volume; never invent); unconfirmable → `Coleta não confirmada: <motivo>` in `notas`.
+  2. a `websearch` recap/review of that exact issue (comicbookrevolution / thebatmanuniverse / batman-on-film …) — label it in `notes` as synthesized from reviews;
+  3. dcuguide "Solicitation" as a last resort, explicitly marked as solicitation in `notes`. dcuguide usually carries `Synopsis Needed` and is **not** a synopsis source.
+  - **Collected formats (TPB, Hardcover, Omnibus, Absolute, Graphic Novel):** end `summary` with a blank line + last line `Coleta: <Série> (ano) #N1-#N2` (multiple series comma-separated) stating what the volume collects — research the content first (guiadosquadrinhos / editorial page / Amazon synopsis of that volume; never invent); unconfirmable → `Coleta não confirmada: <motivo>` in `notes`.
     - When the packet's `## WIKITEXT_SHEET` starts with `# Coleta —` it already holds every collected issue's number, title, credits and date: derive `Coleta:` from it first and only search the web to confirm the range's edges. No coleta sheet → websearch the volume's contents.
   - **Scans are exempt** (sidecar `scan_group` / marker in the raw filename; invariant: every scan carries `publisher: "DC Comics"`).
   - `validate_json.sh` blocks a collected non-scan summary without the line.
 - `characters` — real names only from `Appearing1` (strip codenames like Green Lantern / Lanterna Verde / Arsenal — those go to `tags`/`mainchar`).
 - `tags` — must include every character (case-insensitive) plus codenames, locations, items.
   - **Never put in `tags`:** the issue's own title, a story-arc name, an EVENT name (PT canonical, English original or alias), or an ERA name (e.g. `A Noite dos Homens-Monstro`, `Zero Hour`, `Year of the Villain: Doom Rising`, `Renascimento`, `Dawn of DC`).
-  - Why: tags are for bulk-searchable entities (people, teams, places, concepts), not for titles, events or eras — titles belong in `title` (+ `Título original` in `notas`), events in `storyarc`, eras already in `seriesgroup`.
+  - Why: tags are for bulk-searchable entities (people, teams, places, concepts), not for titles, events or eras — titles belong in `title` (+ `Título original` in `notes`), events in `story_arc`, eras already in `series_group`.
   - **`tags` deny-list — never put these in `tags`, in any spelling:**
-    - **every event name**: all `storyarc` registry values listed below, their aliases, the `Evento DC: <X>` form, and these major events that are *not* in the `storyarc` registry — `Emerald Twilight`, `Emerald Knights`, `Brightest Day`, `Blackest Night`, `Sinestro Corps War`, `War of the Light`, `Knightfall`, `Knight Terrors`, `Dark Crisis`, `Dark Nights: Metal`, `Dark Nights: Death Metal`, `Year of the Villain`, `Flashpoint`, `Infinite Crisis`, `Final Crisis`, `The Final Night`, `Reign of the Supermen!`, `No Man's Land`, `Zero Hour`, `Dark Web`, `Fear State`, `Gang War`, `Shadow War`, `Beast World`, `Lazarus Planet`.
+    - **every event name**: all `story_arc` registry values listed below, their aliases, the `Evento DC: <X>` form, and these major events that are *not* in the `story_arc` registry — `Emerald Twilight`, `Emerald Knights`, `Brightest Day`, `Blackest Night`, `Sinestro Corps War`, `War of the Light`, `Knightfall`, `Knight Terrors`, `Dark Crisis`, `Dark Nights: Metal`, `Dark Nights: Death Metal`, `Year of the Villain`, `Flashpoint`, `Infinite Crisis`, `Final Crisis`, `The Final Night`, `Reign of the Supermen!`, `No Man's Land`, `Zero Hour`, `Dark Web`, `Fear State`, `Gang War`, `Shadow War`, `Beast World`, `Lazarus Planet`.
     - **every era name and its aliases**: `Renascimento`, `DC Rebirth`, `Rebirth`, `Dawn of DC`, `Alvorecer DC`, `Fronteira Infinita`, `Infinite Frontier`, `Os Novos 52`, `Novos 52`, `The New 52`, `New 52`, `Pré-Crisis`, `Pre-Crisis`, `Pós-Crise`, `Post-Crisis`, `DC All In`, `DC All-In`, `All In`, `Absolute Universe`, `Elseworlds / Black Label`, `Elseworlds`, `Black Label`, `Saga do Batman`.
     - the issue's own title, and any story-arc name.
     - Matching is case-insensitive and treats `&`/`and`/hyphens as equal — so `Pré Crise`, `pré-crisis` and `Pós-Crise` are all rejected. When in doubt, leave it out: a missing tag is free, a denied one is a validation error.
-- `storyarc` — **only multi-series events** (must span ≥2 series — the Komga reading-list use case):
-  1. single-series arcs and solo character arcs → always `""` (note them in `notas` instead);
+- `story_arc` — **only multi-series events** (must span ≥2 series — the Komga reading-list use case):
+  1. single-series arcs and solo character arcs → always `""` (note them in `notes` instead);
   2. fill even if only our series is downloaded, but only when you have the real event name + source;
   3. the value must be **byte-identical** across every issue of the event;
   4. PT-BR when an established name exists (e.g. `Hora Zero`, `Contágio`), otherwise the English original (e.g. `Genesis`, `Day of Judgment`);
   5. no prefixes (`Evento DC:`, `Batman:`);
-  6. put the original English name + source in `notas`;
+  6. put the original English name + source in `notes`;
   7. **never invent** — if unsure, `""`. Collected editions (TPB/Omnibus/GN) that are the event's content on disk **also qualify** — reading-list completeness (e.g. the *Zero Hora* TPB, *Flash de Dois Mundos* #123, *Lanterna Verde* #040);
   8. **a tie-in that is its own series** — its `Series` name already contains the event name (e.g. `Terrores dos Cavaleiros: Asa Noturna`) → always `""`: the series folder already groups it and a reading list mirroring a single series is noise (overrides rule 2; that rule is for tie-ins inside *regular* series).
-  - **`storyarc` may only be one of these values, or `""`.** Any other string is a validation error (unknown value, or an alias that maps to one of these). These are the only multi-series events the registry knows — if your event is not here, it is not a registered `storyarc`: leave `""` and put the name in `notas`:
+  - **`story_arc` may only be one of these values, or `""`.** Any other string is a validation error (unknown value, or an alias that maps to one of these). These are the only multi-series events the registry knows — if your event is not here, it is not a registered `story_arc`: leave `""` and put the name in `notes`:
 
     `Hora Zero` · `Crise nas Infinitas Terras` · `Armageddon 2001` · `Terra de Ninguém` · `Contágio` · `O Legado do Demônio` · `Reino dos Supermen` · `Genesis` · `Day of Judgment` · `Joker's Last Laugh` · `Black Circle: Urban Knights` · `Justice League: Breakdowns` · `Gorilla Warfare` · `Capital Punishment` · `The Siege of the Zi Charam` · `Underworld Unleashed` · `The Final Night` · `Hard-Traveling Heroes: The Next Generation` · `DCU: Trinity` · `A Noite dos Homens-Monstro` · `Resistência Gotham` · `Ano do Vilão` · `Estado de Medo` · `Os Melhores Filhos do Mundo` · `Terrores dos Cavaleiros`
 
     Rejecting aliases and adding a new canonical name is the owner's job — you only use the list above.
 - `month` — no zero-pad; `filename` = `Lanterna Verde #NNN`.
 - `publisher` — from the cover sidecar when clear (DC / Panini / Eaglemoss / Editora Abril); if scan-group scan → original US publisher via fandom research; cross-check `series_info` cache for homogeneous series batches.
-- `seriesgroup` — the era of **this issue's original content**, from its publication date. Closed list:
+- `series_group` — the era of **this issue's original content**, from its publication date. Closed list:
 
   | value | era |
   |---|---|
@@ -109,14 +109,14 @@ No sidecar exists because the model cannot see images. Take title from `StoryTit
   - Fill only on exact edition match (series + number + year); else `""`. A wrong GTIN is worse than no GTIN.
 - **`scan_group`** — the watermark seen on the cover (Darkseid Club, HQsOnline, GibiHQ, Os Impossíveis, Zona Fantasma, Bau-SQ, …), from the sidecar (or the raw filename marker when the sidecar is empty):
   - A scan has no trackable product → `gtin: ""` and `publisher: "DC Comics"` (the original US publisher), always.
-  - The scan group goes **only in `notas`** — never in the CBZ filename, never in `tags`.
+  - The scan group goes **only in `notes`** — never in the CBZ filename, never in `tags`.
 
 ## cover_lookup (last resort only)
 Not used by default (prior batches returned `confidence=none` on GibiHQ/Os Impossíveis scans). Only when title/publisher cannot be found anywhere else: run `./scripts/cli/cover_lookup.sh preflight` once; if `"any": false`, never call it; stop after 2 consecutive `confidence: "none"` in the same series/scan group.
 
 ## Research rules
 - **Never invent data** — a field not found in one of the allowed sources stays empty.
-- **Allowed sources** (only these; anything else → empty field or a gap note in `notas`):
+- **Allowed sources** (only these; anything else → empty field or a gap note in `notes`):
 
   | domain | use for |
   |---|---|
@@ -135,9 +135,9 @@ Not used by default (prior batches returned `confidence=none` on GibiHQ/Os Impos
 
 ## More constraints
 - `series` field and folder names must be in Portuguese when an official Brazilian title exists
-- `title` must be in Portuguese — priority: (1) title from the cover sidecar, (2) translate from dc.fandom `StoryTitle1` + record `Título original: '…'` in `notas` — never `"Série #N"`, never English.
-  - **`validate_json.sh` enforces this** (English-only words / ≥50% of the words outside the pt_BR dictionary ⇒ exit 1, batch blocked); the only escape for a title that really is English (proper noun/brand) is `Título em inglês mantido: '<motivo>'` in `notas`.
-  - Fallback when `StoryTitle1` is empty (routine for annuals/specials): use the official DC solicitation headline (dc.com / previewsworld.com / CBR solicit — one search per series, not per issue — the orchestrator may already have noted it), translate it to PT-BR and record `Título oficial da solicitação: '…'` in `notas`; never invent one and never OCR it off the cover.
+- `title` must be in Portuguese — priority: (1) title from the cover sidecar, (2) translate from dc.fandom `StoryTitle1` + record `Título original: '…'` in `notes` — never `"Série #N"`, never English.
+  - **`validate_json.sh` enforces this** (English-only words / ≥50% of the words outside the pt_BR dictionary ⇒ exit 1, batch blocked); the only escape for a title that really is English (proper noun/brand) is `Título em inglês mantido: '<motivo>'` in `notes`.
+  - Fallback when `StoryTitle1` is empty (routine for annuals/specials): use the official DC solicitation headline (dc.com / previewsworld.com / CBR solicit — one search per series, not per issue — the orchestrator may already have noted it), translate it to PT-BR and record `Título oficial da solicitação: '…'` in `notes`; never invent one and never OCR it off the cover.
 - CBZ filenames must not contain scan group markers (ZonaFantasma, HQsOnline, etc.)
 - Cross-file consistency (same series with divergent `volume`/`year_end`/`status`, duplicate `filename`, …) is checked **by the orchestrator** over the whole batch via `convert_batch.sh`. Keep the stable series fields exactly as `series_info` gives them, so your JSON agrees with your siblings'.
 
