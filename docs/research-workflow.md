@@ -88,17 +88,17 @@ Key decisions at this step:
 
 Where to look: the "Publication Dates" line on comics.org / dc.fandom.com series page, or the last issue's entry on Comic Vine.
 
-### `metadata.series` — always in Portuguese
+### `metadata.series` — canonical series name
 
-`metadata.series` must be the **Portuguese title** of the series, not the English original. Research the Brazilian title via `guiadosquadrinhos.com` or the Panini/DC Brasil publication.
+`metadata.series` is the canonical series display name: the published localized name when one exists, otherwise the original published name. In a pt-BR library that means the Brazilian title (the table below shows the current library's cases); in an en-US or de-DE library it means the published English or German name. **Never machine-translate a series name.**
 
-| Wrong | Correct |
-|-------|---------|
+| Wrong | Correct (pt-BR library) |
+|-------|-------------------------|
 | `"Green Lantern: Emerald Dawn"` | `"Lanterna Verde - Amanhecer Esmeralda"` |
 | `"Green Lantern: Emerald Dawn II"` | `"Lanterna Verde - Amanhecer Esmeralda II"` |
 | `"Nightwing"` | `"Asa Noturna"` |
 
-If the work has no official Brazilian release and was only distributed as a fan scan, use the original English title.
+If the work has no official release in the library language and was only distributed as a fan scan, use the original published title.
 
 ### `filename` — standardized output name
 
@@ -144,29 +144,28 @@ Example for *Lanterna Verde - DC Deluxe*:
 
 Goal: fill `title`, `writer`, `penciller`, `inker`, `colorist`, `letterer`.
 
-**`title` must be the individual story title in Portuguese (PT-BR), not `"Series #N"` and not the English original.**
+**`title` must be the individual story title in the metadata language (`LIBRARY_LANGUAGE`, or `metadata.language` when `METADATA_MODE=edition`), not `"Series #N"` and not a machine translation.**
 
 Sources for `title` (in order of preference):
 1. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json` → `title`), written by @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it. You never re-read the image: researchers do not look at covers.
-2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate to PT-BR and record the English original in `notes` as `Título original: '…'`. Interior pages carry no printed story title — never open the raw hunting for one.
-3. **guiadosquadrinhos.com** — official PT-BR title for Brazilian editions.
-4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful PT-BR rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notes`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `metadata.story_arc` empty unless a named arc really exists — never invent one to fill `title`.
+2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate it faithfully to the metadata language and record the original in `notes` as `Título original: '…'`. Interior pages carry no printed story title — never open the raw hunting for one.
+3. **The market's edition page** (guiadosquadrinhos.com for pt-BR, panini.de for de-DE, dc.com for en-US) — the published localized title for Brazilian/German/English editions.
+4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notes`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `metadata.story_arc` empty unless a named arc really exists — never invent one to fill `title`.
 
 Rules:
-- Never leave `title` in English when a Portuguese form exists (translated splash, official BR edition, or a faithful translation of the original).
-- **Enforced:** `validate_json.sh` rejects an untranslated `title` (English-only words, or ≥50% of the words outside the pt_BR dictionary) and the batch cannot convert until it is fixed. The only escape hatch for a title that genuinely is English (proper noun, brand, untranslatable arc name) is this note in `notes`: `Título em inglês mantido: '<motivo>'`.
-- Keep series/arc chapter markers in Portuguese (`Parte 1`, `Capítulo Um`), not `Part 1` / `Chapter One`.
+- Never machine-translate a title. Use the published localized title when one exists; otherwise a faithful translation made by the researcher from the issue's own sources.
+- Keep chapter markers in the metadata language (`Parte 1` / `Part 1` / `Teil 1`).
 - `writer` contains only writers. Never mix with pencillers.
 - If credits are not found after checking both sources, leave fields empty. Never invent credits.
 
 ---
 
-## Step 3 — Synopsis in Portuguese
+## Step 3 — Synopsis in the metadata language
 
-Goal: fill `summary` (≥ 30 characters, in PT-BR, from a real source).
+Goal: fill `summary` (≥ 30 characters, in the metadata language, from a real source).
 
 Sources (in order of preference):
-1. **guiadosquadrinhos.com** — PT-BR synopses for Brazilian editions. Direct fetch returns HTTP 403 → read it through `websearch` snippets.
+1. **The edition market's site** — guiadosquadrinhos.com (pt-BR), panini.de (de-DE), dc.com (en-US): localized synopses for that market's editions. Direct fetch of guiadosquadrinhos/amazon returns HTTP 403 → read it through `websearch` snippets.
 2. **dc.fandom.com/pt** — Portuguese-language DC wiki.
 3. **dc.fandom.com/wiki** — English `Synopsis1`; translate to Portuguese and label it as translated in `notes`. When `Synopsis1` is empty (pages marked "Summary Needed" — common), go to 4.
    **Parsing trap:** `Synopsis1` is a wiki template parameter — its value often starts on the line *after* `| Synopsis1 =` and runs to the next `|`. Always parse with a multi-line match (until the next `|` key); a one-line `grep` returns empty and would wrongly send you to source 4.
@@ -174,15 +173,17 @@ Sources (in order of preference):
 
 **Not a synopsis source: dcuguide.com** — it carries `Synopsis Needed` for most issues. Its `Solicitation` is a teaser, usable only as a last resort and must be marked as solicitation in `notes`.
 
-For collected formats (**TPB, Hardcover, Omnibus, Absolute, Graphic Novel**): after the synopsis, add a **blank line** and then the **last line** of `summary`:
+For collected formats (**TPB, Hardcover, Omnibus, Absolute, Graphic Novel**): after the synopsis, add a **blank line** and then the **last line** of `summary`, using the active locale pack's collected prefix:
 
 ```
-Coleta: <Série original> (ano) #N1-#N2
+Coleta: <Série original> (ano) #N1-#N2        (pt-BR)
+Collects: <Series> (year) #N1-#N2             (en-US)
+Enthält: <Serie> (Jahr) #N1-#N2               (de-DE)
 ```
 
-Multiple series comma-separated (`Coleta: Green Lantern (1960) #76-#80, The Flash (1959) #217-#219`); the first entry carries `#N1` when issues are involved — the TPB `number` ordering (Step 1) parses it. **Research the collected content first, never invent it**: (1) guiadosquadrinhos.com (403 → `websearch` snippets), (2) the volume's editorial page (Panini/Eaglemoss/DC), (3) the Amazon/product synopsis of that exact volume (`websearch`), (4) fandom/League of Comic Geeks contents list. If the exact content still cannot be confirmed, register in `notes`: `Coleta não confirmada: <motivo>`.
+Multiple series comma-separated (`Coleta: Green Lantern (1960) #76-#80, The Flash (1959) #217-#219`); the first entry carries `#N1` when issues are involved — the TPB `number` ordering (Step 1) parses it. **Research the collected content first, never invent it**: (1) the market's edition site (guiadosquadrinhos.com / panini.de / dc.com; 403 → `websearch` snippets), (2) the volume's editorial page (Panini/Eaglemoss/DC), (3) the Amazon/product synopsis of that exact volume (`websearch`), (4) fandom/League of Comic Geeks contents list. If the exact content still cannot be confirmed, register in `notes` the pack's unconfirmed label: `Coleta não confirmada: <motivo>`, `Collects not confirmed: <reason>` or `Enthält nicht bestätigt: <Grund>`.
 
-**Scans are exempt** — a scan is a rip of a foreign edition; detection is the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename (invariant: every scan carries `publisher: "DC Comics"`, the original US publisher — a Brazilian publisher proves non-scan, `DC Comics` alone proves nothing). **`validate_json.sh` enforces the line**: a collected, non-scan summary without `Coleta:` (and without the escape nota) blocks validation and conversion.
+**Scans are exempt** — a scan is a rip of a foreign edition; detection is the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename (invariant: every scan carries `publisher: "DC Comics"`, the original US publisher — a Brazilian publisher proves non-scan, `DC Comics` alone proves nothing). **`validate_json.sh` enforces the line for the active locale**: a collected, non-scan summary without the locale prefix (and without the escape note) blocks validation and conversion.
 
 Never leave `summary` empty. Never use a summary shorter than 30 characters.
 
@@ -288,13 +289,14 @@ Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **or
 Before calling `research.py validate`, verify:
 
 - [ ] `filename` follows the standardized pattern (`Serie #NNN`, zero-padded, no scan group names, no original filename fragments)
-- [ ] `metadata.series` is in Portuguese (not the English original title)
-- [ ] `title` is the real story title in Portuguese (not `"Series #N"`, not left in English)
-- [ ] `summary` is in Portuguese, ≥ 30 characters, from a real source
+- [ ] `metadata.series` is the canonical series name (published localized name, otherwise the original published name)
+- [ ] `title` is the real story title in the metadata language (not `"Series #N"`, not a machine translation)
+- [ ] `summary` is in the metadata language, ≥ 30 characters, from a real source
+- [ ] `metadata.language` holds the edition language (`en-US`, `pt-BR`, `de-DE`) and is copied from `LANGUAGE`/the detection block
 - [ ] `writer` contains only writers
 - [ ] `volume` is the year of the series' first issue (not this issue's year)
 - [ ] `year` is this specific issue's publication year
-- [ ] `publisher` is from the closed list
+- [ ] `publisher` is a canonical name from the edition market's locale pack (or an accepted alias)
 - [ ] `format` is from the closed list and in English
 - [ ] `status` is `"Continuing"` or `"Ended"`
 - [ ] `year_end` is set (4 digits, >= `volume`) when `status` is `"Ended"` and `metadata.one_shot` is false; empty when `"Continuing"`
@@ -366,4 +368,4 @@ Tanto o `name` no `series.json` quanto o nome da pasta devem estar em português
 | leagueofcomicgeeks.com | US UPC/barcode — **currently HTTP 403**; use `websearch` snippets |
 | comicvine.gamespot.com | US barcode field — **currently HTTP 403**; use `websearch` snippets |
 
-**Never invent data.** If a field cannot be found in any of the above sources, leave it empty.
+**Never invent data.** If a field cannot be found in any of the above sources, leave it empty. Each locale pack (`locales/<tag>.json` → `research_sources`) lists the domains that are useful for its market; when a market has weak sources, research from English sources and record `Source language: en-US — no <language> source found.` in `notes`.
