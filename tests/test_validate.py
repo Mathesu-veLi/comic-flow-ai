@@ -193,3 +193,20 @@ def test_tags_must_not_hold_era_names(valid, errors):
 def test_tags_must_not_hold_issue_title(valid, errors):
     valid["metadata"]["tags"] += ", Um Dia Ruim"
     assert has(errors(valid), "contém o título da edição")
+
+
+def test_non_latin_text_is_not_mojibake(valid, errors):
+    valid["metadata"]["title"] = "夜の騎士"
+    valid["metadata"]["summary"] = "ディック・グレイソンはブルードヘイブンの街で古い敵と対峙する。"
+    valid["notes"] = "Бэтмен и Найтвинг: источник en-US."
+    assert not has(errors(valid), "mojibake")
+
+
+def test_utf8_as_latin1_mojibake_is_flagged(valid, errors):
+    valid["metadata"]["summary"] = "Dick Grayson enfrenta FranÃ§ois nas ruas de Bludhaven."
+    assert has(errors(valid), "mojibake")
+
+
+def test_replacement_character_is_flagged(valid, errors):
+    valid["metadata"]["summary"] = "Dick Grayson enfrenta um inimigo \ufffd nas ruas."
+    assert has(errors(valid), "mojibake")

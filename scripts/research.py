@@ -858,9 +858,12 @@ def _s(meta: dict, field: str) -> str:
     return ""
 
 
-_NON_LATIN_RE = re.compile(
-    r"[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF"
-    r"\uFF00-\uFFEF\uFFFD\U00020000-\U0003134F]"
+_MOJIBAKE_RE = re.compile(
+    r"\uFFFD"
+    r"|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]"
+    r"|[ÃÂ][\u0080-\u00BF]"
+    r"|â€[\u0080-\u00BF\u2018-\u2122]"
+    r"|ï»¿"
 )
 
 _TEXT_FIELDS = (
@@ -897,26 +900,31 @@ def _is_scan(raw_file: str) -> bool:
 
 
 def _mojibake_errors(meta: dict, data: dict) -> list[str]:
-    """Flag non-Latin script inside reader-visible text fields."""
+    """Flag replacement characters, control characters and obvious mojibake.
+
+    Script-neutral: valid CJK, Cyrillic, Greek or Arabic text is not corruption.
+    Script-specific tokenization and transliteration rules are future work
+    (docs/architecture/language-and-schema.md, section 7).
+    """
     errors = []
     for field in _TEXT_FIELDS:
         text = _s(meta, field)
         if not text:
             continue
-        bad = sorted(set(_NON_LATIN_RE.findall(text)))
+        bad = sorted(set(_MOJIBAKE_RE.findall(text)))
         if bad:
             errors.append(
-                f"metadata.{field} contém caracteres não-latinos/mojibake: "
-                f"'{''.join(bad[:8])}' ({len(bad)} distinto(s)). "
-                "Escreva o texto em PT-BR (ex.: '蝙蝠侠' → 'Batman')."
+                f"metadata.{field} contains U+FFFD, control characters or mojibake: "
+                f"'{''.join(bad[:8])}' ({len(bad)} distinct). "
+                "Re-encode the text as UTF-8."
             )
     notes = data.get("notes")
     if isinstance(notes, str) and notes.strip():
-        bad = sorted(set(_NON_LATIN_RE.findall(notes)))
+        bad = sorted(set(_MOJIBAKE_RE.findall(notes)))
         if bad:
             errors.append(
-                f"notes contém caracteres não-latinos/mojibake: "
-                f"'{''.join(bad[:8])}' ({len(bad)} distinto(s))."
+                f"notes contains U+FFFD, control characters or mojibake: "
+                f"'{''.join(bad[:8])}' ({len(bad)} distinct)."
             )
     return errors
 
