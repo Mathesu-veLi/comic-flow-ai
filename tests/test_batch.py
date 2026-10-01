@@ -245,3 +245,19 @@ def test_extract_pdf_rasterizes_at_300dpi(tmp_path, monkeypatch):
     logger = types.SimpleNamespace(step=lambda *a, **k: None, info=lambda *a, **k: None)
     pages = process_cbz._extract_pdf("x.pdf", str(tmp_path), logger)
     assert calls["dpi"] == 300 and len(pages) == 2
+
+
+def _comicinfo_language(meta):
+    from xml.etree import ElementTree as ET
+    from scripts import process_cbz
+    root = ET.fromstring(process_cbz.generate_comicinfo(meta, 3))
+    return root.findtext("LanguageISO")
+
+
+def test_comicinfo_languageiso_is_lowercase_bcp47():
+    assert _comicinfo_language({"language": "de-DE"}) == "de-de"
+    assert _comicinfo_language({"language": "en-US"}) == "en-us"
+
+
+def test_comicinfo_languageiso_falls_back_to_library_language():
+    assert _comicinfo_language({}) == "pt-br"
