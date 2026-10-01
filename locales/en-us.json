@@ -1,0 +1,48 @@
+{
+  "language": "en-US",
+  "tesseract": "eng",
+  "labels": {
+    "annual": "Annual",
+    "one_shot": "One-Shot",
+    "collected_prefix": "Collects:",
+    "collected_unconfirmed": "Collects not confirmed",
+    "unknown_language": "Unknown language"
+  },
+  "publishers": {
+    "canonical": [
+      "DC Comics",
+      "DC Black Label",
+      "DC Vertigo",
+      "DC Universe"
+    ],
+    "aliases": {
+      "DC": "DC Comics",
+      "DC Entertainment": "DC Comics",
+      "DC Comics Black Label": "DC Black Label",
+      "Vertigo": "DC Vertigo",
+      "DC Universe Comics": "DC Universe"
+    }
+  },
+  "gtin": {
+    "preferred": "ean13",
+    "accept": ["ean13", "upca"],
+    "reject": ["isbn10"],
+    "note": "EAN-13 (13 digits) or UPC-A (12 digits). ISBN-10 is not accepted."
+  },
+  "story_arcs": {},
+  "series_groups": {},
+  "skip_page_markers": [
+    "credits",
+    "advertisement",
+    "advertisements",
+    "letters page",
+    "scan"
+  ],
+  "research_sources": [
+    "dc.fandom.com",
+    "dc.com",
+    "leagueofcomicgeeks.com",
+    "comicvine.gamespot.com",
+    "comicbookherald.com"
+  ]
+}

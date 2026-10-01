@@ -1,0 +1,46 @@
+{
+  "language": "pt-BR",
+  "tesseract": "por",
+  "labels": {
+    "annual": "Anual",
+    "one_shot": "Edição única",
+    "collected_prefix": "Coleta:",
+    "collected_unconfirmed": "Coleta não confirmada",
+    "unknown_language": "Idioma desconhecido"
+  },
+  "publishers": {
+    "canonical": [
+      "DC Comics",
+      "Panini Comics",
+      "Eaglemoss Collections",
+      "Editora Abril"
+    ],
+    "aliases": {
+      "DC": "DC Comics",
+      "Panini": "Panini Comics",
+      "Editora Panini": "Panini Comics",
+      "Eaglemoss": "Eaglemoss Collections",
+      "Abril": "Editora Abril"
+    }
+  },
+  "gtin": {
+    "preferred": "ean13",
+    "accept": ["ean13", "upca"],
+    "reject": ["isbn10"],
+    "note": "EAN-13 (13 digits) or UPC-A (12 digits). ISBN-10 is not accepted."
+  },
+  "story_arcs": {},
+  "series_groups": {},
+  "skip_page_markers": [
+    "expediente",
+    "publicidade",
+    "anúncio",
+    "anuncio",
+    "scan"
+  ],
+  "research_sources": [
+    "dc.fandom.com",
+    "guiadosquadrinhos.com",
+    "panini.com.br"
+  ]
+}

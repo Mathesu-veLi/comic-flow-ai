@@ -1,0 +1,45 @@
+{
+  "language": "de-DE",
+  "tesseract": "deu",
+  "labels": {
+    "annual": "Jahresband",
+    "one_shot": "One-Shot",
+    "collected_prefix": "Enthält:",
+    "collected_unconfirmed": "Enthält nicht bestätigt",
+    "unknown_language": "Unbekannte Sprache"
+  },
+  "publishers": {
+    "canonical": [
+      "DC Comics",
+      "DC Black Label",
+      "Panini Deutschland",
+      "Panini Verlags GmbH"
+    ],
+    "aliases": {
+      "DC": "DC Comics",
+      "Panini": "Panini Verlags GmbH",
+      "Panini Comics": "Panini Verlags GmbH",
+      "Panini Verlag": "Panini Verlags GmbH"
+    }
+  },
+  "gtin": {
+    "preferred": "ean13",
+    "accept": ["ean13", "upca"],
+    "reject": ["isbn10"],
+    "note": "EAN-13 (13 digits) or UPC-A (12 digits). ISBN-10 is not accepted."
+  },
+  "story_arcs": {},
+  "series_groups": {},
+  "skip_page_markers": [
+    "impressum",
+    "werbung",
+    "anzeige",
+    "scan"
+  ],
+  "research_sources": [
+    "dc.fandom.com",
+    "panini.de",
+    "comicguide.de",
+    "comicvine.gamespot.com"
+  ]
+}
