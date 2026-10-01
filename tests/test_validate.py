@@ -62,7 +62,7 @@ def test_invalid_status(valid, errors):
 
 def test_invalid_seriesgroup(valid, errors):
     valid["metadata"]["series_group"] = "Era Inventada"
-    assert has(errors(valid), "series_group inválido")
+    assert has(errors(valid), "series_group is not in the SERIESGROUP_REGISTRY registry")
 
 
 def test_english_series_is_accepted(valid, errors):
@@ -108,12 +108,12 @@ def test_storyarc_canonical_ok(valid, errors):
 
 def test_storyarc_wrong_case(valid, errors):
     valid["metadata"]["story_arc"] = "hora zero"
-    assert has(errors(valid), "fora da grafia canônica")
+    assert has(errors(valid), "non-canonical spelling")
 
 
 def test_storyarc_unknown_event(valid, errors):
     valid["metadata"]["story_arc"] = "Arco Inventado"
-    assert has(errors(valid), "fora do registro STORYARC_EVENTS")
+    assert has(errors(valid), "STORYARC_EVENTS")
 
 
 def test_year_end_not_four_digits(valid, errors):

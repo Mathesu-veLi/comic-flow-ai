@@ -23,9 +23,12 @@ import scripts.router as router
 from scripts import config_compat, locales
 from scripts.schema import normalize_research
 from scripts.constants import (
-    VALID_FORMATS, VALID_SERIES_GROUPS, VALID_STATUS,
+    VALID_FORMATS, VALID_STATUS,
     COLLECTED_FORMATS,
-    Status, STORYARC_CANONICAL, STORYARC_ALIASES,
+    Status,
+    SERIESGROUP_IDS, SERIESGROUP_NAMES, SERIESGROUP_ALIASES_BY_ID,
+    STORYARC_IDS, STORYARC_NAMES, STORYARC_ALIASES_BY_ID,
+    story_arc_id, story_arc_name,
     EVENT_TAG_DENY, SERIESGROUP_TAG_DENY_SET,
 )
 
@@ -226,9 +229,11 @@ TEMPLATE = {
         "format":           "Single Issue",
         "status":           Status.CONTINUING.value,
         "series_group":     "",
+        "series_group_id":  "",
         "alternate_series": "",
         "alternate_number": "",
         "story_arc":        "",
+        "story_arc_id":     "",
         "story_arc_number": "",
         "summary":          "",
         "writer":           "",
@@ -541,11 +546,19 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
                     "(raw errado, renomeado ou já convertido)."
                 )
 
-    events = sorted({
-        _norm_key(_s(meta_of(d), "story_arc"))
-        for _p, d in items
-        if _s(meta_of(d), "story_arc")
-    })
+    events: dict[str, set] = {}
+    for _path, _data in items:
+        arc = _s(meta_of(_data), "story_arc")
+        if not arc:
+            continue
+        entry_id = story_arc_id(arc)
+        key = entry_id or _norm_key(arc)
+        variants = events.setdefault(key, set())
+        variants.add(_norm_key(arc))
+        if entry_id:
+            variants.update(
+                _norm_key(name) for name in STORYARC_NAMES[entry_id].values()
+            )
     if events:
         empties = []
         for path, data in items:
@@ -553,16 +566,24 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
             if _s(meta, "story_arc") or meta.get("one_shot"):
                 continue
             series_n = _norm_key(_s(meta, "series"))
-            if any(ev and (ev in series_n or series_n in ev) for ev in events):
+            if any(
+                ev and (ev in series_n or series_n in ev)
+                for variants in events.values()
+                for ev in variants
+            ):
                 continue
             empties.append(f"{os.path.basename(path)} ({_s(meta, 'series')})")
         if empties:
             shown = ", ".join(empties[:15])
             if len(empties) > 15:
                 shown += f" … e mais {len(empties) - 15}"
+            labels = sorted(
+                story_arc_name(key, "pt-BR") if key in STORYARC_NAMES else key
+                for key in events
+            )
             warnings.append(
                 f"{len(empties)} arquivo(s) com story_arc vazio num lote que já "
-                f"tem evento ({', '.join(events)}): {shown}. Se não for "
+                f"tem evento ({', '.join(labels)}): {shown}. Se não for "
                 "minissérie central do evento, preencha com o valor byte-idêntico (Step 7)."
             )
 
@@ -959,6 +980,98 @@ def _locale_for(meta: dict, language: str | None) -> dict:
     return locales.load_locale(config_compat.library_language())
 
 
+def _vocabulary_errors(
+    meta: dict,
+    field: str,
+    id_field: str,
+    ids: tuple,
+    names: dict,
+    aliases: dict,
+    languages: tuple,
+    registry: str,
+    hint: str = "",
+) -> list[str]:
+    """Validate a localized vocabulary value and its stable ID.
+
+    `languages` lists the accepted display languages, most canonical first (the
+    library language, then the artifact locale). A stable ID is always accepted.
+    The pt-BR names remain valid legacy input; an alias, a name from any other
+    language and a wrong-cased spelling are reported with the exact value to use.
+    """
+    errors: list[str] = []
+    value = _s(meta, field)
+    stored = _s(meta, id_field)
+    if stored and stored not in ids:
+        errors.append(
+            f"metadata.{id_field} is not a known stable ID: '{stored}'. "
+            f"Accepted IDs: {', '.join(ids)}."
+        )
+    if not value:
+        return errors
+
+    def display(entry_id: str, language: str) -> str:
+        entry = names.get(entry_id) or {}
+        return entry.get(language) or entry.get("pt-BR") or entry_id
+
+    def canonical(entry_id: str) -> str:
+        return display(entry_id, languages[0])
+
+    if value in ids:
+        if stored and stored != value:
+            errors.append(
+                f"metadata.{field} holds the stable ID '{value}' but "
+                f"metadata.{id_field} holds '{stored}'. Use the same ID in both fields."
+            )
+        return errors
+
+    for entry_id in ids:
+        accepted = {display(entry_id, language) for language in languages}
+        if value in accepted:
+            if stored and stored != entry_id:
+                errors.append(
+                    f"metadata.{field} = '{value}' is the {entry_id!r} value but "
+                    f"metadata.{id_field} is '{stored}'. Use the matching ID."
+                )
+            return errors
+
+    for entry_id in ids:
+        if value.casefold() == canonical(entry_id).casefold():
+            errors.append(
+                f"metadata.{field} has a non-canonical spelling: '{value}'. "
+                f"Use exactly '{canonical(entry_id)}' (stable ID '{entry_id}')."
+            )
+            return errors
+
+    for entry_id in ids:
+        accepted = {display(entry_id, language) for language in languages}
+        variants = [
+            name for name in (names.get(entry_id) or {}).values()
+            if name not in accepted
+        ]
+        variants.extend(aliases.get(entry_id) or ())
+        if any(
+            value == variant or value.casefold() == variant.casefold()
+            for variant in variants
+        ):
+            errors.append(
+                f"metadata.{field} is an alias or a name from another language: "
+                f"'{value}'. Use the {languages[0]} value "
+                f"'{canonical(entry_id)}' (stable ID '{entry_id}')."
+            )
+            return errors
+
+    shown = ", ".join(canonical(entry_id) for entry_id in ids)
+    message = (
+        f"metadata.{field} is not in the {registry} registry "
+        f"(scripts/constants.py): '{value}'. Accepted for {languages[0]}: {shown}. "
+        f"Stable IDs: {', '.join(ids)}."
+    )
+    if hint:
+        message = f"{message} {hint}"
+    errors.append(message)
+    return errors
+
+
 def _validate(data: dict, language: str | None = None) -> list[str]:
     data = normalize_research(data, warn=_schema_warning)
     errors = []
@@ -978,6 +1091,9 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         return [str(exc)]
     lang = pack["language"]
     labels = pack.get("labels") or {}
+    vocabulary_languages = tuple(dict.fromkeys(
+        (config_compat.library_language(), lang)
+    ))
 
     for field in ("title", "year", "publisher", "format", "summary", "filename"):
         val = _s(meta, field)
@@ -1032,30 +1148,15 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             f"Valores aceitos: {sorted(VALID_FORMATS)}"
         )
 
-    storyarc = _s(meta, "story_arc")
-    if storyarc:
-        sf = storyarc.casefold()
-        if sf in STORYARC_CANONICAL:
-            if STORYARC_CANONICAL[sf] != storyarc:
-                errors.append(
-                    f"metadata.story_arc fora da grafia canônica: {storyarc!r}. "
-                    f"Use byte-idêntico: {STORYARC_CANONICAL[sf]!r}."
-                )
-        elif sf in STORYARC_ALIASES:
-            errors.append(
-                f"metadata.story_arc é um alias, não o canônico: {storyarc!r} "
-                f"→ use {STORYARC_ALIASES[sf]!r} (join key precisa ser "
-                "byte-idêntica entre as séries do evento)."
-            )
-        else:
-            errors.append(
-                f"metadata.story_arc fora do registro STORYARC_EVENTS "
-                f"(scripts/constants.py): {storyarc!r}. Só eventos que "
-                "abrangem ≥2 séries podem ser preenchidos: se este for um "
-                "evento legítimo, adicione o canônico ao registro; se for "
-                "arco de uma única série ou você não tem certeza, deixe "
-                "story_arc vazio e registre o arco em notes."
-            )
+    errors.extend(_vocabulary_errors(
+        meta, "story_arc", "story_arc_id",
+        STORYARC_IDS, STORYARC_NAMES, STORYARC_ALIASES_BY_ID,
+        vocabulary_languages, "STORYARC_EVENTS",
+        hint=(
+            "Only events spanning two or more series belong here; otherwise "
+            "leave story_arc empty and record the arc in notes."
+        ),
+    ))
 
     gtin = _s(meta, "gtin")
     if gtin:
@@ -1095,12 +1196,12 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             "série em curso não tem ano final. Corrija o status ou limpe year_end."
         )
 
-    sg = _s(meta, "series_group")
-    if sg not in VALID_SERIES_GROUPS:
-        errors.append(
-            f"metadata.series_group inválido: '{sg}'. "
-            f"Valores aceitos: {sorted(v for v in VALID_SERIES_GROUPS if v)}"
-        )
+    errors.extend(_vocabulary_errors(
+        meta, "series_group", "series_group_id",
+        SERIESGROUP_IDS, SERIESGROUP_NAMES, SERIESGROUP_ALIASES_BY_ID,
+        vocabulary_languages, "SERIESGROUP_REGISTRY",
+        hint="Leave series_group empty only when the work fits no era.",
+    ))
 
     summary = _s(meta, "summary")
     if summary and len(summary) < 30:

@@ -28,13 +28,16 @@ def test_normalize_renames_nested_keys_and_keeps_values(legacy):
     assert out["metadata"]["series"] == "Asa Noturna"
     assert out["metadata"]["one_shot"] is False
     assert out["metadata"]["series_group"] == ""
+    assert out["metadata"]["series_group_id"] == ""
     assert out["metadata"]["story_arc_number"] == ""
+    assert out["metadata"]["story_arc_id"] == ""
     assert out["metadata"]["alternate_series"] == ""
     assert out["notes"] == ""
     assert "arquivo" not in out and "fontes" not in out
     assert "metadados" not in out and "notas" not in out
     assert all(key in out["metadata"] for key in (
-        "nucleus", "character", "one_shot", "story_arc", "story_arc_number",
+        "nucleus", "character", "one_shot", "story_arc", "story_arc_id",
+        "story_arc_number", "series_group_id",
     ))
 
 
@@ -126,6 +129,8 @@ def test_create_writes_only_english_keys(fake_config, tmp_path):
     assert data["metadata"]["language_confidence"] is None
     assert data["metadata"]["language_pages"] == []
     assert data["metadata"]["language_source"] == ""
+    assert data["metadata"]["series_group_id"] == ""
+    assert data["metadata"]["story_arc_id"] == ""
     assert not set(all_keys(data)) & set(schema.RESEARCH_ALIASES)
 
 
