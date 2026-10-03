@@ -34,17 +34,18 @@ file and rejects anything outside `SUPPORTED_LANGUAGES` (`pt`, `de`, `pt_br` and
 | `gtin.preferred` | string | Preferred code type (`ean13`). |
 | `gtin.accept` | array | Accepted code types (`ean13`, `upca`). |
 | `gtin.reject` | array | Code types documented as rejected (`isbn10`). |
-| `story_arcs` | object | Canonical event names and localized aliases. Placeholder until session 5. |
-| `series_groups` | object | Canonical era names and localized aliases. Placeholder until session 5. |
+| `story_arcs` | object | Stable StoryArc ID → localized display name (`{"zero_hour": "Hora Zero"}`). |
+| `series_groups` | object | Stable SeriesGroup ID → localized display name (`{"pre_crisis": "Pré-Crise"}`). |
 | `skip_page_markers` | array | Strings that identify credits/ads/scan headers during sampling. |
 | `research_sources` | array | Domains useful for that market. |
 
 `Publisher`, `Format` and `Status` remain canonical identifiers from
 `scripts/constants.py`; a pack adds market publishers and aliases, it never
 translates an enum value. `StoryArc` and `SeriesGroup` values use the
-`LIBRARY_LANGUAGE` canonical spelling, so the Komga join keys do not split; until
-session 5 fills `story_arcs`/`series_groups`, that spelling comes from the registry
-in `scripts/constants.py`, and the other packs only add recognition aliases.
+`LIBRARY_LANGUAGE` display, so the Komga join keys do not split; each pack maps
+the stable IDs from `scripts/constants.py` (`STORYARC_EVENTS`, `SERIESGROUP_REGISTRY`)
+to the published display in that language. The research artifact pairs the display
+with the ID (`metadata.story_arc_id`, `metadata.series_group_id`).
 
 ## What validation consumes today
 
@@ -57,10 +58,9 @@ back to `LIBRARY_LANGUAGE`, and reads:
 - `publishers.canonical` and `publishers.aliases`, together with the global DC
   names (`DC Comics`, `DC Black Label`, `DC Vertigo`, `DC Universe`).
 - `gtin.accept` to decide which code types are valid.
-
-The `story_arcs` and `series_groups` objects are intentionally empty; session 5
-fills them, and validation keeps using the canonical registry from
-`scripts/constants.py` until then.
+- `story_arcs` and `series_groups` for the localized display names; validation also
+  accepts the stable ID and the `LIBRARY_LANGUAGE` display. The authoritative ID
+  registry stays in `scripts/constants.py`.
 
 ## Non-Latin scripts
 
