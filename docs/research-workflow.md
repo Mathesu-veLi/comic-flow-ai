@@ -149,7 +149,7 @@ Goal: fill `title`, `writer`, `penciller`, `inker`, `colorist`, `letterer`.
 
 Sources for `title` (in order of preference):
 1. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json` → `title`), written by @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it. You never re-read the image: researchers do not look at covers.
-2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate it faithfully to the metadata language and record the original in `notes` as `Título original: '…'`. Interior pages carry no printed story title — never open the raw hunting for one.
+2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate it faithfully to the metadata language and record the original in `notes` as `Título original: '…'` (pt-BR), `Original title: '…'` (en-US) or `Originaltitel: '…'` (de-DE). Interior pages carry no printed story title — never open the raw hunting for one.
 3. **The market's edition page** (guiadosquadrinhos.com for pt-BR, panini.de for de-DE, dc.com for en-US) — the published localized title for Brazilian/German/English editions.
 4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notes`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `metadata.story_arc` empty unless a named arc really exists — never invent one to fill `title`.
 
@@ -400,18 +400,56 @@ Tanto o `name` no `series.json` quanto o nome da pasta devem estar em português
 
 ---
 
-## Allowed research sources
+## Research sources per language
+
+The edition language (`metadata.language`, or `LANGUAGE` in the brief) selects the source
+set. `locales/<tag>.json` → `research_sources` lists the same domains in machine-readable
+form.
+
+### Rules across all languages
+
+1. **Localized published name first.** Use the name the edition's market actually printed.
+2. **Original published name when no localized name exists.** Never machine-translate a
+   series name, an issue title or an event name.
+3. **Record the original in `notes`** whenever the metadata value is a translation:
+   `Título original: '…'` (pt-BR), `Original title: '…'` (en-US) or
+   `Originaltitel: '…'` (de-DE).
+4. A translated synopsis is allowed when it is written by the researcher from verified
+   facts (never by a translation service); say so in `notes`.
+5. If the market has no usable source, research from English sources and record
+   `Source language: en-US — no <language> source found.` in `notes`.
+
+### en-US
 
 | Domain | Use for |
 |--------|---------|
-| dc.fandom.com | Credits, individual title, characters, issue pages (use the **API/wikitext**, direct HTML is 403) |
-| guiadosquadrinhos.com | Brazilian editions, GTIN — **currently HTTP 403**; use `websearch` snippets |
-| dc.com | Publisher confirmation, English synopsis |
-| amazon.com.br | GTIN, Brazilian edition confirmation — **currently HTTP 403**; use `websearch` snippets |
-| panini.com.br | Panini editions, GTIN |
-| comicbookherald.com | Reading orders, crossover context |
-| wikipedia.org | Historical context |
+| dc.fandom.com | Credits, story title, characters, issue pages (use the **API/wikitext**; direct HTML is 403) |
+| dc.com | Publisher confirmation, official synopsis, solicitation headline |
+| comicvine.gamespot.com | Issue/volume data, credits, synopsis, UPC — **currently HTTP 403**; use `websearch` snippets |
+| comics.org (Grand Comics Database) | Issue index, credits, publication dates, cover dates |
 | leagueofcomicgeeks.com | US UPC/barcode — **currently HTTP 403**; use `websearch` snippets |
-| comicvine.gamespot.com | US barcode field — **currently HTTP 403**; use `websearch` snippets |
+| comicbookherald.com | Reading orders, crossover context |
 
-**Never invent data.** If a field cannot be found in any of the above sources, leave it empty. Each locale pack (`locales/<tag>.json` → `research_sources`) lists the domains that are useful for its market; when a market has weak sources, research from English sources and record `Source language: en-US — no <language> source found.` in `notes`.
+### pt-BR
+
+| Domain | Use for |
+|--------|---------|
+| guiadosquadrinhos.com | Brazilian editions, publisher, GTIN — **currently HTTP 403**; use `websearch` snippets |
+| dc.fandom.com (including the `/pt-br` wiki) | Portuguese credits, titles, characters, synopses |
+| panini.com.br | Panini editions, GTIN |
+| amazon.com.br | GTIN, Brazilian edition confirmation — **currently HTTP 403**; use `websearch` snippets |
+| comicbookherald.com | Reading orders, crossover context |
+
+### de-DE
+
+| Domain | Use for |
+|--------|---------|
+| de.wikipedia.org | German publication history, publisher and edition names |
+| panini.de | Panini Deutschland editions, synopses, GTIN |
+| comicguide.de | German comic database: series, issues, publication dates |
+| deutschercomicguide.de | German comic guide: editions, cover dates, contents |
+| dc.fandom.com | English credits, story title, characters (translate only when no German source exists) |
+
+**Never invent data.** If a field cannot be found in the sources for the edition language,
+leave it empty. The full registry of accepted event and era names is in
+`scripts/constants.py` and mirrored per language in the locale packs.
