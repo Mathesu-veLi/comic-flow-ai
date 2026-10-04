@@ -82,7 +82,7 @@ The mode applies to new conversions only. Changing it never rewrites an existing
 | Field group | Language |
 |---|---|
 | `Series`, `AlternateSeries` | Canonical series display name (section 4). Never translated. |
-| `StoryArc`, `StoryArcNumber`, `SeriesGroup` | `LIBRARY_LANGUAGE` canonical registry value, in every mode. These are Komga join keys: a translated value would split reading lists and era groups. Other locale packs provide aliases that resolve to this canonical value. |
+| `StoryArc`, `StoryArcNumber`, `SeriesGroup` | `LIBRARY_LANGUAGE` canonical display value, in every mode. These are Komga join keys: a translated value would split reading lists and era groups. The research artifact also carries the language-neutral stable ID (`metadata.story_arc_id`, `metadata.series_group_id`). Other locale packs provide localized names that validate and resolve to the canonical value. |
 | `Publisher`, `Format`, `Status` | Canonical enum value from `scripts/constants.py`. Proper names and English identifiers are never translated. |
 | `Title`, `Summary`, `Characters`, `Tags`, `MainCharacterOrTeam` | The `METADATA_MODE` language. |
 | `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer` | As published. Personal names are never translated. |
@@ -261,8 +261,10 @@ and keeps its name.
 | `metadados.personagem` | `metadata.character` | String or `null`. The single folder owner. |
 | `metadados.serie` | `metadata.series` | String or `null`. Canonical series display name (section 4). |
 | `metadados.oneshot` | `metadata.one_shot` | Boolean. |
-| `metadados.seriesgroup` | `metadata.series_group` | Era value from the locale pack. |
-| `metadados.storyarc` | `metadata.story_arc` | Canonical event name, `""` when none. |
+| `metadados.seriesgroup` | `metadata.series_group` | Era display value for `LIBRARY_LANGUAGE`, from the locale pack. `""` when none. |
+| `metadados.seriesgroupid` | `metadata.series_group_id` | Stable SeriesGroup ID (`pre_crisis`, `post_crisis`, `new_52`, `rebirth`, `infinite_frontier`, `dawn_of_dc`, `dc_all_in`, `dc_all_in_absolute`, `elseworlds`). |
+| `metadados.storyarc` | `metadata.story_arc` | Canonical event display name for `LIBRARY_LANGUAGE`, `""` when none. |
+| `metadados.storyarcid` | `metadata.story_arc_id` | Stable StoryArc ID from `STORYARC_EVENTS` (`scripts/constants.py`). |
 | `metadados.storyarcnumber` | `metadata.story_arc_number` | String. |
 | `metadados.alternateseries` | `metadata.alternate_series` | String. Canonical series name. |
 | `metadados.alternatenumber` | `metadata.alternate_number` | String. |
@@ -385,7 +387,8 @@ Session 7 finalizes the file schema; the contents below are required.
 | Labels | Fixed strings the pipeline emits: chapter markers (`Parte 1`, `Capítulo Um`), collected-edition markers (`Coleta:`), note prefixes (`Título original:`, `Título em inglês mantido:`, `Coleta não confirmada:`), era names used as `SeriesGroup` values. | `{"chapter_part": "Parte", "chapter": "Capítulo", "collects": "Coleta:"}` |
 | Publishers | The closed publisher list accepted for that market. | `["DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"]` |
 | GTIN | Accepted code types and their priority for that market. | `{"preferred": "ean13", "accept": ["ean13", "upca"]}` |
-| Story arcs | Canonical event names and their aliases. The `LIBRARY_LANGUAGE` pack defines the canonical values; other packs map their localized names to those canonical values. | `{"Hora Zero": ["zero hour", "zero hora"]}` |
+| Series groups | Stable ID → display name for that language. The `LIBRARY_LANGUAGE` pack defines the value written to `SeriesGroup`; other packs add localized names that validate. | `{"pre_crisis": "Pré-Crise", "new_52": "Os Novos 52"}` |
+| Story arcs | Stable ID → display name for that language plus recognition aliases. The `LIBRARY_LANGUAGE` pack defines the canonical value; other packs add localized names. IDs live in `STORYARC_EVENTS` (`scripts/constants.py`). | `{"zero_hour": "Hora Zero"}` |
 | Skip-page markers | Strings that identify credits/ads/scan headers during sampling. | `["expediente", "publicidade", "anúncio", "scan"]` |
 | Research sources | Domains that are useful and known to be blocked for that language. | `dc.fandom.com`, `guiadosquadrinhos.com`, `panini.com.br` |
 | Tests | Fixtures per language: OCR text samples, canonical-name cases, locale lookups, one valid research artifact, `LanguageISO` casing. | — |
@@ -395,7 +398,8 @@ Rules:
 - A language is supported only when its pack is complete; a missing pack is a configuration
   error, never a silent downgrade.
 - `StoryArc` and `SeriesGroup` values are taken from the `LIBRARY_LANGUAGE` pack in every
-  mode, so the Komga join keys are stable. Other packs only add recognition aliases.
+  mode, so the Komga join keys are stable. Other packs only add recognition aliases. The
+  research artifact pairs the display value with the stable ID.
 - Enum values (`Publisher`, `Format`, `Status`) are canonical identifiers and are never
   translated by a locale pack.
 - **Non-Latin scripts must not be rejected as mojibake.** The current non-Latin check in

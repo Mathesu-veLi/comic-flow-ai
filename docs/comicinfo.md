@@ -81,7 +81,7 @@ Publication month (1–12). Leave empty if unknown.
 | `DC All In, Absolute Universe` | Absolute Universe line (2024–) |
 | `Elseworlds / Black Label` | Out-of-continuity stories |
 
-Leave empty only if the work genuinely fits no era (very rare).
+Leave empty only if the work genuinely fits no era (very rare). The value written here is the localized display for `LIBRARY_LANGUAGE`; the research artifact pairs it with the stable ID (`metadata.series_group_id`, e.g. `pre_crisis`) and that ID is not a ComicInfo field.
 
 Brazilian collected editions (Sagas, DC Deluxe, Lendas) use the era of the **original American content** they reprint, not their Brazilian publication date.
 
@@ -114,7 +114,7 @@ series (authoritative: `docs/research-workflow.md` → Step 7).
 - If the book's **own `Series` already contains the event name** (a tie-in that is its own
   series/folder, e.g. `Terrores dos Cavaleiros: Asa Noturna`) → `StoryArc` **empty**: it is a
   series, and a reading list mirroring a single series is noise.
-- Record the original/English event name and its source in `Notas`.
+- Record the original/English event name and its source in `Notas`. The research artifact also stores the stable event ID in `metadata.story_arc_id` (registry `STORYARC_EVENTS`, `scripts/constants.py`); IDs are not ComicInfo fields.
 
 ### `Summary`
 - Minimum 30 characters.
