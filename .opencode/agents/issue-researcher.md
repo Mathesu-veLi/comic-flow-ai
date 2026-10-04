@@ -32,6 +32,15 @@ The brief is a **self-contained packet**: `RAW_FILE`, `JSON_PATH`, `ISSUE_NUMBER
 ## First action
 Load the skill `issue-research` and follow it: one `read` of the packet (it has everything) → `create_json.sh` → compose the whole JSON and `write` it in one call → `validate_json.sh` until exit 0 → short `RESULT` block.
 
+## Vocabularies and sources
+- `metadata.series_group` + `metadata.series_group_id` and `metadata.story_arc` + `metadata.story_arc_id` are always written as a pair: the display name for `LIBRARY_LANGUAGE` and the matching stable ID.
+- Accepted IDs and localized names live in `locales/<tag>.json` → `series_groups` / `story_arcs`; the same registry is in `scripts/constants.py`. Never invent an event or era.
+- Research sources by edition language:
+  - en-US: dc.fandom.com, dc.com, comicvine.gamespot.com, comics.org.
+  - pt-BR: guiadosquadrinhos.com, dc.fandom.com (including `/pt-br`), panini.com.br.
+  - de-DE: de.wikipedia.org, panini.de, comicguide.de, deutschercomicguide.de.
+- Localized published name first; original published name when none exists; never machine-translate. Record the original in `notes` as `Título original:`, `Original title:` or `Originaltitel:` for the metadata language.
+
 ## Rules
 - Issue fields are never copied from another issue or from the series cache (only the stable series fields are).
 - `metadata.language` is the edition language: copy it from `LANGUAGE` or from the packet's `## Detected language` block. `LanguageISO` follows it automatically at conversion.
