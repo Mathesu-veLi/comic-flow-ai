@@ -48,11 +48,12 @@ Last resort only — the `issue-research` skill owns the full rule: run `cover_l
 
 Goal: determine `series`, `number`, `volume` (year of issue #1), `year_end` (year the series ended — required when `status` is `Ended`), `year` (this issue), `format`, `publisher`, `status`, `metadata.nucleus`, `metadata.character`, `metadata.one_shot`, `crossover`.
 
-Sources to check:
+Sources to check (see *Research sources per language* for the full list per market):
 
 1. **dc.fandom.com/wiki** — search for the series name. Confirm series existence, issue number, publication year, and whether it's an ongoing or one-shot.
-2. **guiadosquadrinhos.com** — search for the Brazilian title to confirm if it's a Panini edition (`publisher: "Panini Comics"`).
+2. **The edition market's database** — guiadosquadrinhos.com for pt-BR, comicguide.de / deutschercomicguide.de for de-DE, comics.org for en-US. Confirm the localized edition, publisher and publication year.
 3. **dc.com** — for publisher confirmation of American originals.
+4. **panini.de / panini.com.br** — the licensed publisher's own page for de-DE and pt-BR editions.
 
 Key decisions at this step:
 
@@ -246,36 +247,81 @@ The sidecar barcode digits may also be used to locate the issue during research,
 
 ## Step 6 — SeriesGroup
 
-Map the publication date and context to the correct `metadata.series_group` value.
+Map the publication date and context to the correct `metadata.series_group` value. Every
+era has a stable ID: write the display name for `LIBRARY_LANGUAGE` into
+`metadata.series_group` and the ID into `metadata.series_group_id`.
 
 **Closed list (era of the original American content):**
 
-| Value | Era |
-|-------|-----|
-| `Pré-Crise` | Before *Crisis on Infinite Earths* (pre-1986) |
-| `Pós-Crise` | Post-Crisis, pre-New 52 (1986–2011) |
-| `Os Novos 52` | The New 52 (2011–2016) |
-| `Renascimento` | DC Rebirth (2016–2021) |
-| `Fronteira Infinita` | Infinite Frontier (2021–2023) |
-| `Dawn of DC` | Dawn of DC (2023–2024) |
-| `DC All In` | DC All In (2024–) |
-| `DC All In, Absolute Universe` | Absolute Universe line (2024–) |
-| `Elseworlds / Black Label` | Out-of-continuity stories |
-| `""` (empty) | Only when the work genuinely fits no era (very rare) |
+| Stable ID | pt-BR | en-US | de-DE | Era |
+|-----------|-------|-------|-------|-----|
+| `pre_crisis` | `Pré-Crise` | `Pre-Crisis` | `Pre-Crisis` | Before *Crisis on Infinite Earths* (pre-1986) |
+| `post_crisis` | `Pós-Crise` | `Post-Crisis` | `Post-Crisis` | Post-Crisis, pre-New 52 (1986–2011) |
+| `new_52` | `Os Novos 52` | `The New 52` | `The New 52` | The New 52 (2011–2016) |
+| `rebirth` | `Renascimento` | `DC Rebirth` | `Rebirth` | DC Rebirth (2016–2021) |
+| `infinite_frontier` | `Fronteira Infinita` | `Infinite Frontier` | `Infinite Frontier` | Infinite Frontier (2021–2023) |
+| `dawn_of_dc` | `Dawn of DC` | `Dawn of DC` | `Dawn of DC` | Dawn of DC (2023–2024) |
+| `dc_all_in` | `DC All In` | `DC All In` | `DC All In` | DC All In (2024–) |
+| `dc_all_in_absolute` | `DC All In, Absolute Universe` | `DC All In, Absolute Universe` | `DC All In, Absolute Universe` | Absolute Universe line (2024–) |
+| `elseworlds` | `Elseworlds / Black Label` | `Elseworlds / Black Label` | `Elseworlds / Black Label` | Out-of-continuity stories |
+| `""` (empty) | `""` | `""` | `""` | Only when the work genuinely fits no era (very rare) |
 
-Authoritative copy: `docs/comicinfo.md` → `SeriesGroup` (keep the two tables in sync).
+- The localized name is a display value; the stable ID is the cross-language key. A
+  pt-BR artifact keeps writing `Pré-Crise` (never `Pre-Crisis`), a de-DE artifact writes
+  `Pre-Crisis`; both carry `series_group_id: "pre_crisis"`.
+- Validation accepts the stable ID, the library-language display, and the display of
+  the artifact's own edition language; any other locale name is reported with the value
+  to use.
+- Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **original
+  content**, not the Brazilian publication date.
 
-Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **original content**, not the Brazilian publication date.
+Authoritative copy: `docs/comicinfo.md` → `SeriesGroup` (keep the two tables in sync);
+`locales/<tag>.json` → `series_groups` holds the same display for each supported language.
 
 ---
 
 ## Step 7 — StoryArc
 
-`metadata.story_arc` = the canonical name of the **multi-series event / crossover** this issue is a verified part of.
+`metadata.story_arc` = the canonical name of the **multi-series event / crossover** this issue is a verified part of. Every event also has a stable ID: write the display name for `LIBRARY_LANGUAGE` into `metadata.story_arc` and the ID into `metadata.story_arc_id`.
+
+**Registry (only these values, or `""`):**
+
+| Stable ID | pt-BR | en-US | de-DE |
+|-----------|-------|-------|-------|
+| `zero_hour` | `Hora Zero` | `Zero Hour` | `Zero Hour` |
+| `crisis_on_infinite_earths` | `Crise nas Infinitas Terras` | `Crisis on Infinite Earths` | `Crisis on Infinite Earths` |
+| `armageddon_2001` | `Armageddon 2001` | `Armageddon 2001` | `Armageddon 2001` |
+| `no_mans_land` | `Terra de Ninguém` | `No Man's Land` | `No Man's Land` |
+| `contagion` | `Contágio` | `Batman: Contagion` | `Batman: Contagion` |
+| `legacy` | `O Legado do Demônio` | `Batman: Legacy` | `Batman: Legacy` |
+| `reign_of_the_supermen` | `Reino dos Supermen` | `Reign of the Supermen!` | `Reign of the Supermen!` |
+| `genesis` | `Genesis` | `Genesis` | `Genesis` |
+| `day_of_judgment` | `Day of Judgment` | `Day of Judgment` | `Day of Judgment` |
+| `jokers_last_laugh` | `Joker's Last Laugh` | `Joker's Last Laugh` | `Joker's Last Laugh` |
+| `black_circle_urban_knights` | `Black Circle: Urban Knights` | `Black Circle: Urban Knights` | `Black Circle: Urban Knights` |
+| `justice_league_breakdowns` | `Justice League: Breakdowns` | `Justice League: Breakdowns` | `Justice League: Breakdowns` |
+| `gorilla_warfare` | `Gorilla Warfare` | `Gorilla Warfare` | `Gorilla Warfare` |
+| `capital_punishment` | `Capital Punishment` | `Capital Punishment` | `Capital Punishment` |
+| `siege_of_the_zi_charam` | `The Siege of the Zi Charam` | `The Siege of the Zi Charam` | `The Siege of the Zi Charam` |
+| `underworld_unleashed` | `Underworld Unleashed` | `Underworld Unleashed` | `Underworld Unleashed` |
+| `final_night` | `The Final Night` | `The Final Night` | `The Final Night` |
+| `hard_traveling_heroes` | `Hard-Traveling Heroes: The Next Generation` | `Hard-Traveling Heroes: The Next Generation` | `Hard-Traveling Heroes: The Next Generation` |
+| `dcu_trinity` | `DCU: Trinity` | `DCU: Trinity` | `DCU: Trinity` |
+| `night_of_the_monster_men` | `A Noite dos Homens-Monstro` | `Night of the Monster Men` | `Night of the Monster Men` |
+| `gotham_resistance` | `Resistência Gotham` | `Gotham Resistance` | `Gotham Resistance` |
+| `year_of_the_villain` | `Ano do Vilão` | `Year of the Villain` | `Year of the Villain` |
+| `fear_state` | `Estado de Medo` | `Fear State` | `Fear State` |
+| `worlds_finest_children` | `Os Melhores Filhos do Mundo` | `Os Melhores Filhos do Mundo` | `Os Melhores Filhos do Mundo` |
+| `knight_terrors` | `Terrores dos Cavaleiros` | `Knight Terrors` | `Knight Terrors` |
+
+`worlds_finest_children` has no verified English or German published name, so those
+packs keep the pt-BR name rather than inventing a translation. The registry lives in
+`scripts/constants.py` (`STORYARC_EVENTS`) and is mirrored in `locales/<tag>.json` →
+`story_arcs`.
 
 - **Only events that span ≥2 series get a value.** The value is what generates a Komga reading list, and reading lists only pay off for events spread across several titles. An "event" contained inside a single series (e.g. a storyline running *Asa Noturna* #5–9) is read sequentially — filling it would just be visual noise in the reading-list tab. For those, leave `metadata.story_arc` empty; the arc name may still live in `title` and `notes`.
 - **Fill it even when this batch (or this series) is the only part of the event you have downloaded.** Example: the event spans *Novos Titãs* #5–6, *Asa Noturna* #10 and *Batman* #3, and only the Asa Noturna issue is in the input → it still gets `metadata.story_arc` filled. That string is what lets the missing issues be downloaded later and tagged with the exact same value.
-- **One canonical spelling.** The value must be byte-identical across every series involved (same case, accents and wording), so `metadata.story_arc` acts as a join key. Record the original/English name and the source in `notes`.
+- **One canonical spelling per language.** The display value must be byte-identical across every series involved (same case, accents and wording) and the stable ID must match it, so `metadata.story_arc` acts as a join key. Record the original/English name and the source in `notes`.
 - **Verify before filling — never assume.** Confirm from a reading order, the fandom `Event` field or an official event table that the issue is a genuine part/tie-in of a multi-series event (not merely published while the event ran) and that the story really leaves its own series. If the evidence is only "published during the event", leave it empty.
 - **Do not confuse with Case 1** (`docs/folder-structure.md`): titles with two co-protagonists (e.g. *Batman e Superman*) get their own folder under `_crossovers/` and `"crossover": true` — that is a series, not a `metadata.story_arc`.
 - **Standalone issues and single-series arcs** → `metadata.story_arc` empty. Never invent an event name just to fill the field.
@@ -300,8 +346,8 @@ Before calling `research.py validate`, verify:
 - [ ] `format` is from the closed list and in English
 - [ ] `status` is `"Continuing"` or `"Ended"`
 - [ ] `year_end` is set (4 digits, >= `volume`) when `status` is `"Ended"` and `metadata.one_shot` is false; empty when `"Continuing"`
-- [ ] `metadata.series_group` is from the closed list or empty
-- [ ] `metadata.story_arc` holds the canonical (byte-identical) name of every **multi-series** event/crossover the issue is a verified part of; `""` for standalone issues **and for single-series arcs** (Step 7)
+- [ ] `metadata.series_group` is from the closed list or empty, and `metadata.series_group_id` is the matching stable ID when the value is filled
+- [ ] `metadata.story_arc` holds the canonical (byte-identical) name of every **multi-series** event/crossover the issue is a verified part of, with the matching `metadata.story_arc_id`; `""` for standalone issues **and for single-series arcs** (Step 7)
 - [ ] At least one URL in `sources`
 - [ ] `metadata.nucleus` and `metadata.character` match the folder structure rules
 
