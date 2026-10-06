@@ -1,7 +1,55 @@
 # 02 — Schema, config and contract
 
 Files: `scripts/download_queue.py`, `scripts/research.py`, `scripts/config_compat.py`,
-`scripts/schema.py`, `docs/architecture/language-and-schema.md`.
+`config.example.py`, `scripts/schema.py`, `docs/architecture/language-and-schema.md`.
+
+---
+
+## CFG-01 — The public default is `pt-BR`, and a missing value is silent
+
+**Severity:** P0 · **Status:** open · **Needs decision D1**
+
+**Evidence**
+
+- `config.example.py:21` — `LIBRARY_LANGUAGE    = "pt-BR"`.
+- `scripts/config_compat.py:16` — `DEFAULT_LIBRARY_LANGUAGE = "pt-BR"`.
+- `scripts/config_compat.py:59-66` — a missing `LIBRARY_LANGUAGE` prints one warning and
+  returns `pt-BR`.
+- `docs/architecture/language-and-schema.md:67` — "`LIBRARY_LANGUAGE` is required. A
+  configuration that omits it is read as `pt-BR`".
+
+**Context**
+
+The project is becoming a public, language-agnostic tool, but its template and its fallback
+both assume the author's Brazilian library. A user in Germany who copies
+`config.example.py` and forgets the key gets a Portuguese catalogue with no error — only a
+warning that scrolls past in a long `prepare` log.
+
+**Impact**
+
+- The first-run experience for every non-Portuguese user is silently wrong: labels, era
+  names, publisher lists and validation messages come from the `pt-BR` pack.
+- Combined with LANG-02, `LanguageISO` is written as `pt-br` for editions whose language
+  was never detected.
+- The warning is not actionable: it does not stop the run, and the value it chooses looks
+  intentional in the config.
+
+**Proposed fix**
+
+1. `config.example.py` ships `LIBRARY_LANGUAGE = ""` with a comment: "required — set to
+   your library language (`pt-BR`, `en-US`, `de-DE`)".
+2. `config_compat.library_language()` raises a clear error when the key is missing or
+   empty: `"LIBRARY_LANGUAGE is not set in config.py — set it to pt-BR, en-US or de-DE"`.
+3. Remove `DEFAULT_LIBRARY_LANGUAGE` and the warning path.
+4. Update contract line 67: required means required.
+5. The owner's local `config.py` already has `pt-BR`; no library change.
+
+**Acceptance criteria**
+
+- Any command run with `LIBRARY_LANGUAGE` unset or empty exits non-zero with that message.
+- `config.example.py` contains no concrete language value.
+- A config with `LIBRARY_LANGUAGE = "pt-BR"` works exactly as today.
+- Tests cover the missing/empty case and the three supported values.
 
 ---
 
