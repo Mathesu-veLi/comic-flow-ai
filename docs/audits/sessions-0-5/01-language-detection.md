@@ -292,3 +292,41 @@ contradicts. That is why LANG-01 shipped green.
 - At least one test runs the real `langid` and passes.
 - The fake scores are negative and documented.
 - Reverting the LANG-01 fix makes at least one test fail.
+
+---
+
+## LANG-07 — `_identify` returns the best supported language even when the global top is unsupported
+
+**Severity:** P2 · **Status:** open
+
+**Evidence**
+
+- `scripts/detect_language.py:183-191` — the loop iterates `langid.rank(text)` and returns
+  the first entry whose code is in `candidates`; the global top is ignored.
+
+**Context**
+
+`langid` ranks all 97 languages. For a Dutch or French page the top is `nl`/`fr`; the loop
+skips it and returns the best *supported* language (often German or English) with a poor
+score. With the LANG-01 margin fix, the margin among supported candidates can still look
+confident, so a non-supported edition can be labelled as a supported one.
+
+**Impact**
+
+- A French/Dutch edition is assigned a supported language, with `needs_review` as the only
+  signal.
+- The vote can be unanimous across pages (all pages Dutch → all vote German), which defeats
+  the majority rule.
+
+**Proposed fix**
+
+1. If `ranking[0][0]` is not in `candidates`, return `(None, 0.0)`.
+2. Optionally accept "near" languages only when the user explicitly adds them to
+   `SUPPORTED_LANGUAGES`.
+3. Add a test with a French or Dutch sample.
+
+**Acceptance criteria**
+
+- A French sample returns `None` and the default outcome, not German.
+- A supported sample still returns its language.
+- A test covers both.
