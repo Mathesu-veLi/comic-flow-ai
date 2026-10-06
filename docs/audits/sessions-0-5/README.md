@@ -60,6 +60,7 @@ proposed fix and acceptance criteria. Severity means:
 | VOC-01 | P1 | vocabulary | Closed event/era registry duplicated in Python, 3 packs and the skill prompt |
 | LOC-01 | P1 | locales | `worlds_finest_children` is the Portuguese name in the `en-US` and `de-DE` packs |
 | LOC-02 | P1 | locales | Packs ship 5 labels; the contract requires chapter markers and note prefixes |
+| LOC-03 | P2 | locales | Portuguese strings are emitted in language-neutral notes |
 | SCH-01 | P1 | schema | `download_queue` still emits `"erro"` instead of `"error"` |
 | SCH-02 | P1 | schema | An unknown stored `metadata.language` silently falls back to the library language |
 | SCH-03 | P1 | schema | `METADATA_MODE` is read but never applied |
