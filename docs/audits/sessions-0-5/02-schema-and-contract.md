@@ -53,6 +53,46 @@ warning that scrolls past in a long `prepare` log.
 
 ---
 
+## CFG-02 — `SUPPORTED_LANGUAGES` is not validated
+
+**Severity:** P2 · **Status:** open
+
+**Evidence**
+
+- `scripts/config_compat.py:85-95` — `value = getattr(_cfg(), "SUPPORTED_LANGUAGES", ())`;
+  `return tuple(value)`.
+- `scripts/locales.py:34-36` — `supported_languages()` returns that tuple unchecked.
+- Proof: `tuple("en-US,pt-BR")` → `('e', 'n', '-', 'U', 'S', ',', …)`.
+
+**Context**
+
+The example uses a tuple, but nothing rejects a string, a list with a typo, a duplicate,
+or a tag with no pack. The first failure is a `LocaleError` deep in detection or validation,
+after cover extraction.
+
+**Impact**
+
+- A string config silently produces a tuple of characters; detection requests Tesseract
+  packs for `e`, `n`, etc.
+- An unsupported tag fails late, with a message that does not name the config key.
+- Duplicates make the same language appear twice in the accepted-name lists.
+
+**Proposed fix**
+
+1. Validate in `config_compat.supported_languages()`: must be a tuple/list of strings,
+   non-empty, no duplicates, each canonical and backed by `locales/<tag>.json`.
+2. Raise a `ValueError` naming the key and the offending value.
+3. Keep the default only for a missing key (and see CFG-01 for the default policy).
+
+**Acceptance criteria**
+
+- `SUPPORTED_LANGUAGES = "en-US,pt-BR"` fails with a clear message.
+- `("en-US", "xx-XX")` fails naming `xx-XX` and the missing pack.
+- `("en-US", "pt-BR")` works.
+- A test covers all three.
+
+---
+
 ## SCH-01 — The queue record still emits `"erro"`
 
 **Severity:** P1 · **Status:** open
