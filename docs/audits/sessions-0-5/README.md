@@ -57,13 +57,16 @@ proposed fix and acceptance criteria. Severity means:
 | LANG-02 | P0 | detection | `LanguageISO` falls back to `LIBRARY_LANGUAGE` when the edition language is unknown |
 | LANG-03 | P0 | detection | A `source: "default"` guess is written to `metadata.language` and treated as fact |
 | CFG-01 | P0 | config | `config.example.py` ships `pt-BR`; a missing value silently means `pt-BR` |
+| CFG-02 | P2 | config | `SUPPORTED_LANGUAGES` is not validated; a string becomes a tuple of characters |
 | VOC-01 | P1 | vocabulary | Closed event/era registry duplicated in Python, 3 packs and the skill prompt |
 | LOC-01 | P1 | locales | `worlds_finest_children` is the Portuguese name in the `en-US` and `de-DE` packs |
 | LOC-02 | P1 | locales | Packs ship 5 labels; the contract requires chapter markers and note prefixes |
 | LOC-03 | P2 | locales | Portuguese strings are emitted in language-neutral notes |
+| LOC-04 | P1 | locales | Vocabulary display falls back to `pt-BR` for every language |
 | SCH-01 | P1 | schema | `download_queue` still emits `"erro"` instead of `"error"` |
 | SCH-02 | P1 | schema | An unknown stored `metadata.language` silently falls back to the library language |
 | SCH-03 | P1 | schema | `METADATA_MODE` is read but never applied |
+| SCH-04 | P1 | schema | Publisher aliases validate but are never canonicalized before writing |
 | MIG-01 | P1 | migration | `schema migrate` scans only `CACHE_RESEARCH`; the contract also names cover sidecars |
 | MIG-02 | P2 | migration | The contract says migration was added in session 6; it was session 1 |
 | LANG-04 | P1 | detection | Skip-page markers are hardcoded and only cover PT/EN |
@@ -73,6 +76,7 @@ proposed fix and acceptance criteria. Severity means:
 | DOC-02 | P2 | docs | `README.md` and `docs/*` are still Portuguese (session 7) |
 | DOC-03 | P2 | docs | Contract statements that no longer match the code (session number, migration scope, queue field, labels) |
 | LANG-06 | P2 | tests | Detection tests only exercise positive, 0–1 `langid` scores |
+| LANG-07 | P2 | detection | `_identify` returns the best *supported* language even when the global top is unsupported |
 
 ## What the audit verified as working
 
