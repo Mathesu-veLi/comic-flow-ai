@@ -41,6 +41,7 @@ library, and the prompt grows with it. See `03-locales-and-vocabulary.md` → **
 | [`03-locales-and-vocabulary.md`](03-locales-and-vocabulary.md) | **VOC-01 registry design**, `worlds_finest_children`, incomplete labels |
 | [`04-messages-and-docs.md`](04-messages-and-docs.md) | Portuguese validator messages, `pesquisa.json` terminology, Portuguese docs |
 | [`05-environment-and-pending.md`](05-environment-and-pending.md) | Tesseract packs, venv state, sessions 6–8, open decisions |
+| [`06-raw-sweep-traceability.md`](06-raw-sweep-traceability.md) | How the earlier ~125-observation sweep maps to these curated issues |
 
 Each issue has the same fields: severity, evidence (`file:line`), context, impact,
 proposed fix and acceptance criteria. Severity means:
