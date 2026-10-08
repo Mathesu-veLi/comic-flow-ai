@@ -105,7 +105,7 @@ proposed fix and acceptance criteria. Severity means:
 3. **CFG-01**, after decision **D1**.
 4. **VOC-01**, before session 6 (series names) and session 8 (DC taxonomy pack), because
    both consume the same registry.
-5. The remaining P1 data/doc fixes (LOC-01, LOC-02, SCH-01..03, MIG-01, MSG-01, DOC-01).
+5. The remaining P1 data/doc fixes (LOC-01, LOC-02, LOC-04, SCH-01..04, MIG-01, MSG-01, DOC-01).
 6. Sessions 6–8.
 
 ## Decisions needed before fixes
