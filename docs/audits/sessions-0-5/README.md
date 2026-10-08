@@ -112,7 +112,7 @@ proposed fix and acceptance criteria. Severity means:
 
 | ID | Question | Recommendation |
 |---|---|---|
-| D1 | Should `LIBRARY_LANGUAGE` be required, or default to `en-US` for the public tool? | **Required, no silent default.** `config.example.py` ships `""` and the pipeline refuses to run with a clear message. The owner's local `config.py` already has `pt-BR`. |
+| D1 | Should `LIBRARY_LANGUAGE` be required, or default to `en-US` for the public tool? | **Required, no silent default.** `config.example.py` ships `""` and the pipeline refuses to run with a clear message. The owner adds `LIBRARY_LANGUAGE = "pt-BR"` to the local `config.py` once (the agent cannot read or edit it). |
 | D2 | When detection fails, should `metadata.language` / `LanguageISO` stay empty or fall back to `LIBRARY_LANGUAGE`? | **Stay empty and block conversion** until `--language` or a human decision. The current fallback writes a false label. |
 | D3 | `queue_errors.json` or `error_queue.json`? | **`queue_errors.json`** — it is already in the code, the contract and the legacy alias. The earlier prompt's `error_queue.json` was a typo. |
 | D4 | What are the `en-US` and `de-DE` canonical names for `worlds_finest_children`? | Needs a verified source before filling. Until then, keep one name and mark the other languages as aliases, not as translations. |
