@@ -119,6 +119,7 @@ proposed fix and acceptance criteria. Severity means:
 | D5 | `de-DE` label for `annual` (`Jahresband` vs `Annual`) and `pt-BR` label for `one_shot` (`Edição única` vs `One-shot`)? | Needs a publisher source (Panini Deutschland / Panini Brasil), not a guess. |
 | D6 | Rename `ordem/` to `order/`? | **Keep deferred.** Reading order is out of scope and the directory is personal data. |
 | D7 | Where should the vocabulary live (VOC-01)? | One tracked JSON per vocabulary, loaded by code; locale packs stop duplicating it. |
+| D8 | Keep `[ERRO]`/`[AVISO]` or rename to `[ERROR]`/`[WARN]`? | Rename in one change that updates the `comic-download` skill and the orchestrator; until then they are a documented exception. |
 
 ## Environment note
 
