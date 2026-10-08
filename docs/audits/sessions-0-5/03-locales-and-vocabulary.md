@@ -289,3 +289,45 @@ skill. Leave the examples in Portuguese only where they illustrate pt-BR data.
 
 - No emitted note is hardcoded in Portuguese.
 - `grep -n "Capa não inspecionada" .opencode/` returns nothing.
+
+---
+
+## LOC-04 — Vocabulary display falls back to `pt-BR` for every language
+
+**Severity:** P1 · **Status:** open
+
+**Evidence**
+
+- `scripts/research.py:1012-1014` —
+  `return entry.get(language) or entry.get("pt-BR") or entry_id`.
+- `scripts/constants.py:383-387` — `story_arc_name()` has the same `or names.get("pt-BR")`
+  fallback.
+- `scripts/constants.py:353-356` — `worlds_finest_children` has only a `pt-BR` name, so the
+  fallback is reached for every other language.
+
+**Context**
+
+The fallback order is "requested language → Portuguese → stable ID". Portuguese is
+hardcoded as the universal second language, which is exactly the assumption the project is
+removing. For a German library validating an English edition, a missing German name is
+reported as the Portuguese value.
+
+**Impact**
+
+- The validator tells a German user to write a Portuguese `StoryArc`/`SeriesGroup` value.
+- A German library can receive a Portuguese join key, splitting Komga lists.
+- It hides missing translations instead of flagging them as data gaps.
+
+**Proposed fix**
+
+1. Fallback order: requested language → `LIBRARY_LANGUAGE` → the original published
+   language (`en-US`) → stable ID.
+2. If the library language has no name for an entry, that is a data error: report it when
+   loading the vocabulary (VOC-01) instead of silently falling back.
+3. Remove the `pt-BR` fallback from `story_arc_name()` and `_vocabulary_errors.display()`.
+
+**Acceptance criteria**
+
+- `display("worlds_finest_children", "de-DE")` never returns the Portuguese name.
+- A missing library-language name fails the vocabulary completeness test.
+- A test asserts the fallback order.
