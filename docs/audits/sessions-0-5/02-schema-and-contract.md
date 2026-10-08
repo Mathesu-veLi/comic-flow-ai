@@ -233,6 +233,54 @@ validator and converter do not enforce.
 
 ---
 
+## SCH-04 — Publisher aliases validate but are never canonicalized
+
+**Severity:** P1 · **Status:** open
+
+**Evidence**
+
+- `scripts/research.py:1137-1140` — `_validate` calls `locales.known_publisher(publisher,
+  lang)`, which accepts aliases.
+- `scripts/locales.py:124-133` — `canonical_publisher()` maps an alias to the canonical
+  name; **no caller in `scripts/`**.
+- `scripts/process_cbz.py:196-204` — `FIELD_MAP` writes `meta.get("publisher")` verbatim.
+- Proof: `known_publisher("Panini", "pt-BR") is True`;
+  `canonical_publisher("Panini", "pt-BR") == "Panini Comics"`.
+
+**Context**
+
+The skill says "Accepted aliases (`Panini`, `Abril`, `DC`, …) resolve to the canonical
+value", and the contract says `Publisher` is a canonical enum. Validation only checks
+membership; it never rewrites. A hand-written or legacy artifact with
+`publisher: "Panini"` passes and is written as-is.
+
+**Impact**
+
+- `ComicInfo.xml` `Publisher` and `series.json` get the alias, so Komga groups the same
+  publisher under two names.
+- The cross-file consistency check compares raw strings, so two artifacts for the same
+  publisher can be flagged as divergent.
+- A later canonicalization would rewrite metadata, which the contract forbids.
+
+**Proposed fix**
+
+1. Canonicalize on read: `load_research()` (or a `normalize_publisher` step) maps the value
+   with `locales.canonical_publisher(value, lang)`.
+2. Or reject non-canonical aliases in `_validate` with "use 'Panini Comics'".
+3. Recommended: normalize on read (the alias is useful input), and keep the canonical value
+   in the artifact and the CBZ.
+4. Add a test per pack alias.
+
+**Acceptance criteria**
+
+- `publisher: "Panini"` becomes `"Panini Comics"` in the research artifact,
+  `ComicInfo.xml` and `series.json`.
+- `publisher: "Abril"` becomes `"Editora Abril"`.
+- No alias is written to a CBZ.
+- A test covers every alias in every pack.
+
+---
+
 ## MIG-01 — `schema migrate` scans only `CACHE_RESEARCH`
 
 **Severity:** P1 · **Status:** open
