@@ -29,7 +29,7 @@ def _warn_once(key: str, message: str) -> None:
     if key in _warned:
         return
     _warned.add(key)
-    print(f"[AVISO] {message}", file=sys.stderr)
+    print(f"[WARN] {message}", file=sys.stderr)
 
 
 def cache_research() -> str:

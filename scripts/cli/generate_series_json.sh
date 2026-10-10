@@ -145,27 +145,27 @@ if AUDIT:
 
 
 if not MANIFEST or not os.path.isfile(MANIFEST):
-    print(f"[ERRO] manifest não encontrado: {MANIFEST}", file=sys.stderr)
+    print(f"[ERROR] manifest não encontrado: {MANIFEST}", file=sys.stderr)
     sys.exit(1)
 
 try:
     manifest = load_json(MANIFEST)
 except (json.JSONDecodeError, OSError) as e:
-    print(f"[ERRO] manifest inválido: {e}", file=sys.stderr)
+    print(f"[ERROR] manifest inválido: {e}", file=sys.stderr)
     sys.exit(1)
 
 items = manifest.get("items")
 if not isinstance(items, list) or not items:
-    print("[ERRO] manifest sem lista 'items'", file=sys.stderr)
+    print("[ERROR] manifest sem lista 'items'", file=sys.stderr)
     sys.exit(1)
 
 for i, it in enumerate(items):
     if not isinstance(it, dict) or not str(it.get("path", "")).strip():
-        print(f"[ERRO] item {i} sem 'path' válido", file=sys.stderr)
+        print(f"[ERROR] item {i} sem 'path' válido", file=sys.stderr)
         sys.exit(1)
     for key in it:
         if key not in ALLOWED_KEYS:
-            print(f"[ERRO] item {i} chave desconhecida: {key}", file=sys.stderr)
+            print(f"[ERROR] item {i} chave desconhecida: {key}", file=sys.stderr)
             sys.exit(1)
 
 
@@ -176,13 +176,13 @@ for i, it in enumerate(items):
     rel = str(it["path"]).strip().strip("/")
     folder = safe_path(rel)
     if folder is None:
-        errors.append(f"[ERRO]      {rel} | caminho fora de LIBRARY_DIR")
+        errors.append(f"[ERROR]      {rel} | caminho fora de LIBRARY_DIR")
         continue
     if not os.path.isdir(folder):
-        errors.append(f"[ERRO]      {rel} | pasta não existe")
+        errors.append(f"[ERROR]      {rel} | pasta não existe")
         continue
     if not has_cbz(folder):
-        errors.append(f"[ERRO]      {rel} | sem arquivos .cbz (não é uma pasta de série)")
+        errors.append(f"[ERROR]      {rel} | sem arquivos .cbz (não é uma pasta de série)")
         continue
 
     sj = os.path.join(folder, "series.json")
@@ -195,7 +195,7 @@ for i, it in enumerate(items):
     implied = parse_suffix(fname)
     if implied is None:
         errors.append(
-            f"[ERRO]      {rel} | nome sem sufixo de ano '(1990)' / '(2019-)' / '(2019-2024)' "
+            f"[ERROR]      {rel} | nome sem sufixo de ano '(1990)' / '(2019-)' / '(2019-2024)' "
             "— informe volume/status/year_end explicitamente"
         )
         continue
@@ -213,23 +213,23 @@ for i, it in enumerate(items):
     year_end = str(merged["year_end"] or "").strip()
 
     if not volume.isdigit():
-        errors.append(f"[ERRO]      {rel} | volume inválido: {volume!r}")
+        errors.append(f"[ERROR]      {rel} | volume inválido: {volume!r}")
         continue
     if status not in ("Continuing", "Ended"):
-        errors.append(f"[ERRO]      {rel} | status inválido: {status!r} (Continuing|Ended)")
+        errors.append(f"[ERROR]      {rel} | status inválido: {status!r} (Continuing|Ended)")
         continue
     if not str(merged["name"]).strip():
-        errors.append(f"[ERRO]      {rel} | name vazio")
+        errors.append(f"[ERROR]      {rel} | name vazio")
         continue
     ti = merged["total_issues"]
     if ti is not None and not (isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0):
-        errors.append(f"[ERRO]      {rel} | total_issues inválido: {ti!r}")
+        errors.append(f"[ERROR]      {rel} | total_issues inválido: {ti!r}")
         continue
 
     exp = expected_suffix(volume, year_end, status)
     if exp is not None and exp != folder_suffix:
         errors.append(
-            f"[ERRO]      {rel} | volume={volume} status={status} year_end={year_end or '-'} "
+            f"[ERROR]      {rel} | volume={volume} status={status} year_end={year_end or '-'} "
             f"implica sufixo {exp} mas a pasta tem {folder_suffix or '-'} "
             "(renomeie com migrate_folders.sh ou corrija o manifest)"
         )
@@ -277,7 +277,7 @@ for pi, p in enumerate(plan, 1):
                 data["metadata"]["total_issues"] = v["total_issues"]
                 dump_json(sj, data)
         except OSError as e:
-            out.append(f"[ERRO]      {p['rel']} | escrita falhou: {e}")
+            out.append(f"[ERROR]      {p['rel']} | escrita falhou: {e}")
             errors.append(out[-1])
             continue
     n_created += 1

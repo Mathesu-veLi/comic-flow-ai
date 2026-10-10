@@ -12,7 +12,7 @@ Rules (see scripts/cli/README.md → Notes):
   * `beat()` — heartbeat inside a per-item loop; prints on item 1, on the last
     item and every `every` items. Pass `every=1` for short loops.
   * Everything goes to stdout with `flush=True`; nothing is buffered.
-  * Keep `[ OK]` / `[ERRO]` / `[AVISO]` prefixes consistent with the other
+  * Keep `[ OK]` / `[ERROR]` / `[WARN]` prefixes consistent with the other
     CLI scripts so the output stays greppable.
 
 Usage inside a heredoc (`sys.path` already contains the project root):

@@ -102,7 +102,7 @@ if MODE == "audit":
         try:
             meta = load_json(os.path.join(root, "series.json")).get("metadata", {})
         except (json.JSONDecodeError, OSError) as e:
-            lines.append(f"[ERRO]      {rel} | series.json ilegível: {e}")
+            lines.append(f"[ERROR]      {rel} | series.json ilegível: {e}")
             mismatches += 1
             continue
 
@@ -142,32 +142,32 @@ if MODE == "audit":
 
 
 if not MANIFEST or not os.path.isfile(MANIFEST):
-    print(f"[ERRO] manifest não encontrado: {MANIFEST}", file=sys.stderr)
+    print(f"[ERROR] manifest não encontrado: {MANIFEST}", file=sys.stderr)
     sys.exit(1)
 
 try:
     manifest = load_json(MANIFEST)
 except (json.JSONDecodeError, OSError) as e:
-    print(f"[ERRO] manifest inválido: {e}", file=sys.stderr)
+    print(f"[ERROR] manifest inválido: {e}", file=sys.stderr)
     sys.exit(1)
 
 items = manifest.get("items")
 if not isinstance(items, list) or not items:
-    print("[ERRO] manifest sem lista 'items'", file=sys.stderr)
+    print("[ERROR] manifest sem lista 'items'", file=sys.stderr)
     sys.exit(1)
 
 ALLOWED_KEYS = ("path", "new_folder", "new_path") + END_KEYS
 
 for i, it in enumerate(items):
     if not isinstance(it, dict) or not str(it.get("path", "")).strip():
-        print(f"[ERRO] item {i} sem 'path' válido", file=sys.stderr)
+        print(f"[ERROR] item {i} sem 'path' válido", file=sys.stderr)
         sys.exit(1)
     for key in it:
         if key not in ALLOWED_KEYS:
-            print(f"[ERRO] item {i} chave desconhecida: {key}", file=sys.stderr)
+            print(f"[ERROR] item {i} chave desconhecida: {key}", file=sys.stderr)
             sys.exit(1)
     if str(it.get("new_folder") or "").strip() and str(it.get("new_path") or "").strip():
-        print(f"[ERRO] item {i}: new_folder e new_path são mutuamente exclusivos",
+        print(f"[ERROR] item {i}: new_folder e new_path são mutuamente exclusivos",
               file=sys.stderr)
         sys.exit(1)
 
@@ -179,29 +179,29 @@ for i, it in enumerate(items):
     rel = str(it["path"]).strip().strip("/")
     src = safe_path(rel)
     if src is None:
-        errors.append(f"[ERRO]      {rel} | caminho fora de LIBRARY_DIR")
+        errors.append(f"[ERROR]      {rel} | caminho fora de LIBRARY_DIR")
         continue
     if not os.path.isdir(src):
-        errors.append(f"[ERRO]      {rel} | pasta não existe")
+        errors.append(f"[ERROR]      {rel} | pasta não existe")
         continue
 
     new_folder = str(it.get("new_folder") or "").strip()
     new_path = str(it.get("new_path") or "").strip()
     if new_folder and ("/" in new_folder or "\\" in new_folder or new_folder in (".", "..")):
-        errors.append(f"[ERRO]      {rel} | new_folder inválido: {new_folder!r}")
+        errors.append(f"[ERROR]      {rel} | new_folder inválido: {new_folder!r}")
         continue
 
     if new_path:
         dst = safe_path(new_path)
         if dst is None:
-            errors.append(f"[ERRO]      {rel} | new_path fora de LIBRARY_DIR")
+            errors.append(f"[ERROR]      {rel} | new_path fora de LIBRARY_DIR")
             continue
         if not os.path.basename(dst) or os.path.basename(dst) in (".", ".."):
-            errors.append(f"[ERRO]      {rel} | new_path inválido: {new_path!r}")
+            errors.append(f"[ERROR]      {rel} | new_path inválido: {new_path!r}")
             continue
         parent = os.path.dirname(dst)
         if os.path.exists(parent) and not os.path.isdir(parent):
-            errors.append(f"[ERRO]      {rel} | novo diretório pai é um arquivo: {os.path.relpath(parent, LIBRARY)}")
+            errors.append(f"[ERROR]      {rel} | novo diretório pai é um arquivo: {os.path.relpath(parent, LIBRARY)}")
             continue
     else:
         dst = os.path.join(os.path.dirname(src), new_folder) if new_folder else src
@@ -215,7 +215,7 @@ for i, it in enumerate(items):
         try:
             meta = load_json(sj).get("metadata", {})
         except (json.JSONDecodeError, OSError) as e:
-            errors.append(f"[ERRO]      {rel} | series.json ilegível: {e}")
+            errors.append(f"[ERROR]      {rel} | series.json ilegível: {e}")
             continue
 
     updates = {}
@@ -224,7 +224,7 @@ for i, it in enumerate(items):
         if key in it and it[key] is not None:
             new = str(it[key])
             if key == "name" and not new.strip():
-                errors.append(f"[ERRO]      {rel} | 'name' vazio")
+                errors.append(f"[ERROR]      {rel} | 'name' vazio")
                 bad_value = True
                 break
             old = str(meta.get(key) or "")
@@ -241,13 +241,13 @@ for i, it in enumerate(items):
 
     if updates and not has_series:
         errors.append(
-            f"[ERRO]      {rel} | quer gravar {', '.join(sorted(updates))} "
+            f"[ERROR]      {rel} | quer gravar {', '.join(sorted(updates))} "
             "mas não há series.json"
         )
         continue
 
     if rename and os.path.exists(dst):
-        errors.append(f"[ERRO]      {rel} | destino já existe: {os.path.basename(dst)}")
+        errors.append(f"[ERROR]      {rel} | destino já existe: {os.path.basename(dst)}")
         continue
 
     merged = dict(meta)
@@ -263,7 +263,7 @@ for i, it in enumerate(items):
             _, suffix = split_folder(want)
             if suffix != exp:
                 errors.append(
-                    f"[ERRO]      {rel} | pasta {want!r} não bate com "
+                    f"[ERROR]      {rel} | pasta {want!r} não bate com "
                     f"volume={merged.get('volume')} publication_run={merged.get('publication_run')} "
                     f"status={merged.get('status')} (esperado {exp})"
                 )
@@ -296,7 +296,7 @@ for p in plan:
                     os.makedirs(parent, exist_ok=True)
                 os.rename(p["src"], p["dst"])
             except OSError as e:
-                out[-1] = f"[ERRO]      {p['rel']} | rename falhou: {e}"
+                out[-1] = f"[ERROR]      {p['rel']} | rename falhou: {e}"
                 errors.append(out[-1])
                 n_rename -= 1
                 continue
@@ -308,7 +308,7 @@ for p in plan:
         try:
             data = load_json(sj)
         except (json.JSONDecodeError, OSError) as e:
-            out.append(f"[ERRO]      {p['newrel']} | series.json ilegível: {e}")
+            out.append(f"[ERROR]      {p['newrel']} | series.json ilegível: {e}")
             errors.append(out[-1])
             n_series -= 1
             continue
@@ -321,7 +321,7 @@ for p in plan:
             try:
                 dump_json(sj, data)
             except OSError as e:
-                out.append(f"[ERRO]      {p['newrel']} | escrita falhou: {e}")
+                out.append(f"[ERROR]      {p['newrel']} | escrita falhou: {e}")
                 errors.append(out[-1])
                 n_series -= 1
                 continue
@@ -332,7 +332,7 @@ for p in plan:
         out.append(f"[OK]        {p['rel']} | sem alterações")
 
     if p["rename"] and not p["has_series"]:
-        out.append(f"[AVISO]     {p['newrel']} | sem series.json (nada para gravar)")
+        out.append(f"[WARN]     {p['newrel']} | sem series.json (nada para gravar)")
 
 for line in out:
     print(line)

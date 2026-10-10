@@ -142,5 +142,5 @@ RESULT <BRIEF file name>
 JSON: <JSON_PATH> | VALID (validar_json exit 0)   [or: ERROR | <reason>]
 Sources: <wikitext / websearch / review site …>
 Notes: <gaps, synopsis synthesized from reviews, title translated, anything the owner must check>
-Validator warnings: <every [AVISO] text, or none>
+Validator warnings: <every [WARN] text, or none>
 ```

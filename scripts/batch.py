@@ -796,7 +796,7 @@ def cmd_convert(args) -> int:
     rc = _validate(jsons)
     log(f"[t] {time.strftime('%T')} validate end ({time.time() - t0:.1f}s) exit={rc}")
     if rc != 0:
-        log("BLOCKED: validation failed — nothing converted. Fix the JSONs (or answer every [AVISO]) and re-run.")
+        log("BLOCKED: validation failed — nothing converted. Fix the JSONs (or answer every [WARN]) and re-run.")
         return 1
     pairs = []
     for jp in jsons:

@@ -64,14 +64,14 @@ def collect(target):
             target = alt
     target = os.path.realpath(target)
     if not os.path.exists(target):
-        print(f"[ERRO] caminho não encontrado: {target}", file=sys.stderr)
+        print(f"[ERROR] caminho não encontrado: {target}", file=sys.stderr)
         sys.exit(1)
     if target != LIBRARY and not target.startswith(LIBRARY + os.sep):
-        print(f"[ERRO] caminho fora de LIBRARY_DIR: {target}", file=sys.stderr)
+        print(f"[ERROR] caminho fora de LIBRARY_DIR: {target}", file=sys.stderr)
         sys.exit(1)
     if os.path.isfile(target):
         if not target.lower().endswith(".cbz"):
-            print(f"[ERRO] não é um .cbz: {target}", file=sys.stderr)
+            print(f"[ERROR] não é um .cbz: {target}", file=sys.stderr)
             sys.exit(1)
         return [target]
     found = []
@@ -234,18 +234,18 @@ if MODE in ("apply", "apply-dry"):
         return p
 
     if not TARGET or not os.path.isfile(TARGET):
-        print(f"[ERRO]      manifest não encontrado: {TARGET}", file=sys.stderr)
+        print(f"[ERROR]      manifest não encontrado: {TARGET}", file=sys.stderr)
         sys.exit(1)
     try:
         with open(TARGET, encoding="utf-8") as fh:
             man = json.load(fh)
     except (json.JSONDecodeError, OSError) as e:
-        print(f"[ERRO]      manifest inválido: {e}", file=sys.stderr)
+        print(f"[ERROR]      manifest inválido: {e}", file=sys.stderr)
         sys.exit(1)
 
     items = man.get("items")
     if not isinstance(items, list) or not items:
-        print("[ERRO]      manifest sem lista 'items'", file=sys.stderr)
+        print("[ERROR]      manifest sem lista 'items'", file=sys.stderr)
         sys.exit(1)
 
     ALLOWED_KEYS_APP = {"cbz", "renomear", "tags", "substituir", "apagar"}
@@ -344,54 +344,54 @@ if MODE in ("apply", "apply-dry"):
     for i, it in enumerate(items):
         beat(i + 1, len(items), "item")
         if not isinstance(it, dict):
-            errs.append(f"[ERRO]      item {i}: não é um objeto")
+            errs.append(f"[ERROR]      item {i}: não é um objeto")
             continue
         unknown = set(it) - ALLOWED_KEYS_APP
         if unknown:
-            errs.append(f"[ERRO]      item {i}: chave desconhecida {sorted(unknown)}")
+            errs.append(f"[ERROR]      item {i}: chave desconhecida {sorted(unknown)}")
             continue
         ref = str(it.get("cbz") or "").strip()
         if not ref:
-            errs.append(f"[ERRO]      item {i}: sem 'cbz'")
+            errs.append(f"[ERROR]      item {i}: sem 'cbz'")
             continue
         cbz = resolve_cbz(ref)
         if cbz is None:
-            errs.append(f"[ERRO]      {ref} | cbz não encontrado ou fora de LIBRARY_DIR")
+            errs.append(f"[ERROR]      {ref} | cbz não encontrado ou fora de LIBRARY_DIR")
             continue
         rel = os.path.relpath(cbz, LIBRARY)
 
         tags = it.get("tags") or {}
         if not isinstance(tags, dict):
-            errs.append(f"[ERRO]      {rel} | 'tags' precisa ser um objeto")
+            errs.append(f"[ERROR]      {rel} | 'tags' precisa ser um objeto")
             continue
         subs = it.get("substituir") or {}
         if not isinstance(subs, dict):
-            errs.append(f"[ERRO]      {rel} | 'substituir' precisa ser um objeto")
+            errs.append(f"[ERROR]      {rel} | 'substituir' precisa ser um objeto")
             continue
         blank = it.get("apagar") or []
         if not isinstance(blank, list):
-            errs.append(f"[ERRO]      {rel} | 'apagar' precisa ser uma lista de nomes de tag")
+            errs.append(f"[ERROR]      {rel} | 'apagar' precisa ser uma lista de nomes de tag")
             continue
         blank = [str(x).strip() for x in blank]
         if any(not x for x in blank):
-            errs.append(f"[ERRO]      {rel} | 'apagar' com entrada vazia")
+            errs.append(f"[ERROR]      {rel} | 'apagar' com entrada vazia")
             continue
         clash = sorted(set(blank) & (set(tags) | set(subs)))
         if clash:
-            errs.append(f"[ERRO]      {rel} | tag em 'apagar' e também em "
+            errs.append(f"[ERROR]      {rel} | tag em 'apagar' e também em "
                         f"'tags'/'substituir': {clash}")
             continue
         renomear = str(it.get("renomear") or "").strip()
         if not tags and not subs and not blank and not renomear:
-            errs.append(f"[ERRO]      {rel} | item sem 'tags', 'substituir', "
+            errs.append(f"[ERROR]      {rel} | item sem 'tags', 'substituir', "
                         f"'apagar' nem 'renomear'")
             continue
         if renomear and ("/" in renomear or "\\" in renomear or renomear in (".", "..")):
-            errs.append(f"[ERRO]      {rel} | 'renomear' inválido: {renomear!r}")
+            errs.append(f"[ERROR]      {rel} | 'renomear' inválido: {renomear!r}")
             continue
         dest = os.path.join(os.path.dirname(cbz), renomear) if renomear else cbz
         if renomear and os.path.exists(dest):
-            errs.append(f"[ERRO]      {rel} | destino já existe: {renomear}")
+            errs.append(f"[ERROR]      {rel} | destino já existe: {renomear}")
             continue
 
         changes = []
@@ -401,25 +401,25 @@ if MODE in ("apply", "apply-dry"):
                 infos = src.infolist()
                 names = [x.filename for x in infos]
                 if "ComicInfo.xml" not in names:
-                    errs.append(f"[ERRO]      {rel} | ComicInfo.xml ausente")
+                    errs.append(f"[ERROR]      {rel} | ComicInfo.xml ausente")
                     continue
                 xml_bytes = src.read("ComicInfo.xml")
                 new_xml, res = (patch_tags(xml_bytes, tags) if tags
                                 else (xml_bytes, []))
                 if new_xml is None:
-                    errs.append(f"[ERRO]      {rel} | {res}")
+                    errs.append(f"[ERROR]      {rel} | {res}")
                     continue
                 changes = list(res)
                 if subs:
                     new_xml, res = patch_subs(new_xml, subs)
                     if new_xml is None:
-                        errs.append(f"[ERRO]      {rel} | {res}")
+                        errs.append(f"[ERROR]      {rel} | {res}")
                         continue
                     changes.extend(res)
                 if blank:
                     new_xml, res = patch_blank(new_xml, blank)
                     if new_xml is None:
-                        errs.append(f"[ERRO]      {rel} | {res}")
+                        errs.append(f"[ERROR]      {rel} | {res}")
                         continue
                     changes.extend(res)
 
@@ -445,7 +445,7 @@ if MODE in ("apply", "apply-dry"):
         except (OSError, zipfile.BadZipFile) as e:
             if tmp and os.path.exists(tmp):
                 os.unlink(tmp)
-            errs.append(f"[ERRO]      {rel} | rewrite falhou: {e}")
+            errs.append(f"[ERROR]      {rel} | rewrite falhou: {e}")
             continue
 
         problems = []
@@ -485,14 +485,14 @@ if MODE in ("apply", "apply-dry"):
         if problems:
             if tmp and os.path.exists(tmp):
                 os.unlink(tmp)
-            errs.append(f"[ERRO]      {rel} | {'; '.join(problems)}")
+            errs.append(f"[ERROR]      {rel} | {'; '.join(problems)}")
             continue
         if tmp:
             if DRY:
                 try:
                     os.unlink(tmp)
                 except OSError as e:
-                    errs.append(f"[ERRO]      {rel} | não consegui apagar o tmp: {e}")
+                    errs.append(f"[ERROR]      {rel} | não consegui apagar o tmp: {e}")
                     continue
                 tmp = None
             else:
@@ -501,7 +501,7 @@ if MODE in ("apply", "apply-dry"):
                 except OSError as e:
                     if os.path.exists(tmp):
                         os.unlink(tmp)
-                    errs.append(f"[ERRO]      {rel} | publicar tmp falhou: {e}")
+                    errs.append(f"[ERROR]      {rel} | publicar tmp falhou: {e}")
                     continue
 
         if renomear:
@@ -511,7 +511,7 @@ if MODE in ("apply", "apply-dry"):
                 try:
                     os.rename(cbz, dest)
                 except OSError as e:
-                    errs.append(f"[ERRO]      {rel} | rename falhou: {e}")
+                    errs.append(f"[ERROR]      {rel} | rename falhou: {e}")
                     continue
                 changes.append(f"renomeado -> {renomear}")
 
@@ -566,14 +566,14 @@ for ci, cbz in enumerate(cbzs, 1):
         try:
             changes = rewrite(cbz, expected)
         except (OSError, zipfile.BadZipFile) as e:
-            errors.append(f"[ERRO]      {rel} | rewrite falhou: {e}")
+            errors.append(f"[ERROR]      {rel} | rewrite falhou: {e}")
         else:
             if not changes:
-                errors.append(f"[ERRO]      {rel} | relatado como corrigível mas nada mudou")
+                errors.append(f"[ERROR]      {rel} | relatado como corrigível mas nada mudou")
             else:
                 problems = verify(cbz, expected)
                 if problems:
-                    errors.append(f"[ERRO]      {rel} | pós-verificação: {'; '.join(problems)}")
+                    errors.append(f"[ERROR]      {rel} | pós-verificação: {'; '.join(problems)}")
                 else:
                     n_fixed += 1
                     lines.append(f"[CORRIGIDO] {rel} | {'; '.join(changes)}")

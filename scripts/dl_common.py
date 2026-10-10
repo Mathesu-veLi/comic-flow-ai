@@ -177,7 +177,7 @@ def with_retries(fn, label: str, verbose: bool = False):
             if not exc.retry or attempt == C.DOWNLOAD_RETRIES:
                 break
             if verbose:
-                log(f"[AVISO] {label}: tentativa {attempt}/{C.DOWNLOAD_RETRIES} falhou ({exc.reason})")
+                log(f"[WARN] {label}: tentativa {attempt}/{C.DOWNLOAD_RETRIES} falhou ({exc.reason})")
             time.sleep(C.DOWNLOAD_RETRY_SLEEP)
         except Exception as exc: # noqa: BLE001 — network libs raise many types
             last = DownloadError(f"{type(exc).__name__}: {str(exc)[:160]}")

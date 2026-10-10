@@ -58,10 +58,10 @@ def _load_validated(args) -> dict | None:
     dados = grafo.load(args.order_dir)
     erros, avisos = grafo.validate(dados)
     for a in avisos:
-        print(f"[AVISO] {a}", file=sys.stderr)
+        print(f"[WARN] {a}", file=sys.stderr)
     if erros:
         for e in erros:
-            print(f"[ERRO] {e}", file=sys.stderr)
+            print(f"[ERROR] {e}", file=sys.stderr)
         print(f"{len(erros)} erro(s) — corrija em order/ antes de consultar.", file=sys.stderr)
         return None
     return dados
@@ -102,9 +102,9 @@ def cmd_validate(args) -> int:
     dados = grafo.load(args.order_dir)
     erros, avisos = grafo.validate(dados)
     for a in avisos:
-        print(f"[AVISO] {a}")
+        print(f"[WARN] {a}")
     for e in erros:
-        print(f"[ERRO] {e}")
+        print(f"[ERROR] {e}")
     print(f"{len(dados['alvos'])} alvos · {len(dados['unidades'])} unidades · "
           f"{len(erros)} erro(s) · {len(avisos)} aviso(s)")
     return 1 if erros else 0
@@ -435,7 +435,7 @@ def cmd_apply(args) -> int:
     dados = grafo.load(args.order_dir)
     if dados["erros"]:
         for e in dados["erros"]:
-            print(f"[ERRO] {e}", file=sys.stderr)
+            print(f"[ERROR] {e}", file=sys.stderr)
         return 1
     proposal = resolve_proposal(args.proposal)
     try:
@@ -451,10 +451,10 @@ def cmd_apply(args) -> int:
     novo, rel = _apply_proposal(dados, prop, grupo)
     erros, avisos = grafo.validate(novo)
     for a in avisos:
-        print(f"[AVISO] {a}", file=sys.stderr)
+        print(f"[WARN] {a}", file=sys.stderr)
     if erros:
         for e in erros:
-            print(f"[ERRO] {e}", file=sys.stderr)
+            print(f"[ERROR] {e}", file=sys.stderr)
         print("Nada foi gravado.", file=sys.stderr)
         return 1
     print(f"{len(rel['unidades'])} unidade(s) nova(s), {len(rel['editados'])} editada(s), "

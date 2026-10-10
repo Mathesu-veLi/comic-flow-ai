@@ -167,14 +167,14 @@ for name, tpl in ENGINES:
         except urllib.error.HTTPError as e:
             if e.code == 429 and attempt < 3:
                 wait = 20 * attempt
-                log(f"[AVISO] {name} 429 (rate limit), aguardando {wait}s "
+                log(f"[WARN] {name} 429 (rate limit), aguardando {wait}s "
                     f"(tentativa {attempt}/3)…")
                 time.sleep(wait)
                 continue
-            log(f"[AVISO] {name} falhou: HTTP {e.code}")
+            log(f"[WARN] {name} falhou: HTTP {e.code}")
             break
         except (urllib.error.URLError, OSError) as e:
-            log(f"[AVISO] {name} falhou: {type(e).__name__}: {e}")
+            log(f"[WARN] {name} falhou: {type(e).__name__}: {e}")
             break
     if page is None:
         time.sleep(5)
@@ -191,9 +191,9 @@ for name, tpl in ENGINES:
             print(flush=True)
         print(f"[ OK] {min(MAX, len(hits))} resultados via {name}", flush=True)
         sys.exit(0)
-    log(f"[AVISO] {name}: nenhum resultado aproveitável")
+    log(f"[WARN] {name}: nenhum resultado aproveitável")
     time.sleep(2)
 
-print("[ERRO] nenhum motor retornou resultados", file=sys.stderr, flush=True)
+print("[ERROR] nenhum motor retornou resultados", file=sys.stderr, flush=True)
 sys.exit(2)
 PYEOF

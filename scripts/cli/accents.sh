@@ -114,10 +114,10 @@ def collect(target):
             target = alt
     target = os.path.realpath(target)
     if not os.path.exists(target):
-        print(f"[ERRO] caminho não encontrado: {target}", file=sys.stderr)
+        print(f"[ERROR] caminho não encontrado: {target}", file=sys.stderr)
         sys.exit(1)
     if target != LIBRARY and not target.startswith(LIBRARY + os.sep):
-        print(f"[ERRO] caminho fora de LIBRARY_DIR: {target}", file=sys.stderr)
+        print(f"[ERROR] caminho fora de LIBRARY_DIR: {target}", file=sys.stderr)
         sys.exit(1)
     if os.path.isfile(target):
         return [target]
@@ -155,7 +155,7 @@ def load_rules(path):
     if not path:
         return ignore, forcar
     if not os.path.isfile(path):
-        print(f"[ERRO] regras não encontrado: {path}", file=sys.stderr)
+        print(f"[ERROR] regras não encontrado: {path}", file=sys.stderr)
         sys.exit(1)
     for n, line in enumerate(open(path, encoding="utf-8"), 1):
         s = line.strip()
@@ -168,12 +168,12 @@ def load_rules(path):
             continue
         parts = s.split()
         if len(parts) != 2:
-            print(f"[ERRO] regras:{n}: espere 'origem destino' ou '-palavra'",
+            print(f"[ERROR] regras:{n}: espere 'origem destino' ou '-palavra'",
                   file=sys.stderr)
             sys.exit(1)
         origem, destino = parts[0].lower(), parts[1].lower()
         if strip_acc(origem) != strip_acc(destino):
-            print(f"[ERRO] regras:{n}: {origem} e {destino} não têm as "
+            print(f"[ERROR] regras:{n}: {origem} e {destino} não têm as "
                   f"mesmas letras", file=sys.stderr)
             sys.exit(1)
         forcar[origem] = destino
@@ -203,7 +203,7 @@ def baseline(cbzs):
         vals, raw = load(cbz)
         if vals is None:
             n_err += 1
-            print(f"[ERRO]      {os.path.relpath(cbz, LIBRARY)} | "
+            print(f"[ERROR]      {os.path.relpath(cbz, LIBRARY)} | "
                   "ComicInfo ilegível")
             continue
         for tag in REPORT_TAGS:
@@ -274,7 +274,7 @@ class Motor:
         self.memo = {}
         for origem, destino in forcar.items():
             if not self.dic.lookup(destino):
-                print(f"[ERRO] regra força '{origem} -> {destino}': destino "
+                print(f"[ERROR] regra força '{origem} -> {destino}': destino "
                       "não existe no dicionário", file=sys.stderr)
                 sys.exit(1)
         log(f"[ OK] dicionário pronto ({len(roots)} radicais, "
@@ -382,7 +382,7 @@ def run_analysis(cbzs, motor, tags=REPORT_TAGS):
         vals, _ = load(cbz)
         rel = os.path.relpath(cbz, LIBRARY)
         if vals is None:
-            erros.append(f"[ERRO]      {rel} | ComicInfo ilegível")
+            erros.append(f"[ERROR]      {rel} | ComicInfo ilegível")
             continue
         novo = {}
         for tag in tags:
@@ -516,7 +516,7 @@ def manifesto(cbzs, motor, out_json, regras_path):
         f"{k}={v}" for k, v in sorted(Counter(p[4] for p in props).items())))
     log(f"poupados:            {len(spares)}")
     if erros:
-        log(f"[AVISO] {len(erros)} CBZ ilegíveis (não entram no manifesto)")
+        log(f"[WARN] {len(erros)} CBZ ilegíveis (não entram no manifesto)")
     log(f"[ OK] manifesto -> {out_json}")
     log("[-->] próximo passo: ./scripts/cli/repair_cbz.sh --dry-run "
         f"{out_json}   (e depois --apply)")
@@ -533,7 +533,7 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
     """
     log(f"[-->] manifesto-tsv: lendo {tsv_path}")
     if not os.path.isfile(tsv_path):
-        print(f"[ERRO] TSV não encontrado: {tsv_path}", file=sys.stderr)
+        print(f"[ERROR] TSV não encontrado: {tsv_path}", file=sys.stderr)
         sys.exit(1)
     tags_de = {}                       # rel -> {tag: [old, new]}
     n_lin = n_conf = 0
@@ -541,7 +541,7 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
     with open(tsv_path, encoding="utf-8") as fh:
         cab = fh.readline().rstrip("\n").split("\t")
         if cab[:4] != ["arquivo", "tag", "valor_atual", "valor_proposto"]:
-            print(f"[ERRO] cabeçalho inesperado no TSV: {cab}", file=sys.stderr)
+            print(f"[ERROR] cabeçalho inesperado no TSV: {cab}", file=sys.stderr)
             sys.exit(1)
         for num, linha in enumerate(fh, 2):
             linha = linha.rstrip("\n")
@@ -549,7 +549,7 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
                 continue
             campos = linha.split("\t")
             if len(campos) != 5:
-                print(f"[ERRO] {tsv_path}:{num}: esperado 5 campos, "
+                print(f"[ERROR] {tsv_path}:{num}: esperado 5 campos, "
                       f"achei {len(campos)} (TSV corrompido?)", file=sys.stderr)
                 sys.exit(1)
             rel, tag, old, new, conf = (tsv_unesc(c) for c in campos)
@@ -602,10 +602,10 @@ def manifesto_tsv(tsv_path, out_json, regras_path):
     log("por confiança:        " + ", ".join(
         f"{k}={v}" for k, v in sorted(confs.items())))
     for rel in faltando:
-        print(f"[AVISO]      {rel} | não existe mais sob LIBRARY_DIR "
+        print(f"[WARN]      {rel} | não existe mais sob LIBRARY_DIR "
               "(fora do manifesto)")
     if faltando:
-        log(f"[AVISO] {len(faltando)} CBZ não encontrados")
+        log(f"[WARN] {len(faltando)} CBZ não encontrados")
     log(f"[ OK] manifesto -> {out_json}")
     log("[-->] próximo passo: ./scripts/cli/repair_cbz.sh --dry-run "
         f"{out_json}   (e depois --apply)")
@@ -621,14 +621,14 @@ elif MODE == "--dry-run":
             motor, ARGS[1] if len(ARGS) > 1 else DRY_TSV)
 elif MODE == "--manifesto-tsv":
     if len(ARGS) < 2:
-        print("[ERRO] --manifesto-tsv exige <in.tsv> <out.json>",
+        print("[ERROR] --manifesto-tsv exige <in.tsv> <out.json>",
               file=sys.stderr)
         sys.exit(1)
     manifesto_tsv(ARGS[0], ARGS[1], ARGS[2] if len(ARGS) > 2 else "")
 elif MODE == "--manifesto":
     out_json = ARGS[0] if ARGS else ""
     if not out_json:
-        print("[ERRO] --manifesto exige <out.json>", file=sys.stderr)
+        print("[ERROR] --manifesto exige <out.json>", file=sys.stderr)
         sys.exit(1)
     regras = ARGS[1] if len(ARGS) > 1 else ""
     motor = Motor(*load_rules(regras))

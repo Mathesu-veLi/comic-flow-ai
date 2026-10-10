@@ -94,13 +94,13 @@ resolved = 0
 for i, isbn in enumerate(ISBNS, 1):
     beat(i, len(ISBNS), "isbn", every=1, prefix="[-->]")
     if not ean_ok(isbn):
-        log(f"[AVISO] {isbn}: dígito verificador inválido — consultando mesmo assim")
+        log(f"[WARN] {isbn}: dígito verificador inválido — consultando mesmo assim")
     try:
         page = fetch(EV.format(q=urllib.parse.quote(isbn)))
         got = parse(page, isbn)
     except Exception as exc:  # noqa: BLE001
         got = {}
-        log(f"[ERRO] {isbn}: fetch falhou ({exc})")
+        log(f"[ERROR] {isbn}: fetch falhou ({exc})")
     got["isbn"] = isbn
     got["ean_valido"] = ean_ok(isbn)
     got["encontrado"] = bool(got.get("titulo"))
@@ -113,7 +113,7 @@ for i, isbn in enumerate(ISBNS, 1):
                 f"editora={','.join(got.get('editoras', [])) or '-'}")
     else:
         if MODE == "human":
-            log(f"[ERRO] {isbn}: sem resultado")
+            log(f"[ERROR] {isbn}: sem resultado")
 
 if MODE == "json":
     os.makedirs(os.path.dirname(os.path.abspath(OUT)) or ".", exist_ok=True)

@@ -38,7 +38,7 @@ _SERIES_NUMBER_PATTERN = re.compile(r"^.+\s#\d+$")
 
 def _schema_warning(message: str) -> None:
     """Report a schema conflict (both spellings differ) on stderr."""
-    print(f"[AVISO] {message}", file=sys.stderr)
+    print(f"[WARN] {message}", file=sys.stderr)
 
 
 _GTIN_EAN13 = re.compile(r"\d{13}")
@@ -630,13 +630,13 @@ def _report_cross_checks(items: list) -> bool:
     errors, warnings = _cross_file_checks(items)
     print(f"--- consistência do lote ({len(items)} arquivo(s)) ---")
     for line in errors[:20]:
-        print(f"[ERRO]  {line}")
+        print(f"[ERROR]  {line}")
     if len(errors) > 20:
-        print(f"[ERRO]  … e mais {len(errors) - 20} erro(s).")
+        print(f"[ERROR]  … e mais {len(errors) - 20} erro(s).")
     for line in warnings[:15]:
-        print(f"[AVISO] {line}")
+        print(f"[WARN] {line}")
     if len(warnings) > 15:
-        print(f"[AVISO] … e mais {len(warnings) - 15} aviso(s).")
+        print(f"[WARN] … e mais {len(warnings) - 15} aviso(s).")
     if not errors and not warnings:
         print("[OK]    arquivos coerentes entre si")
     return not errors

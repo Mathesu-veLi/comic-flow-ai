@@ -231,7 +231,7 @@ def test_download_then_resume(cfg, monkeypatch, capsys):
     monkeypatch.setattr(dl_mediafire, "download", fake)
     assert download.main([FIXTURE]) == 2
     out = capsys.readouterr().out
-    assert "RESUMO: ok 5 · pulados 0 · falhas 1" in out and "[ERRO] Asa Noturna #005 (2016): HTTP 500" in out
+    assert "RESUMO: ok 5 · pulados 0 · falhas 1" in out and "[ERROR] Asa Noturna #005 (2016): HTTP 500" in out
     assert sorted(os.listdir(cfg.INPUT_DIR))[0].endswith(".cbr")
     assert not [f for f in os.listdir(cfg.INPUT_DIR) if f.endswith(".part")]
     dl_id = [l for l in out.splitlines() if l.startswith("DOWNLOAD_ID=")][0].split("=")[1]
@@ -450,7 +450,7 @@ def test_terabox_download_and_secrets_never_logged(cfg, monkeypatch, capsys):
     cmd = " ".join(FakePopen.last_cmd)
     assert SECRET not in cmd and "SECRETDLINK" not in cmd # never visible in `ps`
     assert SECRET in FakePopen.last_input and "SECRETDLINK" in FakePopen.last_input
-    assert "[ERRO] Batman #001: aria2c falhou" in out
+    assert "[ERROR] Batman #001: aria2c falhou" in out
     assert run_terabox(cfg, monkeypatch, ok=True) == 0                 # second run succeeds, atomic rename
     out = capsys.readouterr().out
     assert "[ OK] Batman #001.cbr" in out and SECRET not in out and "SECRETDLINK" not in out

@@ -11,7 +11,7 @@ TeraBox files keep their own name. Already-downloaded and already-in-library iss
 (`--redo` ignores both). Re-running the same source resumes: the disk is the truth, only links,
 attempts and failure reasons live in <DATA_DIR>/downloads/<id>.json.
 
-Output: one line per file ([ OK] / [AVISO] / [ERRO]); then DOWNLOAD_ID=<id> and
+Output: one line per file ([ OK] / [WARN] / [ERROR]); then DOWNLOAD_ID=<id> and
 RESUMO: ok N · pulados N · falhas N. Exit 0 ok · 1 usage/fatal · 2 some downloads failed ·
 3 needs an answer (a `PERGUNTA:` line was printed).
 """
@@ -51,9 +51,9 @@ def plan_page(text: str, args) -> tuple:
     if args.ids:
         F.apply_ids(fonte, args.ids)
     for lab in fonte.duplicados:
-        log(f"[AVISO] rótulo duplicado na página: {lab} (só o primeiro será usado)")
+        log(f"[WARN] rótulo duplicado na página: {lab} (só o primeiro será usado)")
     for lab, url, why in fonte.ignorados:
-        log(f"[AVISO] {why} em bloco de edição: {lab} → {K.sanitize(url.split('/')[2] if '//' in url else url)}")
+        log(f"[WARN] {why} em bloco de edição: {lab} → {K.sanitize(url.split('/')[2] if '//' in url else url)}")
     indir = K.input_dir()
     index = [] if args.redo else F.library_index(_cfg().LIBRARY_DIR)
     rows = []
@@ -158,14 +158,14 @@ def run(rows: list, dl_id: str, meta: dict, share, args) -> int:
         hint = HOSTS[host].requires()
         if hint:
             missing[host] = hint
-            log(f"[ERRO] {hint}")
+            log(f"[ERROR] {hint}")
     try:
         K.check_space(indir, sum(r["tamanho"] for r in todo))
     except K.DownloadError as exc:
-        log(f"[ERRO] {exc.reason}")
+        log(f"[ERROR] {exc.reason}")
         return 1
     if "4shared" in {r["host"] for r in todo}:
-        log("[AVISO] 4shared é melhor esforço (não validado)")
+        log("[WARN] 4shared é melhor esforço (não validado)")
     for r in rows:
         if r["acao"] == "pular":
             skipped += 1
@@ -175,7 +175,7 @@ def run(rows: list, dl_id: str, meta: dict, share, args) -> int:
         if r["host"] in missing:
             failed += 1
             e.update(estado="falha", motivo=missing[r["host"]])
-            log(f"[ERRO] {r['nome']}: {missing[r['host']]}")
+            log(f"[ERROR] {r['nome']}: {missing[r['host']]}")
             continue
         if args.verbose:
             log(f"[-->] {i}/{len(todo)} {r['nome']} ({r['host']})")
@@ -192,7 +192,7 @@ def run(rows: list, dl_id: str, meta: dict, share, args) -> int:
             failed += 1
             why = K.redact(exc.reason, K_secret())
             e.update(estado="falha", motivo=why)
-            log(f"[ERRO] {r['nome']}: {why}")
+            log(f"[ERROR] {r['nome']}: {why}")
         K.save_state(dl_id, state)
         if i < len(todo):
             K.pause_between_items()
@@ -232,24 +232,24 @@ def main(argv=None) -> int:
         elif args.source.lower().startswith(("http://", "https://")):
             if F.host_of(args.source) == "terabox":
                 if args.ids:
-                    log("[AVISO] --ids só vale para páginas do fórum; ignorado no TeraBox")
+                    log("[WARN] --ids só vale para páginas do fórum; ignorado no TeraBox")
                 dl_id, meta, rows, share = plan_terabox(args.source, args)
             else:
                 dl_id, meta, rows = plan_page(_fetch_page(args.source), args)
         else:
-            log(f"[ERRO] fonte não encontrada: {args.source}")
+            log(f"[ERROR] fonte não encontrada: {args.source}")
             return 1
     except Pergunta as q:
         log(f"PERGUNTA: {q}")
         return 3
     except K.DownloadError as exc:
-        log(f"[ERRO] {K.redact(exc.reason, K_secret())}")
+        log(f"[ERROR] {K.redact(exc.reason, K_secret())}")
         return 1
     except Exception as exc: # noqa: BLE001
-        log(f"[ERRO] {type(exc).__name__}: {K.redact(str(exc)[:200], K_secret())}")
+        log(f"[ERROR] {type(exc).__name__}: {K.redact(str(exc)[:200], K_secret())}")
         return 1
     if not rows:
-        log("[ERRO] nenhum item para baixar na fonte")
+        log("[ERROR] nenhum item para baixar na fonte")
         return 1
     print_table(rows)
     if args.dry_run:

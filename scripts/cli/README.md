@@ -59,7 +59,7 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 | `research_cache.sh list` | List all cached keys. |
 | `create_json.sh [--format <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
 | `validate_json.sh <pesquisa.json>` | Validate one research JSON. Exit 0 = OK. |
-| `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`file` vs `INPUT_DIR`, empty `metadata.story_arc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERRO]` ⇒ exit 1, `[AVISO]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
+| `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`file` vs `INPUT_DIR`, empty `metadata.story_arc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERROR]` ⇒ exit 1, `[WARN]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
 | `validate_json.sh --batch <dir>` | Validate all JSONs in a directory at once. |
 
 **Format presets for `create_json.sh --format`:**
@@ -148,7 +148,7 @@ Phase C (one file at a time, @issue-researcher):
 
 Phase D — convert_batch.sh <json1> <json2> …
   # batch validation first (per-file + --- consistência do lote ---; blocks on
-  # [ERRO]), then parallel convert → OK / Já processado=SKIP / FAIL
+  # [ERROR]), then parallel convert → OK / Já processado=SKIP / FAIL
 ```
 
 ---
@@ -164,7 +164,7 @@ Phase D — convert_batch.sh <json1> <json2> …
 | `clean_input.sh [--dry-run]` | **Batch Phase 2**: verify every raw in INPUT_DIR against its CBZ, delete only verified ones. One venv pass. |
 | `komga_scan.sh` | Trigger Komga library rescan. |
 
-**Phase D (after `validate_json.sh <json1> <json2> …` exits 0 — no `[ERRO]` in the `consistência do lote` section):**
+**Phase D (after `validate_json.sh <json1> <json2> …` exits 0 — no `[ERROR]` in the `consistência do lote` section):**
 ```
 convert_batch.sh <json1> <json2> …  → re-validates the batch, then converts in parallel; ERRO: Já processado = SKIP
 # (report Converted / Skipped / Convert errors in batch result)
@@ -251,7 +251,7 @@ a session creates** — must log while it works:
 - **Flush on every line.** Python: `print(..., flush=True)` or
   `scripts.cli.progress.log/beat`. Bash: plain `echo` plus
   `export PYTHONUNBUFFERED=1` before any `python3` heredoc.
-- Greppable prefixes: `[ OK]`, `[ERRO]`, `[AVISO]`, `[-->]`.
+- Greppable prefixes: `[ OK]`, `[ERROR]`, `[WARN]`, `[-->]`.
 
 Helper for embedded Python:
 

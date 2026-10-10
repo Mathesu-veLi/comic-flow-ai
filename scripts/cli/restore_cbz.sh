@@ -52,7 +52,7 @@ errors = []
 
 
 def fail(msg):
-    print(f"[ERRO]       {msg}")
+    print(f"[ERROR]       {msg}")
     print(f"\n=== restaurar_cbz ({MODE}) ===")
     print("restaurado:  não")
     print(f"erros:       1")
@@ -178,7 +178,7 @@ if APAGAR:
     os.unlink(bak)
     lines.append(f"[OK]         backup apagado: {os.path.relpath(bak, LIBRARY)}")
 else:
-    lines.append(f"[AVISO]      backup preservado: {os.path.relpath(bak, LIBRARY)} "
+    lines.append(f"[WARN]      backup preservado: {os.path.relpath(bak, LIBRARY)} "
                  f"(use --apagar-backup para removê-lo após a verificação)")
 
 for line in lines:

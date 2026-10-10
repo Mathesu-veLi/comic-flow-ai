@@ -14,7 +14,7 @@ download.sh <source> [--series "Name"] [--volume YYYY] [--dry-run] [--redo] [--i
 
 - `--dry-run`: print the plan only (nothing downloaded, no state written). `--redo`: ignore what is already in `input/` and the library.
 - `--ids`: only these numbered issues (HTML sources; text labels and annuals are dropped). `--dir`: TeraBox folder inside the share (override).
-- Output: the plan table, one line per file (`[ OK]`/`[AVISO]`/`[ERRO]`), `DOWNLOAD_ID=<id>`, `RESUMO: ok N · pulados N · falhas N`.
+- Output: the plan table, one line per file (`[ OK]`/`[WARN]`/`[ERROR]`), `DOWNLOAD_ID=<id>`, `RESUMO: ok N · pulados N · falhas N`.
 - Exit: `0` ok · `1` usage/fatal (no disk space, nothing to download, share unreadable) · `2` some downloads failed · `3` a `PERGUNTA:` line needs an answer (re-run with `--series`/`--volume`, or save the page, see Method A).
 - Queue scoping: `queue.sh status|next --download-only <id>` limits the queue to the files of that source.
 

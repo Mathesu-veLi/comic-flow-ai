@@ -62,7 +62,7 @@ for base, dirs, files in os.walk(LIBRARY):
 log(f"[-->] auditar_anos: library={LIBRARY}")
 log(f"[-->] alvo: {len(targets)} pastas com CBZ (varrendo até {len(targets)})")
 if not targets:
-    log("[AVISO] nenhuma pasta com CBZ encontrada")
+    log("[WARN] nenhuma pasta com CBZ encontrada")
 
 scanned = 0
 for base, dirs, files in os.walk(LIBRARY):
