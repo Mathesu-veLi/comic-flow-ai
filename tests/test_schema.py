@@ -176,11 +176,39 @@ def test_cache_falls_back_to_legacy_config_names(fake_config, monkeypatch, tmp_p
     assert config_compat.cache_covers() == legacy_covers
 
 
-def test_library_language_falls_back_to_pt_br_with_a_warning(fake_config, monkeypatch, capsys):
+def test_library_language_is_required(fake_config, monkeypatch):
     monkeypatch.delattr(fake_config, "LIBRARY_LANGUAGE")
-    monkeypatch.setattr(config_compat, "_warned", set())
-    assert config_compat.library_language() == "pt-BR"
-    assert "LIBRARY_LANGUAGE is not set" in capsys.readouterr().err
+    with pytest.raises(config_compat.ConfigError) as excinfo:
+        config_compat.library_language()
+    assert "LIBRARY_LANGUAGE is required" in str(excinfo.value)
+
+
+def test_library_language_must_be_supported(fake_config, monkeypatch):
+    monkeypatch.setattr(fake_config, "LIBRARY_LANGUAGE", "xx-XX")
+    with pytest.raises(config_compat.ConfigError) as excinfo:
+        config_compat.library_language()
+    assert "xx-XX" in str(excinfo.value)
+
+
+def test_supported_languages_rejects_a_string(fake_config, monkeypatch):
+    monkeypatch.setattr(fake_config, "SUPPORTED_LANGUAGES", "en-US,pt-BR")
+    with pytest.raises(config_compat.ConfigError) as excinfo:
+        config_compat.supported_languages()
+    assert "tuple or list" in str(excinfo.value)
+
+
+def test_supported_languages_rejects_a_missing_pack(fake_config, monkeypatch):
+    monkeypatch.setattr(fake_config, "SUPPORTED_LANGUAGES", ("en-US", "xx-XX"))
+    with pytest.raises(config_compat.ConfigError) as excinfo:
+        config_compat.supported_languages()
+    assert "xx-XX" in str(excinfo.value) and "missing" in str(excinfo.value)
+
+
+def test_supported_languages_rejects_a_duplicate(fake_config, monkeypatch):
+    monkeypatch.setattr(fake_config, "SUPPORTED_LANGUAGES", ("en-US", "en-US"))
+    with pytest.raises(config_compat.ConfigError) as excinfo:
+        config_compat.supported_languages()
+    assert "more than once" in str(excinfo.value)
 
 
 def test_metadata_mode_falls_back_to_library(fake_config, monkeypatch, capsys):

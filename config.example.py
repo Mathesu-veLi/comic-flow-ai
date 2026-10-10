@@ -18,7 +18,10 @@ LOGS_DIR        = f"{DATA_DIR}/logs"
 CACHE_RESEARCH  = f"{DATA_DIR}/cache/research"
 CACHE_COVERS    = f"{DATA_DIR}/cache/covers"
 
-LIBRARY_LANGUAGE    = "pt-BR"
+# Required. BCP 47 tag of the language your library is catalogued in.
+# There is no default on purpose: set it to your own language, for example
+# "en-US", "pt-BR" or "de-DE". The pipeline refuses to run while it is empty.
+LIBRARY_LANGUAGE    = ""
 METADATA_MODE       = "library"
 SUPPORTED_LANGUAGES = ("en-US", "pt-BR", "de-DE")
 

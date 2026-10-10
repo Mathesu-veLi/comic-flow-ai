@@ -48,7 +48,7 @@ Two rules cut across everything below:
 
 | Term | Meaning | Values |
 |---|---|---|
-| `LIBRARY_LANGUAGE` | Canonical language of the library: the language of cataloguing, display names and structural values. | BCP 47. Initial value for this repository: `pt-BR`. |
+| `LIBRARY_LANGUAGE` | Canonical language of the library: the language of cataloguing, display names and structural values. | BCP 47. **Required**, with no default. The owner sets it in `config.py`; this repository uses `pt-BR`. |
 | `EDITION_LANGUAGE` | Language of one specific edition (the physical/digital book being processed). It is a per-file property, not a global setting. | BCP 47. Defaults to `LIBRARY_LANGUAGE` when unknown. |
 | `METADATA_MODE` | Which language the free-text metadata is written in. | `library` (default) or `edition`. |
 | `SUPPORTED_LANGUAGES` | Languages that have a complete locale pack (section 7). Only these may appear as `EDITION_LANGUAGE` or as a `--language` override. | `en-US`, `pt-BR`, `de-DE` initially. |
@@ -64,8 +64,9 @@ Two rules cut across everything below:
 - `LanguageISO` is the lowercase form of `metadata.language`. When the edition language
   is unknown, both fall back to `LIBRARY_LANGUAGE`.
 
-`LIBRARY_LANGUAGE` is required. A configuration that omits it is read as `pt-BR`, which
-is exactly today's behavior; no other fallback exists.
+`LIBRARY_LANGUAGE` is required. The public `config.example.py` ships it empty, and the
+pipeline refuses to run with a clear error until the owner sets it. There is no silent
+default: a Brazilian default is exactly the assumption a public tool must not make.
 
 ### `METADATA_MODE`
 

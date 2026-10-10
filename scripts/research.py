@@ -1551,7 +1551,11 @@ def main():
     p_cache.set_defaults(func=cmd_cache)
 
     args = parser.parse_args()
-    sys.exit(args.func(args))
+    try:
+        sys.exit(args.func(args))
+    except config_compat.ConfigError as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
