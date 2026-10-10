@@ -322,9 +322,23 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
             "language_pages": list(lang.get("pages") or []),
             "language_source": lang.get("source", ""),
         }
-        lines += ["", "## Detected language (copy verbatim into metadata)"]
-        lines += ["```json", json.dumps(payload, indent=2, ensure_ascii=False), "```",
-                  "Do not re-detect and do not change these values."]
+        accepted = bool(payload["language"]) and not lang.get("needs_review")
+        if accepted:
+            lines += ["", "## Detected language (copy verbatim into metadata)"]
+            lines += ["```json", json.dumps(payload, indent=2, ensure_ascii=False), "```",
+                      "Do not re-detect and do not change these values."]
+        elif payload["language"]:
+            lines += ["", "## Detected language — LOW CONFIDENCE (diagnostic only)"]
+            lines += ["```json", json.dumps(payload, indent=2, ensure_ascii=False), "```",
+                      "Do NOT copy this guess into metadata.language. Leave the field "
+                      "empty and report it; the user decides with --language or "
+                      "`research.py set-language`."]
+        else:
+            lines += ["", "## Detected language — INCONCLUSIVE"]
+            lines += ["```json", json.dumps(payload, indent=2, ensure_ascii=False), "```",
+                      "Detection found no usable page. Leave metadata.language empty "
+                      "and report it; the user decides with --language or "
+                      "`research.py set-language`."]
     lines += ["", "## series_info (campos estáveis — copie verbatim, sem alterar)"]
     if series_info:
         lines += ["```json", json.dumps(series_info, indent=2, ensure_ascii=False), "```"]
@@ -484,18 +498,20 @@ def cmd_prepare(args) -> int:
                     language_error = language_error or str(exc)
                     continue
                 except Exception as exc: # noqa: BLE001
-                    result = {"language": config_compat.library_language(), "confidence": 0.0,
-                              "pages": [], "source": "default", "needs_review": True}
+                    result = {"language": "", "confidence": 0.0, "pages": [],
+                              "source": "default", "needs_review": True}
                     log(f"AVISO: language detection failed for {e['name']}: {exc}")
                 e["language"] = result
-                try:
-                    detect_language.write_probe(e["slug"], result)
-                except OSError as exc:
-                    log(f"AVISO: language probe not written for {e['name']}: {exc}")
-                try:
-                    research.apply_probe_to_json(e["raw"], result)
-                except Exception as exc: # noqa: BLE001
-                    log(f"AVISO: language not written to the research JSON for {e['name']}: {exc}")
+                accepted = bool(result.get("language")) and not result.get("needs_review")
+                if accepted:
+                    try:
+                        detect_language.write_probe(e["slug"], result)
+                    except OSError as exc:
+                        log(f"AVISO: language probe not written for {e['name']}: {exc}")
+                    try:
+                        research.apply_probe_to_json(e["raw"], result)
+                    except Exception as exc: # noqa: BLE001
+                        log(f"AVISO: language not written to the research JSON for {e['name']}: {exc}")
                 if result.get("needs_review"):
                     low_confidence.append(e)
     t_detect = time.time() - t0

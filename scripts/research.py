@@ -153,9 +153,13 @@ def apply_language_result(meta: dict, result: dict) -> None:
 def apply_probe_to_json(raw_file: str, result: dict) -> bool:
     """Fill the detection fields of an existing artifact that lacks a language.
 
-    Returns True when the file was rewritten. A file that already has a language
+    Returns True when the file was rewritten. Only an accepted result is
+    persisted: a default outcome or a low-confidence guess stays diagnostic and
+    must not become the edition language. A file that already has a language
     (manual override, consent-based vision result) is never touched.
     """
+    if result.get("needs_review") or not result.get("language"):
+        return False
     path = json_path_for(raw_file)
     if not os.path.exists(path):
         return False
@@ -1099,6 +1103,13 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         val = _s(meta, field)
         if not val:
             errors.append(f"Campo obrigatório vazio: metadata.{field}")
+
+    if not _s(meta, "language") and not str(language or "").strip():
+        errors.append(
+            "metadata.language is empty. The edition language is required; "
+            "run `research.py set-language --lang <tag>` or pass --language "
+            "once the edition language is confirmed."
+        )
 
     errors.extend(_mojibake_errors(meta, data))
 

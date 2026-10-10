@@ -209,7 +209,7 @@ Lowercase BCP 47 tag of the edition's content. Set automatically by `process_cbz
 - `pt-BR` → `pt-br`, `en-US` → `en-us`, `de-DE` → `de-de`.
 - Lowercase only: `PT-br`, `pt_br`, `pt` and `de` are invalid (readers reject them; a missing region is never guessed).
 - `metadata.language` stores the canonical case (`pt-BR`); `LanguageISO` is always its lowercase form.
-- When `metadata.language` is missing (a legacy artifact), the field falls back to `LIBRARY_LANGUAGE` (`pt-BR` by default → `pt-br`), as fixed by `docs/architecture/language-and-schema.md`.
+- When `metadata.language` is empty, `LanguageISO` is omitted. It never falls back to `LIBRARY_LANGUAGE`; validation blocks conversion until the edition language is confirmed, as fixed by `docs/architecture/language-and-schema.md`.
 
 ### `PageCount`
 Set automatically by `process_cbz.py` based on the actual image count. Do not set in the JSON.

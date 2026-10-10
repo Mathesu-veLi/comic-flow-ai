@@ -35,6 +35,9 @@ LANGID_TO_BCP47 = {"en": "en-US", "pt": "pt-BR", "de": "de-DE"}
 SAMPLE_PERCENTS = (20, 35, 50, 65, 80)
 MIN_LETTERS = 20
 MIN_PAGES = 3
+# Minimum normalized log-likelihood margin between the top two supported
+# languages. langid scores are negative log-probabilities that grow with text
+# length, so the raw margin is divided by the number of letters on the page.
 MIN_SCORE = 0.80
 DEFAULT_SKIP_MARKERS = (
     "expediente", "publicidade", "anúncio", "anuncio", "advertisement",
@@ -168,8 +171,43 @@ def _ocr_page(image_path: str, ocr_langs: str) -> str:
         return pytesseract.image_to_string(img.convert("L"), lang=ocr_langs) or ""
 
 
+def _letter_count(text: str) -> int:
+    return len(_LETTER_RE.findall(text or ""))
+
+
+def _margin_confidence(text: str, ranking, candidates: dict) -> tuple[str | None, float]:
+    """Best supported language and a confidence in [0, 1].
+
+    `langid.rank` returns negative log-likelihoods (higher is better) that grow
+    with the text length. The confidence is the margin between the top two
+    supported languages divided by the page's letter count, clamped to [0, 1].
+
+    A page whose global top language is not supported returns `(None, 0.0)`:
+    it must not vote for the best of the supported languages (LANG-07).
+    """
+    if not ranking:
+        return None, 0.0
+    if ranking[0][0] not in candidates:
+        return None, 0.0
+    scores = {code: float(score) for code, score in ranking}
+    supported_scores = sorted(
+        ((code, scores[code]) for code in candidates if code in scores),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    if not supported_scores:
+        return None, 0.0
+    best_code, best_score = supported_scores[0]
+    if len(supported_scores) == 1:
+        confidence = 1.0
+    else:
+        margin = best_score - supported_scores[1][1]
+        confidence = margin / max(1, _letter_count(text))
+    return candidates[best_code], min(1.0, max(0.0, confidence))
+
+
 def _identify(text: str, supported) -> tuple[str | None, float]:
-    """Best supported language for `text`: (BCP 47 tag, langid score)."""
+    """Best supported language for `text`: (BCP 47 tag, confidence)."""
     try:
         import langid
     except ImportError as exc:
@@ -184,15 +222,12 @@ def _identify(text: str, supported) -> tuple[str | None, float]:
         ranking = langid.rank(text)
     except Exception: # noqa: BLE001
         return None, 0.0
-    for code, score in ranking:
-        if code in candidates:
-            return candidates[code], float(score)
-    return None, 0.0
+    return _margin_confidence(text, ranking, candidates)
 
 
 def _default_outcome(pages: list[int] | None = None) -> dict:
     return {
-        "language": config_compat.library_language(),
+        "language": "",
         "confidence": 0.0,
         "pages": pages or [],
         "source": "default",
@@ -205,8 +240,9 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
 
     Returns `language`, `confidence`, `pages` (1-based, interior), `source`
     (`tesseract`, `default` or `override`) and the in-memory `needs_review` flag.
-    An inconclusive result never raises: it falls back to the library language
-    or the best guess and is flagged for review.
+    An inconclusive result never raises: it returns an empty language when no
+    page is usable, or the best guess with `needs_review=True`. A guess is
+    diagnostic only; callers must not write it as the edition language.
     """
     if override is not None:
         return {
@@ -258,7 +294,7 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
     tied = len(ranked) > 1 and ranked[1][1] == best_votes
     if tied:
         return {
-            "language": config_compat.library_language(),
+            "language": "",
             "confidence": 0.0,
             "pages": usable,
             "source": "tesseract",
@@ -297,8 +333,28 @@ def write_probe(slug: str, result: dict) -> str:
     return path
 
 
+def _probe_is_accepted(data: dict) -> bool:
+    """True when a probe may become the edition language.
+
+    `default` probes and low-confidence Tesseract guesses are diagnostics, not
+    facts. Override and vision results were confirmed by a human and are always
+    accepted.
+    """
+    if not data.get("language"):
+        return False
+    source = str(data.get("source") or "")
+    if source in ("override", "vision"):
+        return True
+    if source != "tesseract":
+        return False
+    try:
+        return float(data.get("confidence") or 0.0) >= MIN_SCORE
+    except (TypeError, ValueError):
+        return False
+
+
 def load_probe(slug: str) -> dict | None:
-    """Read a language probe, or None when it is missing or malformed."""
+    """Read an accepted language probe, or None when missing/malformed/unaccepted."""
     path = probe_path(slug)
     if not os.path.exists(path):
         return None
@@ -307,7 +363,7 @@ def load_probe(slug: str) -> dict | None:
             data = json.load(fh)
     except (OSError, json.JSONDecodeError):
         return None
-    if not isinstance(data, dict) or not data.get("language"):
+    if not isinstance(data, dict) or not _probe_is_accepted(data):
         return None
     return {
         "language": data.get("language", ""),

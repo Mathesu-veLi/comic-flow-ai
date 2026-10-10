@@ -18,7 +18,6 @@ from xml.etree import ElementTree as ET
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import scripts.router as router
 import scripts.research as research
-from scripts import config_compat
 from scripts.logger import get_logger
 from scripts.constants import Status
 
@@ -204,7 +203,9 @@ def generate_comicinfo(meta, page_count):
         value = str(meta.get(json_key, "")).strip()
         if value:
             ET.SubElement(root, xml_tag).text = value
-    language = str(meta.get("language") or config_compat.library_language()).strip()
+    # The edition language, never the library language. An unknown edition stays
+    # unlabelled: conversion is blocked by research._validate before this runs.
+    language = str(meta.get("language") or "").strip()
     if language:
         ET.SubElement(root, "LanguageISO").text = language.lower()
     ET.SubElement(root, "PageCount").text = str(page_count)

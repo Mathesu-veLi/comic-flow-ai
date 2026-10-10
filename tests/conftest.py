@@ -70,8 +70,8 @@ def valid():
             "characters": "Dick Grayson, Barbara Gordon",
             "tags": "Dick Grayson, Barbara Gordon, Bludhaven",
             "mainchar": "Asa Noturna", "gtin": "",
-            "language": "", "language_confidence": None, "language_pages": [],
-            "language_source": "",
+            "language": "pt-BR", "language_confidence": 0.94, "language_pages": [3, 4],
+            "language_source": "tesseract",
         },
         "notes": "",
     })
@@ -101,6 +101,8 @@ def legacy(valid):
             "characters": "Dick Grayson, Barbara Gordon",
             "tags": "Dick Grayson, Barbara Gordon, Bludhaven",
             "mainchar": "Asa Noturna", "gtin": "",
+            "language": "pt-BR", "language_confidence": 0.94,
+            "language_pages": [3, 4], "language_source": "tesseract",
         },
         "notas": "",
     }

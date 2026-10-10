@@ -259,5 +259,5 @@ def test_comicinfo_languageiso_is_lowercase_bcp47():
     assert _comicinfo_language({"language": "en-US"}) == "en-us"
 
 
-def test_comicinfo_languageiso_falls_back_to_library_language():
-    assert _comicinfo_language({}) == "pt-br"
+def test_comicinfo_languageiso_is_empty_without_an_edition_language():
+    assert _comicinfo_language({}) is None

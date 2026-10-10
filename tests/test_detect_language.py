@@ -57,16 +57,34 @@ def fake_pytesseract(monkeypatch, texts, packs=("eng", "por", "deu")):
 
 
 def fake_langid(monkeypatch, scores):
-    """Install a fake langid whose rank() maps exact OCR text to (code, score)."""
+    """Install a fake langid whose rank() returns realistic negative log-probs.
+
+    `scores` maps exact OCR text to either `(code, score)` or a full ranking
+    list. In the short form the other supported languages sit 250 and 350 nats
+    below the winner, which gives a clear margin on the fixture pages.
+    """
     module = types.ModuleType("langid")
 
     def rank(text):
-        code, score = scores[text]
-        return [(code, score), ("fr", 0.01)]
+        value = scores[text]
+        if isinstance(value, list):
+            return value
+        code, score = value
+        others = [c for c in ("en", "pt", "de") if c != code]
+        ranking = [(code, score)]
+        ranking += [(c, score - 250 - 100 * i) for i, c in enumerate(others)]
+        ranking.append(("fr", score - 900))
+        return ranking
 
     module.rank = rank
     monkeypatch.setitem(sys.modules, "langid", module)
     return module
+
+
+def fixture_confidence(code: str) -> float:
+    """Confidence the margin formula gives for a clear fixture page."""
+    letters = {"en": 255, "pt": 246, "de": 281}[code]
+    return min(1.0, round(250 / letters, 2))
 
 
 @pytest.fixture
@@ -83,13 +101,13 @@ def no_ocr(monkeypatch):
 def test_majority_vote_accepts_the_winner(tmp_path, monkeypatch):
     cbz = make_cbz(tmp_path / "issue.cbz")
     fake_pytesseract(monkeypatch, [PT] * 5)
-    fake_langid(monkeypatch, {PT: ("pt", 0.94)})
+    fake_langid(monkeypatch, {PT: ("pt", -512.65)})
 
     result = detect_language.detect_language(cbz)
 
     assert result == {
         "language": "pt-BR",
-        "confidence": 0.94,
+        "confidence": fixture_confidence("pt"),
         "pages": [3, 4, 5, 6, 7],
         "source": "tesseract",
         "needs_review": False,
@@ -102,40 +120,59 @@ def test_majority_vote_accepts_the_winner(tmp_path, monkeypatch):
 def test_iso_639_1_maps_to_bcp47(tmp_path, monkeypatch, text, code, tag):
     cbz = make_cbz(tmp_path / "issue.cbz")
     fake_pytesseract(monkeypatch, [text] * 5)
-    fake_langid(monkeypatch, {text: (code, 0.91)})
+    fake_langid(monkeypatch, {text: (code, -500.0)})
 
-    assert detect_language.detect_language(cbz)["language"] == tag
+    result = detect_language.detect_language(cbz)
+
+    assert result["language"] == tag
+    assert result["confidence"] >= 0.80
+    assert result["needs_review"] is False
 
 
 def test_majority_is_three_of_five(tmp_path, monkeypatch):
     cbz = make_cbz(tmp_path / "issue.cbz")
     fake_pytesseract(monkeypatch, [EN, EN, EN, PT, DE])
-    fake_langid(monkeypatch, {EN: ("en", 0.95), PT: ("pt", 0.90), DE: ("de", 0.90)})
+    fake_langid(monkeypatch, {EN: ("en", -878.25), PT: ("pt", -512.65),
+                              DE: ("de", -793.47)})
 
     result = detect_language.detect_language(cbz)
 
     assert result["language"] == "en-US"
-    assert result["confidence"] == 0.95
+    assert result["confidence"] == fixture_confidence("en")
     assert result["needs_review"] is False
 
 
 def test_low_confidence_keeps_the_best_guess_for_review(tmp_path, monkeypatch):
     cbz = make_cbz(tmp_path / "issue.cbz")
     fake_pytesseract(monkeypatch, [PT] * 5)
-    fake_langid(monkeypatch, {PT: ("pt", 0.60)})
+    fake_langid(monkeypatch, {PT: [("pt", -512.65), ("en", -532.65),
+                                   ("de", -600.0), ("fr", -900.0)]})
 
     result = detect_language.detect_language(cbz)
 
     assert result["language"] == "pt-BR"
-    assert result["confidence"] == 0.6
+    assert result["confidence"] < 0.80
     assert result["source"] == "tesseract"
+    assert result["needs_review"] is True
+
+
+def test_unsupported_top_language_does_not_vote(tmp_path, monkeypatch):
+    cbz = make_cbz(tmp_path / "issue.cbz")
+    fake_pytesseract(monkeypatch, [EN] * 5)
+    fake_langid(monkeypatch, {EN: [("fr", -400.0), ("en", -700.0),
+                                   ("pt", -900.0), ("de", -950.0)]})
+
+    result = detect_language.detect_language(cbz)
+
+    assert result["language"] == ""
+    assert result["source"] == "default"
     assert result["needs_review"] is True
 
 
 def test_too_few_pages_is_inconclusive(tmp_path, monkeypatch):
     cbz = make_cbz(tmp_path / "issue.cbz")
     fake_pytesseract(monkeypatch, [PT, PT, "", "", ""])
-    fake_langid(monkeypatch, {PT: ("pt", 0.94)})
+    fake_langid(monkeypatch, {PT: ("pt", -512.65)})
 
     result = detect_language.detect_language(cbz)
 
@@ -145,14 +182,14 @@ def test_too_few_pages_is_inconclusive(tmp_path, monkeypatch):
     assert result["pages"] == [3, 4]
 
 
-def test_tie_falls_back_to_the_library_language(tmp_path, monkeypatch):
+def test_tie_returns_an_empty_language(tmp_path, monkeypatch):
     cbz = make_cbz(tmp_path / "issue.cbz")
     fake_pytesseract(monkeypatch, [EN, EN, PT, PT, ""])
-    fake_langid(monkeypatch, {EN: ("en", 0.95), PT: ("pt", 0.95)})
+    fake_langid(monkeypatch, {EN: ("en", -878.25), PT: ("pt", -512.65)})
 
     result = detect_language.detect_language(cbz)
 
-    assert result["language"] == "pt-BR"
+    assert result["language"] == ""
     assert result["confidence"] == 0.0
     assert result["needs_review"] is True
 
@@ -166,7 +203,7 @@ def test_no_usable_text_returns_the_default(tmp_path, monkeypatch):
     result = detect_language.detect_language(cbz)
 
     assert result == {
-        "language": "pt-BR",
+        "language": "",
         "confidence": 0.0,
         "pages": [],
         "source": "default",
@@ -230,7 +267,7 @@ def test_detection_never_imports_a_vision_model():
 def test_probe_round_trip_keeps_only_the_four_fields(tmp_path, monkeypatch):
     monkeypatch.setattr(config_compat, "cache_languages", lambda: str(tmp_path / "languages"))
     result = {"language": "pt-BR", "confidence": 0.9, "pages": [3, 4], "source": "tesseract",
-              "needs_review": True}
+              "needs_review": False}
 
     path = detect_language.write_probe("nightwing_079", result)
 
@@ -242,8 +279,21 @@ def test_probe_round_trip_keeps_only_the_four_fields(tmp_path, monkeypatch):
     assert detect_language.load_probe("missing") is None
 
 
-def test_prepare_writes_the_probe_brief_and_low_confidence_line(
-        tmp_path, fake_config, monkeypatch, capsys):
+def test_load_probe_rejects_a_default_or_low_confidence_guess(tmp_path, monkeypatch):
+    monkeypatch.setattr(config_compat, "cache_languages", lambda: str(tmp_path / "languages"))
+
+    detect_language.write_probe("default", {
+        "language": "", "confidence": 0.0, "pages": [], "source": "default",
+    })
+    detect_language.write_probe("low", {
+        "language": "pt-BR", "confidence": 0.55, "pages": [3], "source": "tesseract",
+    })
+
+    assert detect_language.load_probe("default") is None
+    assert detect_language.load_probe("low") is None
+
+
+def _prepare_one(tmp_path, monkeypatch, result, lote_id):
     input_dir = tmp_path / "input"
     input_dir.mkdir()
     raw = input_dir / "Nightwing #079 (2021).cbz"
@@ -256,16 +306,23 @@ def test_prepare_writes_the_probe_brief_and_low_confidence_line(
 
     import scripts.extract_cover as extract_cover
     monkeypatch.setattr(extract_cover, "extract_cover", lambda path: str(cover))
-    monkeypatch.setattr(detect_language, "detect_language", lambda path, pages=5, override=None: {
-        "language": "pt-BR", "confidence": 0.55, "pages": [3, 4, 5],
-        "source": "tesseract", "needs_review": True,
-    })
+    monkeypatch.setattr(detect_language, "detect_language",
+                        lambda path, pages=5, override=None: result)
 
     args = types.SimpleNamespace(
         files=[str(raw)], wiki_prefix="", wiki_title=[], collection=[], series="",
-        no_montage=True, id="lote-test", language="",
+        no_montage=True, id=lote_id, language="",
     )
     assert batch.cmd_prepare(args) == 0
+    return lotes
+
+
+def test_prepare_keeps_a_low_confidence_guess_out_of_the_probe(
+        tmp_path, fake_config, monkeypatch, capsys):
+    lotes = _prepare_one(tmp_path, monkeypatch, {
+        "language": "pt-BR", "confidence": 0.55, "pages": [3, 4, 5],
+        "source": "tesseract", "needs_review": True,
+    }, "lote-test")
 
     out = capsys.readouterr().out
     assert "LOW_CONFIDENCE 01 Nightwing #079 (2021).cbz" in out
@@ -276,8 +333,23 @@ def test_prepare_writes_the_probe_brief_and_low_confidence_line(
     assert manifest["timing"]["detection_s"] >= 0
 
     brief = (lotes / "lote-test" / "brief_01.md").read_text()
-    assert "## Detected language" in brief
-    assert '"language_source": "tesseract"' in brief
+    assert "## Detected language — LOW CONFIDENCE" in brief
+    assert "Do NOT copy this guess" in brief
+    assert not (tmp_path / "languages" / "nightwing_079_2021.json").exists()
+
+
+def test_prepare_persists_an_accepted_language(
+        tmp_path, fake_config, monkeypatch, capsys):
+    lotes = _prepare_one(tmp_path, monkeypatch, {
+        "language": "pt-BR", "confidence": 0.92, "pages": [3, 4, 5],
+        "source": "tesseract", "needs_review": False,
+    }, "lote-ok")
+
+    out = capsys.readouterr().out
+    assert "LOW_CONFIDENCE 01" not in out
+
+    brief = (lotes / "lote-ok" / "brief_01.md").read_text()
+    assert "## Detected language (copy verbatim into metadata)" in brief
     assert (tmp_path / "languages" / "nightwing_079_2021.json").exists()
 
 
@@ -317,7 +389,7 @@ def test_create_language_override_wins_over_the_probe(tmp_path, monkeypatch):
     monkeypatch.setattr(config_compat, "cache_research", lambda: str(cache))
     monkeypatch.setattr(config_compat, "cache_languages", lambda: str(cache.parent / "languages"))
     detect_language.write_probe("nightwing_079", {
-        "language": "pt-BR", "confidence": 0.5, "pages": [3], "source": "tesseract",
+        "language": "pt-BR", "confidence": 0.95, "pages": [3], "source": "tesseract",
     })
 
     args = types.SimpleNamespace(

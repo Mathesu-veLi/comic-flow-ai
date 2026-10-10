@@ -49,11 +49,11 @@ Two rules cut across everything below:
 | Term | Meaning | Values |
 |---|---|---|
 | `LIBRARY_LANGUAGE` | Canonical language of the library: the language of cataloguing, display names and structural values. | BCP 47. **Required**, with no default. The owner sets it in `config.py`; this repository uses `pt-BR`. |
-| `EDITION_LANGUAGE` | Language of one specific edition (the physical/digital book being processed). It is a per-file property, not a global setting. | BCP 47. Defaults to `LIBRARY_LANGUAGE` when unknown. |
+| `EDITION_LANGUAGE` | Language of one specific edition (the physical/digital book being processed). It is a per-file property, not a global setting. | BCP 47. **No default**: an unknown edition stays empty until a human confirms it. |
 | `METADATA_MODE` | Which language the free-text metadata is written in. | `library` (default) or `edition`. |
 | `SUPPORTED_LANGUAGES` | Languages that have a complete locale pack (section 7). Only these may appear as `EDITION_LANGUAGE` or as a `--language` override. | `en-US`, `pt-BR`, `de-DE` initially. |
-| `metadata.language` | Stored edition language of the research artifact. | BCP 47, canonical case (`pt-BR`). |
-| `LanguageISO` | ComicInfo field that describes the language of the edition's content. | Lowercase BCP 47 (`pt-br`, `de-de`, `en-us`). Derived from `metadata.language`. |
+| `metadata.language` | Stored edition language of the research artifact. | BCP 47, canonical case (`pt-BR`). Empty when the edition language is unknown. |
+| `LanguageISO` | ComicInfo field that describes the language of the edition's content. | Lowercase BCP 47 (`pt-br`, `de-de`, `en-us`). Derived from `metadata.language`; **omitted** when it is empty. |
 
 ### Casing and normalization
 
@@ -62,7 +62,9 @@ Two rules cut across everything below:
 - `pt_br`, `PT-br`, `pt`, `de` are invalid. Readers normalize and reject, they never
   guess a region.
 - `LanguageISO` is the lowercase form of `metadata.language`. When the edition language
-  is unknown, both fall back to `LIBRARY_LANGUAGE`.
+  is unknown, `metadata.language` stays empty and `LanguageISO` is omitted; neither falls
+  back to `LIBRARY_LANGUAGE`. Conversion is blocked until `--language` or
+  `research.py set-language` records a confirmed tag.
 
 `LIBRARY_LANGUAGE` is required. The public `config.example.py` ships it empty, and the
 pipeline refuses to run with a clear error until the owner sets it. There is no silent
@@ -73,7 +75,7 @@ default: a Brazilian default is exactly the assumption a public tool must not ma
 | Mode | Free-text metadata | Edition language |
 |---|---|---|
 | `library` (default) | Written in `LIBRARY_LANGUAGE`. | Recorded in `metadata.language` and `LanguageISO`, and never used to pick the metadata language. |
-| `edition` | Written in `metadata.language`; falls back to `LIBRARY_LANGUAGE` when the edition language is unknown. | Recorded in `metadata.language` and `LanguageISO`; drives the free-text fields. |
+| `edition` | Written in `metadata.language`. The edition language must be confirmed before conversion, so there is no fallback. | Recorded in `metadata.language` and `LanguageISO`; drives the free-text fields. |
 
 The mode applies to new conversions only. Changing it never rewrites an existing CBZ or
 `ComicInfo.xml`.
@@ -123,24 +125,36 @@ any research. The raw file is already in `INPUT_DIR` and its pages are reachable
   packages.
 - Each sampled page votes for one language; the vote is decided by majority across the
   pages.
+- A page whose global `langid` top language is not in `SUPPORTED_LANGUAGES` does not vote.
+  This prevents a French or Dutch edition from being labelled as the best supported
+  language.
 - The winner needs **at least 3 agreeing pages** (or a strict majority when fewer than 5
-  pages were usable) **and** a mean `langid` score of **at least 0.80** for the winning
-  language. Confidence is that mean score, rounded to two decimals.
+  pages were usable) **and** a confidence of **at least 0.80** for the winning language.
+- `langid` returns negative log-likelihoods (higher is better) that grow with the text
+  length. The confidence is the margin between the top two supported languages divided by
+  the page's letter count, clamped to `[0, 1]`:
+  `min(1, max(0, (score_best - score_second) / letters))`. It is the mean of the winning
+  pages' page-level confidence, rounded to two decimals.
 
 ### Outcomes
 
 | Situation | `metadata.language` | `language_source` | Confidence | Handling |
 |---|---|---|---|---|
-| Winner passes both thresholds | Winner | `tesseract` | Measured score | Accepted. |
-| Tie, too few pages, or score below 0.80 | Best guess, or `LIBRARY_LANGUAGE` when there is no usable text | `tesseract`, or `default` when no text was usable | Measured score, or `0.0` | Listed as `needs_review`. The batch continues. |
+| Winner passes both thresholds | Winner | `tesseract` | Measured confidence | Accepted. |
+| Tie or no usable text | Empty | `tesseract` (tie) or `default` (no text) | `0.0` | Listed as `needs_review`; nothing is persisted. The batch continues. |
+| Low confidence or too few pages | **Not persisted**; the best guess stays diagnostic in the brief | `tesseract` | Measured confidence | Listed as `needs_review`. The batch continues. |
 | User passes `--language` | The override | `override` | `1.0` | Accepted; detection is skipped. |
 | User consents to a vision check | Vision result | `vision` | `1.0` | Accepted. |
 
 ### Failure handling and consent
 
-- An inconclusive detection **never blocks the batch**. The file is processed with the
-  best guess (or `LIBRARY_LANGUAGE`), listed under `needs_review` in the `prepare`
-  summary and in the queue view, and can be corrected later with `--language`.
+- An inconclusive detection **never blocks the batch**. The file is listed under
+  `needs_review` in the `prepare` summary and in the queue view, and can be corrected
+  later with `--language` or `research.py set-language`.
+- The best guess is diagnostic only. A `default` outcome, a tie or a low-confidence
+  Tesseract result is never written to `metadata.language` or to the probe cache as
+  fact; the research artifact stays without a language and conversion is blocked until a
+  human confirms the tag.
 - **Vision fallback is never automatic.** It runs only after an explicit user "yes" in the
   current conversation, is limited to the pages already sampled (or the cover when the
   pages are unreadable), and is recorded as `language_source: "vision"`. A "no" is
@@ -164,14 +178,16 @@ All four fields live under `metadata` in the research artifact `<slug>.json`.
 | Field | Type | Meaning |
 |---|---|---|
 | `language` | string | Edition language, canonical BCP 47 case (`pt-BR`). |
-| `language_confidence` | number | Mean `langid` score of the winning pages, `0.0`–`1.0`; `1.0` for an override or a consented vision result. |
+| `language_confidence` | number | Mean page-level confidence (the normalized margin above), `0.0`–`1.0`; `1.0` for an override or a consented vision result. |
 | `language_pages` | array of integers | 1-based page numbers whose OCR text contributed to the vote. Empty when no page was usable. |
 | `language_source` | string | `tesseract`, `vision`, `override` or `default`. |
 
 The probe cache is local, untracked state at
-`.data/cache/languages/<slug>.json`; `prepare` writes it and `research` copies it into
-`metadata`. The fields above are the durable copy. The queue's five phases (section 5.3)
-are unchanged by detection.
+`.data/cache/languages/<slug>.json`; `prepare` writes it only for an accepted result, and
+`research` copies an accepted probe into `metadata`. A `default` or low-confidence probe
+is ignored on read, so a stale guess can never become the edition language. The fields
+above are the durable copy. The queue's five phases (section 5.3) are unchanged by
+detection.
 
 ---
 
