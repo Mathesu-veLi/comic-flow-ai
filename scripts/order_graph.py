@@ -1,10 +1,10 @@
 """order_graph.py — Reading-order model v2 (pure data; knows nothing about the library on disk).
 
-Source of truth: JSON files under ordem/ (versioned in git):
-  ordem/alvos.json              targets = tracks a person can ask for (characters, big events)
+Source of truth: JSON files under order/ (local only, gitignored):
+  order/alvos.json              targets = tracks a person can ask for (characters, big events)
                                 + `era_atual`: the publishing era every character track must reach
-  ordem/trilhas/<alvo>.json     {"sequencia": [unit ids]} — the reading order of ONE track, as a plain list
-  ordem/unidades/<group>.json   units (what to read) + cross-track checkpoints (`precisa`)
+  order/trilhas/<alvo>.json     {"sequencia": [unit ids]} — the reading order of ONE track, as a plain list
+  order/unidades/<group>.json   units (what to read) + cross-track checkpoints (`precisa`)
 
 A *unit* is the smallest thing worth tracking: an issue range, an annual, a TPB or a one-shot.
 A *track* is the ordered list of units of one character/event. Order lives in the list, not in edges,
@@ -21,7 +21,7 @@ import re
 import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDEM_DIR = os.path.join(ROOT, "ordem")
+ORDER_DIR = os.path.join(ROOT, "order")
 
 STATUS_VALIDOS = ("proposto", "aprovado")
 TIPOS_ALVO = ("personagem", "evento")
@@ -61,7 +61,7 @@ def _read_json(path: str, erros: list):
 
 def load(order_dir: str | None = None) -> dict:
     """Return {'alvos', 'unidades', 'trilhas': {alvo: [ids]}, 'erros'} (nothing validated yet)."""
-    base = order_dir or ORDEM_DIR
+    base = order_dir or ORDER_DIR
     dados = {"alvos": {}, "unidades": {}, "trilhas": {}, "erros": [], "era": None}
     raw = _read_json(os.path.join(base, "alvos.json"), dados["erros"]) or {}
     dados["era"] = raw.get("era_atual")
@@ -112,7 +112,7 @@ def file_units(dados: dict, grupo: str) -> list:
 
 def write_all(dados: dict, base: str | None = None, grupos=None, trilhas=None, alvos: bool = False) -> None:
     """Write the touched pieces only (unit groups, tracks, alvos.json)."""
-    base = base or ORDEM_DIR
+    base = base or ORDER_DIR
     for grupo in sorted(grupos or []):
         write_json(os.path.join(base, "unidades", f"{grupo}.json"), {"unidades": file_units(dados, grupo)})
     for tid in sorted(trilhas or []):

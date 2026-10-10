@@ -1,6 +1,6 @@
 """order_era.py — How far each character track is from the current publishing era (read-only).
 
-The era comes from `era_atual` in ordem/alvos.json (e.g. DC All In, since 2024-10). Every character
+The era comes from `era_atual` in order/alvos.json (e.g. DC All In, since 2024-10). Every character
 track should reach it. For a track this module answers:
   - does it already reach the era (a unit dated >= era start)?
   - which library books of that character are dated inside the era and sit in NO unit?

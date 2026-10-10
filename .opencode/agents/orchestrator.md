@@ -178,11 +178,11 @@ Only when this session converted at least one CBZ. Reading orders cover **charac
 ```
 TARGETS=<ids or none>
 CBZ=<absolute path>
-PROPOSAL=/tmp/opencode/ordem/<group>.json
+PROPOSAL=/tmp/opencode/order/<group>.json
 ```
 5. Show each RESULT: new units, `PLACEMENT`, `CHECKPOINTS` (with `tipo`; show a `motivo` only if the user asks — it may spoil), sources, `NEEDS_BACKFILL`, `MISSING_FOR_USER`, `DOUBTS`. Ask for approval **per proposal**. If `NEEDS_BACKFILL` lists tracks, offer one `@order-planner` with `MODE=backfill TRACK=<id> UNTIL=<unit id>` per track (same approval flow); if `./scripts/cli/order.sh gaps` shows `[ERA]` for a character, offer `MODE=extend TRACK=<id> FROM=<last unit id>` windows until `order.sh era <id>` says it reaches the era (same approval flow; follow `NEXT_WINDOW` from each RESULT); never mark a track complete yourself — only `order.sh complete <target>` after the user reviewed it.
 6. On approval, for each approved proposal: `./scripts/cli/order.sh apply <proposal>` → `./scripts/cli/order.sh approve <new ids>` → `./scripts/cli/order.sh sync-komga` (dry-run, show it) → `./scripts/cli/order.sh sync-komga --apply` only if the user agrees → `./scripts/cli/order.sh generate` (refreshes `index.html`). Any `[ERRO]` from `aplicar` means nothing was written: send the exact text back to the same `@order-planner` (one retry) or report it.
-7. Never edit `ordem/` by hand and never apply a proposal the user did not approve.
+7. Never edit `order/` by hand and never apply a proposal the user did not approve.
 
 If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention` — never omit them from the summary. Same for a non-zero exit on steps 2 or 3: run the matching `--apply`/`--dry-run` flow, re-audit, and report what changed.
 

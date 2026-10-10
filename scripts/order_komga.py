@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 
 PREFIXO = "Ordem · "
-RESUMO = "Gerado por reading_order.py (dc-comics-ai). Não edite à mão: a ordem vive em ordem/ no repositório."
+RESUMO = "Gerado por reading_order.py (dc-comics-ai). Não edite à mão: a ordem vive em order/ no repositório."
 PAGE_SIZE = 500
 
 

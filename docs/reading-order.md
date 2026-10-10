@@ -1,12 +1,12 @@
 # Reading order — characters and BIG events
 
-Complete reading orders (every prerequisite, even the non-essential ones) for **characters** (Batman, Hal Jordan…) and **big events** (Crise nas Infinitas Terras…). The data lives in `ordem/` (JSON, **local only — gitignored**, since it records what the user owns); the library on disk is the only source for "what the user owns".
+Complete reading orders (every prerequisite, even the non-essential ones) for **characters** (Batman, Hal Jordan…) and **big events** (Crise nas Infinitas Terras…). The data lives in `order/` (JSON, **local only — gitignored**, since it records what the user owns); the library on disk is the only source for "what the user owns".
 
 ## Scope
 
 | Kind | Where it lives |
 |---|---|
-| Character track, big event | `ordem/` → one Komga read list `Ordem · <name>` (own track only) + `index.html` (this document) |
+| Character track, big event | `order/` → one Komga read list `Ordem · <name>` (own track only) + `index.html` (this document) |
 | Small / multi-series event (e.g. *O Legado do Demônio*, *Contágio*) | `<StoryArc>` in ComicInfo, closed registry `STORYARC_EVENTS` (`docs/comicinfo.md`, `docs/research-workflow.md` Step 7) — **unchanged** |
 
 Small events may still appear as units inside a character track; they never become targets. An event target needs `"escopo": "grande"` (validated) — add one only when the user asks.
@@ -22,12 +22,12 @@ So the order lives outside the CBZs and is published through the Komga API (`ord
 ## Model (v2): tracks + checkpoints
 
 ```
-ordem/alvos.json              targets = tracks (a character or a big event)
-ordem/trilhas/<alvo>.json     {"sequencia": ["unit-id", …]}   the reading order of ONE track
-ordem/unidades/<group>.json   units (what to read) and their cross-track checkpoints
+order/alvos.json              targets = tracks (a character or a big event)
+order/trilhas/<alvo>.json     {"sequencia": ["unit-id", …]}   the reading order of ONE track
+order/unidades/<group>.json   units (what to read) and their cross-track checkpoints
 ```
 
-The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
+The whole `order/` tree is local data: it is in `.gitignore` and never committed
 (it reflects the user's own collection).
 
 - **Track = ordered list.** The order *is* the list; there are no "next chapter" edges. Inserting a comic = "after X" (`inserir` in a proposal).
@@ -60,7 +60,7 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 | `comecar "<alvo>" [--solo] [--since U] [--until U] [--with-optional] [--reasons]` | The reading order with checkpoints **expanded in place** (grouped under `↪ antes de «…»`). `TEM/PARCIAL/FALTA`, first thing to download. `--since` skips what the user already knows. |
 | `baixar "<alvo>" [mesmas opções]` | Only what is missing, in reading order, with the track each item comes from. |
 | `ate <unidade>` | Everything needed to read that unit (its track up to it, checkpoints expanded). |
-| `gerar [alvo…] [--output DIR]` | In `<DATA_DIR>/ordem/`: `index.html` (visual, offline), checklist `.md` and `.cbl` per target. Generated — never edit. |
+| `gerar [alvo…] [--output DIR]` | In `<DATA_DIR>/order/`: `index.html` (visual, offline), checklist `.md` and `.cbl` per target. Generated — never edit. |
 | `sync-komga [alvo…] [--apply]` | One list per target, `Ordem · <name>`, with **only that character's own track** — prerequisites from other tracks are not expanded into it (it was confusing in Komga); the summary says where they live. Removes the old `Ordem · <name> — só a trilha` lists (only ones this tool created). Dry-run unless `--apply`. |
 | `novos <cbz…> [--json]` | For new CBZs: units already covering them, suggested targets, neighbouring units with their tracks. |
 | `aplicar <proposal.json> [--dry-run]` | Validates everything *with* the proposal; writes only if clean. Idempotent. Legacy `proposta.json` / `PROPOSTA.json` are still read. |
@@ -72,7 +72,7 @@ The whole `ordem/` tree is local data: it is in `.gitignore` and never committed
 
 ## Current era (`era_atual`)
 
-`ordem/alvos.json` carries the era every **character** track must reach: today *DC All In* (since 2024-10; its second act, *DC Next Level*, started 2026-03). Fields: `id`, `nome`, `inicio` (`YYYY-MM`), `fonte` (URLs), `paralelas` (name fragments of parallel continuities, e.g. `absolut` = the Absolute line, which is not a continuation of a character's main track and is listed apart).
+`order/alvos.json` carries the era every **character** track must reach: today *DC All In* (since 2024-10; its second act, *DC Next Level*, started 2026-03). Fields: `id`, `nome`, `inicio` (`YYYY-MM`), `fonte` (URLs), `paralelas` (name fragments of parallel continuities, e.g. `absolut` = the Absolute line, which is not a continuation of a character's main track and is listed apart).
 
 - A track **reaches the era** when one of its units has `data` >= `inicio`. A year alone (`2024`) counts as January, so units of the era need `YYYY-MM`.
 - `order.sh era` / `lacunas` show where each track stops and which books of the era on disk are in no unit.
@@ -101,7 +101,7 @@ One self-contained file (no server, no internet). Home: one card per track with 
 
 ## After the pipeline (orchestrator, optional)
 
-`komga_scan.sh` → ask the user → `order.sh new` → user picks targets → `@order-planner` (one per series group) writes a proposal → user approves → `aplicar` → `aprovar` → `sync-komga` (dry-run, then `--apply`) → `gerar`. The agent never edits `ordem/`.
+`komga_scan.sh` → ask the user → `order.sh new` → user picks targets → `@order-planner` (one per series group) writes a proposal → user approves → `aplicar` → `aprovar` → `sync-komga` (dry-run, then `--apply`) → `gerar`. The agent never edits `order/`.
 
 ## Sources for research
 

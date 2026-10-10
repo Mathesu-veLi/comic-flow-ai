@@ -1,6 +1,6 @@
 config.py
 # Local reading-order research data (personal library state)
-ordem/
+order/
 __pycache__/
 *.pyc
 *.pyo

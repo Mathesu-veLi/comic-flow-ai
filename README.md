@@ -68,12 +68,12 @@ orquestrador ─ prepare_batch.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── library.py            ← helpers somente-leitura sobre a biblioteca em disco
 │   ├── audit_gaps.py       ← edições faltando, padding misto, nomes estranhos
 │   ├── audit_duplicates.py    ← duplicatas por bytes, por nome e por capa
-│   ├── reading_order.py                 ← ordens de leitura (CLI); módulos ordem_grafo/disco/saidas/komga
+│   ├── reading_order.py                 ← ordens de leitura (CLI); módulos order_graph/disk/outputs/komga
 │   ├── switch_model.py         ← troca o modelo dos agentes num lugar só
 │   ├── cover_lookup.py          ← busca reversa por imagem
 │   ├── process_cbz.py           ← pipeline de conversão
 │   └── trigger_komga_scan.py    ← dispara rescan no Komga
-├── ordem/                       ← ordens de leitura (dados locais, fora do git): alvos.json, trilhas/, unidades/
+├── order/                       ← ordens de leitura (dados locais, fora do git): alvos.json, trilhas/, unidades/
 ├── docs/
 │   ├── comicinfo.md             ← referência de metadados ComicInfo.xml
 │   ├── download.md              ← download por link: fontes, hosts, estado (para os agentes)
@@ -264,14 +264,14 @@ python3 scripts/trigger_komga_scan.py
 
 ### Ordens de leitura
 
-Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infinitas Terras); eventos pequenos continuam só como `StoryArc`. Cada personagem/evento é uma **trilha** (lista ordenada em `ordem/trilhas/`); uma unidade pode exigir outra trilha **até um ponto** (ex.: antes de Lanterna Verde #36, o Superman até *A Morte e o Retorno*, tudo expandido). Vira uma lista `Ordem · <nome>` por trilha no Komga via API (só a trilha do personagem, sem pré-requisitos expandidos) e uma página `index.html` offline, sem mexer nos CBZs.
+Ordem completa para **personagens** e **grandes eventos** (ex.: Crise nas Infinitas Terras); eventos pequenos continuam só como `StoryArc`. Cada personagem/evento é uma **trilha** (lista ordenada em `order/trilhas/`); uma unidade pode exigir outra trilha **até um ponto** (ex.: antes de Lanterna Verde #36, o Superman até *A Morte e o Retorno*, tudo expandido). Vira uma lista `Ordem · <nome>` por trilha no Komga via API (só a trilha do personagem, sem pré-requisitos expandidos) e uma página `index.html` offline, sem mexer nos CBZs.
 
 ```bash
 # consulta e navegação
 ./scripts/cli/order.sh start "Lanterna Verde"   # ordem com pré-requisitos de outras trilhas expandidos (TEM / PARCIAL / FALTA)
 ./scripts/cli/order.sh download  "Batman"           # só o que falta, na ordem
 ./scripts/cli/order.sh until lv-finais-era-jones    # tudo que precisa ser lido até essa unidade
-./scripts/cli/order.sh generate                      # index.html (visual), .md e .cbl em .data/ordem/
+./scripts/cli/order.sh generate                      # index.html (visual), .md e .cbl em .data/order/
 ./scripts/cli/order.sh sync-komga --apply       # cria/atualiza as listas no Komga
 ./scripts/cli/order.sh gaps                    # trilhas incompletas, propostas, fontes fracas e trilhas que não chegam à era
 ./scripts/cli/order.sh era                        # cada trilha de personagem x era atual (DC All In): onde parou e o que falta

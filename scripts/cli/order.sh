@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# order.sh — Reading orders for characters and BIG events (graph in ordem/, disk = what you own).
+# order.sh — Reading orders for characters and BIG events (graph in order/, disk = what you own).
 #
 # Usage:
 #   ./scripts/cli/order.sh validate | targets | gaps

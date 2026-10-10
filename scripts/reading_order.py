@@ -1,5 +1,5 @@
 """
-reading_order.py — Reading orders for characters and BIG events (tracks in reading_order/, disk is the truth for "what I own").
+reading_order.py — Reading orders for characters and BIG events (tracks in order/, disk is the truth for "what I own").
 
 Usage:
     python3 scripts/reading_order.py validate
@@ -7,7 +7,7 @@ Usage:
     python3 scripts/reading_order.py start "Lanterna Verde" [--solo] [--since UNIDADE] [--until UNIDADE] [--with-optional] [--reasons]
     python3 scripts/reading_order.py download  "Crise nas Infinitas Terras" [mesmas opções]
     python3 scripts/reading_order.py until UNIDADE [--reasons]    # tudo que precisa ser lido até chegar nessa unidade
-    python3 scripts/reading_order.py generate [ALVO ...]           # md + cbl + index.html (visual) in <DATA_DIR>/ordem
+    python3 scripts/reading_order.py generate [ALVO ...]           # md + cbl + index.html (visual) in <DATA_DIR>/order
     python3 scripts/reading_order.py sync-komga [ALVO ...] [--apply]
     python3 scripts/reading_order.py new CBZ [CBZ ...] [--json]
     python3 scripts/reading_order.py apply proposal.json [--dry-run]   # legacy proposta.json / PROPOSTA.json also read
@@ -17,7 +17,7 @@ Usage:
     python3 scripts/reading_order.py coverage ALVO              # livros do personagem na biblioteca fora de qualquer unidade
     python3 scripts/reading_order.py era [ALVO ...] [--json]     # trilhas de personagem x era atual (All In): onde parou, o que falta
 
-Common: --order-dir DIR (default <repo>/ordem), --lib DIR (default config.LIBRARY_DIR).
+Common: --order-dir DIR (default <repo>/order), --lib DIR (default config.LIBRARY_DIR).
 Exit: 0 ok; 1 validation/usage errors; 2 Komga errors.
 """
 
@@ -62,7 +62,7 @@ def _load_validated(args) -> dict | None:
     if erros:
         for e in erros:
             print(f"[ERRO] {e}", file=sys.stderr)
-        print(f"{len(erros)} erro(s) — corrija em ordem/ antes de consultar.", file=sys.stderr)
+        print(f"{len(erros)} erro(s) — corrija em order/ antes de consultar.", file=sys.stderr)
         return None
     return dados
 
@@ -189,7 +189,7 @@ def _saida_dir(args) -> str:
     if args.output:
         return os.path.abspath(args.output)
     import config
-    return os.path.join(config.DATA_DIR, "ordem")
+    return os.path.join(config.DATA_DIR, "order")
 
 
 def cmd_generate(args) -> int:
@@ -446,7 +446,7 @@ def cmd_apply(args) -> int:
         return 1
     grupo = prop.get("destino", "")
     if not GRUPO_RE.match(grupo):
-        print("ERRO: proposta precisa de \"destino\" (slug do arquivo em ordem/unidades/)", file=sys.stderr)
+        print("ERRO: proposta precisa de \"destino\" (slug do arquivo em order/unidades/)", file=sys.stderr)
         return 1
     novo, rel = _apply_proposal(dados, prop, grupo)
     erros, avisos = grafo.validate(novo)

@@ -27,7 +27,7 @@ language, the edition language, or a language-neutral identifier.
 |---|---|
 | DC Comics editions in any supported language | Publishers other than DC and its licensed local publishers. The schema is publisher-neutral, but only DC-era labels and DC publisher lists ship in the initial locale packs. |
 | Canonical series identity across languages | Renaming, moving, rewriting or deleting anything that already exists in the user's library. |
-| Language detection of downloaded editions | Reading order. `ordem/` is personal, untracked data and its schema is untouched; the `ordem/` → `order/` mapping in section 5 is deferred with it. |
+| Language detection of downloaded editions | Reading order. `order/` is personal, untracked data and its schema is untouched; the directory was renamed from `ordem/` but its JSON contents stay Portuguese and local. |
 | English schema keys with legacy Portuguese readers | Machine translation of series names or issue titles. |
 | Migration of cache JSONs on explicit request | Migrating CBZs, `ComicInfo.xml`, folders, `series.json` or `docs/migrations/*`. |
 
@@ -336,7 +336,7 @@ state stays in `fila_erros.json` (renamed `queue_errors.json`) and is not a phas
 | `.data/logs/lotes.jsonl` | `.data/logs/batches.jsonl` | Phase timings, one JSON object per line. |
 | `.data/lacunas_ignoradas.json` | `.data/ignored_gaps.json` | Accepted gaps from `audit_gaps.py`. |
 | `proposta.json` / `PROPOSTA.json` | `proposal.json` | Reading-order proposal input; case-insensitive today. Mapped for completeness; applied only when reading order returns. |
-| `ordem/` | `order/` | Deferred: reading order is out of scope, so the directory is not renamed now. |
+| `ordem/` | `order/` | Renamed (D6). The JSON contents stay Portuguese and local; reading-order schema translation is still out of scope. |
 
 New local path introduced by this contract: `.data/cache/languages/<slug>.json` (probe
 cache, section 3) and `.data/series/index.json` (series registry, section 4). Both are
@@ -366,7 +366,7 @@ untracked state and may be deleted and regenerated.
      changes.
   4. It aborts on an unknown shape instead of deleting data.
 - **Never touched by any migration:** CBZs, `ComicInfo.xml`, series folders,
-  `series.json`, existing metadata, `ordem/`, `.data/fila_erros.json`,
+  `series.json`, existing metadata, `order/`, `.data/fila_erros.json`,
   `.data/lacunas_ignoradas.json` and `.data/logs/lotes.jsonl`. Those are read through the
   dual-key readers forever, or are personal state outside the schema's remit.
 - **Historical records.** `docs/migrations/*` keep their Portuguese file names and their
@@ -457,7 +457,7 @@ how to add it.
   CBZs, `ComicInfo.xml`, series folders, `series.json` or existing metadata.
 - A language change, a `METADATA_MODE` change or a schema migration never triggers a
   folder rename, a `series.json` rewrite or a `ComicInfo.xml` rewrite.
-- Personal data is untracked and never committed: `ordem/`, `.data/fila_erros.json`,
+- Personal data is untracked and never committed: `order/`, `.data/fila_erros.json`,
   `.data/cache/pesquisas/`, `.data/cache/languages/`, `.data/series/` and the rest of
   `.data/`.
 - Secrets stay in `config.py` or the environment (`TERABOX_NDUS`, `SERPAPI_KEY`,

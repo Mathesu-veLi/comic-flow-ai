@@ -5,11 +5,11 @@ description: How to place comics in the reading-order tracks — unit granularit
 
 # Order research — propose changes for ONE series group (or backfill ONE track)
 
-Data lives in `ordem/` (JSON, local only — gitignored). You only write a **proposal**; scripts validate it and the orchestrator applies it after the user approves. Disk is the truth for what the user owns — never write that into the data.
+Data lives in `order/` (JSON, local only — gitignored). You only write a **proposal**; scripts validate it and the orchestrator applies it after the user approves. Disk is the truth for what the user owns — never write that into the data.
 
 ## Mental model (read this once)
 
-- A **track** is the ordered list of units of ONE character/event (`ordem/trilhas/<alvo>.json`). Order = list position. You never write "next chapter" links: you say where a unit goes (`inserir`).
+- A **track** is the ordered list of units of ONE character/event (`order/trilhas/<alvo>.json`). Order = list position. You never write "next chapter" links: you say where a unit goes (`inserir`).
 - A **unit** is one reading (arc, annual, TPB, one-shot). It can be in several tracks.
 - A **checkpoint** (`precisa`) says: "before this unit, read track T up to unit U". Use it ONLY when the story depends on ANOTHER character's/event's story. For the same track the list order already does it.
 - **Never judge a library book by its file name.** Before counting a book as a candidate OR excluding it from a track, read its `ComicInfo.xml` inside the CBZ (`Summary`, `Series`, `Year`, `StoryArc`) — `unzip -p <arquivo> ComicInfo.xml`. A spin-off-sounding title can be a prerequisite (e.g. the annual JLA-JSA crossovers collected in *Crise nas Múltiplas Terras* established the Earth-1/Earth-2 multiverse the 1985 Crisis depends on); an official-looking banner can be a weak guest spot. Name-only exclusions are an error.
@@ -33,7 +33,7 @@ Goal: the track `TRACK` must contain, in reading order, EVERYTHING from the char
 5. Never mark a track `completa`; only the user does (`order.sh complete`).
 
 ### MODE=extend (take a character track forward to the current era)
-Goal: the track must reach the current era (`era_atual` in `ordem/alvos.json`, today DC All In since 2024-10, with its second act DC Next Level since 2026-03). It is the forward counterpart of backfill; the work is split in windows so each run stays small.
+Goal: the track must reach the current era (`era_atual` in `order/alvos.json`, today DC All In since 2024-10, with its second act DC Next Level since 2026-03). It is the forward counterpart of backfill; the work is split in windows so each run stays small.
 1. `./scripts/cli/order.sh era "<TRACK>" --json` → `ultima_id`/`ultima_data` (where the track stops), `sem_unidade` (library books of the era in no unit = what the user owns and must be placed), `sem_unidade_paralelas` (parallel universe, never placed here).
 2. `./scripts/cli/order.sh start "<TRACK>" --solo --since <FROM>` shows the tail already there.
 3. Research the chronology AFTER `FROM` up to `TO` (default: today). Cover the whole period, not only what the user owns: units the user lacks are fine (they become the download list). Insert with `depois_de` (the previous unit, so the window chains) — the first one `depois_de` = `FROM`.
@@ -71,7 +71,7 @@ One unit = the smallest range the user reads as one piece: an arc (`Batman #635-
               "set_fonte":["https://…"],"set_data":"YYYY","set_refs":[{"serie":"…","numeros":"…"}],
               "set_motivo":"audit note"}]}
 ```
-- **`destino`** = file in `ordem/unidades/` (character/event group, e.g. `batman`, `lanterna-verde`, `superman`, `eventos`).
+- **`destino`** = file in `order/unidades/` (character/event group, e.g. `batman`, `lanterna-verde`, `superman`, `eventos`).
 - **`inserir`** — EVERY new unit needs at least one. Position: exactly one of `depois_de`, `antes_de`, `"inicio": true` (omit all three = end of track). A unit that belongs to two tracks needs two `inserir` items. Insert between two tracked units: `depois_de` the earlier one.
 - **`edicoes`** — you never re-send an existing unit (the script rejects it). To add a checkpoint use `add_precisa`; to repair a field after new research use `set_fonte` (string or list), `set_data` (`YYYY`/`YYYY-MM`), `set_refs` (ordered list) or `set_motivo`.
 - **`mover`** — to fix the POSITION of a unit already in its track: same anchors as `inserir` (`depois_de`/`antes_de`) — never remove and re-insert it by hand.
