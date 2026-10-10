@@ -969,18 +969,16 @@ def _mojibake_errors(meta: dict, data: dict) -> list[str]:
 def _locale_for(meta: dict, language: str | None) -> dict:
     """Locale pack for validation: explicit tag, stored edition language, library.
 
-    An unknown stored edition language falls back to LIBRARY_LANGUAGE; an unknown
-    explicit tag is an error (the CLI validates the flag before reaching here).
+    An unknown stored edition language is an error: readers never guess a
+    region or silently fall back to the library language. An unknown explicit
+    tag is also an error (the CLI validates the flag before reaching here).
     """
     explicit = str(language or "").strip()
     if explicit:
         return locales.load_locale(explicit)
     stored = _s(meta, "language")
     if stored:
-        try:
-            return locales.load_locale(stored)
-        except locales.LocaleError:
-            pass
+        return locales.load_locale(stored)
     return locales.load_locale(config_compat.library_language())
 
 
@@ -1015,7 +1013,11 @@ def _vocabulary_errors(
 
     def display(entry_id: str, language: str) -> str:
         entry = names.get(entry_id) or {}
-        return entry.get(language) or entry.get("pt-BR") or entry_id
+        for candidate in (language, config_compat.library_language(), "en-US"):
+            name = entry.get(candidate)
+            if name:
+                return name
+        return entry_id
 
     def canonical(entry_id: str) -> str:
         return display(entry_id, languages[0])

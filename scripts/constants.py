@@ -351,7 +351,11 @@ STORYARC_EVENTS: dict[str, dict] = {
         ),
     },
     "worlds_finest_children": {
-        "names": {"pt-BR": "Os Melhores Filhos do Mundo"},
+        "names": {
+            "pt-BR": "Os Melhores Filhos do Mundo",
+            "en-US": "World's Finest Sons",
+            "de-DE": "World's Finest Sons",
+        },
         "aliases": (),
     },
     "knight_terrors": {
@@ -381,9 +385,9 @@ def series_group_name(group_id: str, language: str) -> str:
 
 
 def story_arc_name(arc_id: str, language: str) -> str:
-    """Display name of a StoryArc ID in `language`, falling back to pt-BR."""
+    """Display name of a StoryArc ID in `language`, then the original English, then the ID."""
     names = STORYARC_NAMES.get(arc_id) or {}
-    return names.get(language) or names.get("pt-BR") or arc_id
+    return names.get(language) or names.get("en-US") or arc_id
 
 
 def _vocabulary_id(value: str, ids: tuple, names: dict, aliases: dict) -> str | None:
