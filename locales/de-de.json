@@ -2,7 +2,7 @@
   "language": "de-DE",
   "tesseract": "deu",
   "labels": {
-    "annual": "Jahresband",
+    "annual": "Annual",
     "one_shot": "One-Shot",
     "collected_prefix": "Enthält:",
     "collected_unconfirmed": "Enthält nicht bestätigt",

@@ -33,7 +33,7 @@ def test_labels_are_localized():
     assert locales.label("collected_prefix", "pt-BR") == "Coleta:"
     assert locales.label("collected_prefix", "en-US") == "Collects:"
     assert locales.label("collected_prefix", "de-DE") == "Enthält:"
-    assert locales.label("annual", "de-DE") == "Jahresband"
+    assert locales.label("annual", "de-DE") == "Annual"
 
 
 def test_missing_label_is_an_error():
