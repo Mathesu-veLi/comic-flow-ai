@@ -2,7 +2,7 @@
 router.py — Deterministic folder routing for dc-comics-ai.
 
 Usage:
-    python3 scripts/router.py resolve <pesquisa.json>
+    python3 scripts/router.py resolve <slug>.json
     python3 scripts/router.py list-nuclei
     python3 scripts/router.py list-characters --nucleus <name>
 """

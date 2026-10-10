@@ -68,7 +68,7 @@ exception. Add this to the contract's "code and messages are English" rule.
 
 ## DOC-01 — Skills and agents still say `pesquisa.json`
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 

@@ -26,7 +26,7 @@ Run once at the start of each agent session. Safe to call repeatedly.
 | `prepare_batch.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--no-montage] [--language <tag>]` | **Orchestrator, step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, Tesseract edition-language detection (`--language` overrides it), one brief per file. Prints `MANIFEST=`, a per-file table, `LOW_CONFIDENCE` lines, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/opencode/lotes/<id>/`. Exit 2 = some files `ERROR`. Detection needs the `eng+por+deu` Tesseract packs. |
 | `wikitext_summary.sh --prefix P N… [--title N=Title] [--out DIR]` | The wikitext step alone: readable per-issue cheat sheets (`StoryTitle1`, `Synopsis1` present/empty + text, credits, cover date, `Event`, parsed `Appearing1`). |
 | `write_sidecars.sh <manifest.json> <covers.json>` | **@cover-reader.** Validates the covers it transcribed (badge vs filename number, GTIN check digit, no barcode on scans) and writes `CACHE_COVERS/<slug>.meta.json`. Prints `OK` / `MISMATCH` / `REEXTRACT` / `MISSING` per file. |
-| `convert_batch.sh <pesquisa.json>… [--jobs 2]` | **Orchestrator, last step.** `validate_json.sh` over exactly the batch (incl. cross-file consistency) → blocks on any error → converts in parallel (`--jobs 1` = serial). Prints `OK`/`SKIP`/`FAIL` per file and `TIMING:`. |
+| `convert_batch.sh <slug>.json… [--jobs 2]` | **Orchestrator, last step.** `validate_json.sh` over exactly the batch (incl. cross-file consistency) → blocks on any error → converts in parallel (`--jobs 1` = serial). Prints `OK`/`SKIP`/`FAIL` per file and `TIMING:`. |
 | `download.sh <fonte> [--series N] [--volume AAAA] [--dry-run] [--redo] [--ids 1-12,15] [--dir /pasta] [--verbose]` | **Orchestrator, Intake.** Downloads comics from a forum page `.html` / topic URL (MediaFire, Mega, 4shared) or a TeraBox share into `INPUT_DIR`, named `<Série> #NNN (<Ano>)`; skips what is in `input/` or in the same-volume library folder; resumes on re-run. One line per file, then `DOWNLOAD_ID=<id>` and `RESUMO:`. Exit 2 = failures, 3 = `PERGUNTA:` needs an answer. Needs `megatools`/`aria2` for Mega/TeraBox. See `docs/download.md`. |
 | `queue.sh status [--download-only <id>]\|proximo [--n 10] [--retry] [--download-only <id>]\|erro "<arq>" "<motivo>"\|tempo <lote> <fase> <s>\|historico\|limpar-erros` | **Orchestrator, start of each batch.** Resumable queue of `input/`; phase of each file is derived from disk. `proximo` picks the group furthest along (then the biggest), ≤10 files by issue number. Failures (`queue_errors.json`) block a file after 2 tries; `batches.jsonl` feeds `historico` (median seconds per phase). Legacy `fila_erros.json` / `lotes.jsonl` are still read until the English file exists. |
 | `audit_gaps.sh [--lib DIR] [--min 5] [--strict] \| --ignore "<relpath>" 29-31,34` | Read-only: holes in numbered runs, mixed/narrow number padding, odd numbers, folders without `series.json`, stray files. Informational. Accepted gaps are written to `ignored_gaps.json` (legacy `lacunas_ignoradas.json` is still read). |
@@ -58,7 +58,7 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 | `research_cache.sh set <serie> "series_info"` | Store the stable series fields (JSON on stdin). |
 | `research_cache.sh list` | List all cached keys. |
 | `create_json.sh [--format <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
-| `validate_json.sh <pesquisa.json>` | Validate one research JSON. Exit 0 = OK. |
+| `validate_json.sh <slug>.json` | Validate one research artifact. Exit 0 = OK. |
 | `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`file` vs `INPUT_DIR`, empty `metadata.story_arc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERROR]` ⇒ exit 1, `[WARN]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
 | `validate_json.sh --batch <dir>` | Validate all JSONs in a directory at once. |
 
@@ -157,8 +157,8 @@ Phase D — convert_batch.sh <json1> <json2> …
 
 | Script | Purpose |
 |--------|---------|
-| `resolve_target.sh <pesquisa.json>` | Resolve library destination path (orchestrator logging). |
-| `convert_cbz.sh <raw_file> <pesquisa.json>` | Convert to CBZ and move to library. |
+| `resolve_target.sh <slug>.json` | Resolve library destination path (orchestrator logging). |
+| `convert_cbz.sh <raw_file> <slug>.json` | Convert to CBZ and move to library. |
 | `verify_cbz.sh <cbz_path>` | Verify ComicInfo.xml inside the CBZ. |
 | `delete_raw.sh <raw_file>` | Delete a single raw file (only after verificar_cbz passes). |
 | `clean_input.sh [--dry-run]` | **Batch Phase 2**: verify every raw in INPUT_DIR against its CBZ, delete only verified ones. One venv pass. |

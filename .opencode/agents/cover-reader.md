@@ -33,5 +33,5 @@ Load the skill `cover-reading` and follow it exactly: 2–3 `read`s (one image p
 ## Rules
 - Model vision comes through `read`. Never call `describe_image`, never use OCR, never "detect" vision.
 - Never create ad-hoc scripts — `scripts/cli/*.sh` only.
-- Never research the web, never touch `pesquisa.json`, never convert.
+- Never research the web, never touch the research artifact (`<slug>.json`), never convert.
 - Never fill anything from a wrong-issue cover (badge ≠ filename number).

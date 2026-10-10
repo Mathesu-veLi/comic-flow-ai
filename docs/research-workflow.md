@@ -354,7 +354,7 @@ Before calling `research.py validate`, verify:
 After batch validation passes, the **orchestrator** converts the batch with `convert_batch.sh` (which runs, per file, the equivalent of):
 
 ```bash
-./scripts/cli/convert_cbz.sh "<raw_file>" "<pesquisa.json>"
+./scripts/cli/convert_cbz.sh "<raw_file>" "<slug>.json"
 ```
 
 `ERRO: Já processado` means the CBZ already exists — skip and continue. Any other converter failure is a batch error to report; do not leave a validated JSON unconverted unless conversion itself failed. The orchestrator only verifies CBZs, deletes raws, and triggers `komga_scan.sh` after all batches return.

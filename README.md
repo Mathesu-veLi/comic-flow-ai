@@ -35,7 +35,7 @@ Pipeline de automação para organizar e enriquecer uma biblioteca de quadrinhos
 3. Para cada lote, **scripts fazem o trabalho mecânico** e **subagentes só o que exige julgamento**:
    - `prepare_batch.sh` — pula o que já foi processado, extrai as capas, baixa e interpreta o wikitext do fandom (em paralelo), monta as montagens de capa/código de barras e gera um *brief* por arquivo
    - `@cover-reader` — **1 despacho por lote**, só visão: 2–3 `read`s nas montagens → `covers.json` → `write_sidecars.sh`
-   - `@issue-researcher` — **1 por arquivo, 3 em paralelo**: pesquisa e preenche o `pesquisa.json` e valida
+   - `@issue-researcher` — **1 por arquivo, 3 em paralelo**: pesquisa e preenche o artefato de pesquisa (`<slug>.json`) e valida
    - `convert_batch.sh` — valida o lote inteiro (bloqueia se houver erro) e converte em paralelo (2 jobs) com `ComicInfo.xml`
 4. **O orquestrador** limpa o `input/`, audita pastas e `series.json` e dispara o rescan do **Komga**
 
@@ -188,7 +188,7 @@ O agente `orchestrator` é o padrão. Basta iniciar uma sessão e ele vai escane
 
 O disco é a fonte de verdade: nada abaixo mantém um banco paralelo.
 
-- `./scripts/cli/queue.sh status|next [--download-only <id>] [--retry]` — a fase de cada arquivo do `input/` (`new` → `cover_read` → `research_partial` → `researched` → `converted`) é **derivada** de sidecars, `pesquisa.json` e do CBZ já existente; só falhas (`queue_errors.json`, bloqueia após 2; `fila_erros.json` legado ainda é lido) e tempos por fase (`logs/batches.jsonl`, `queue.sh history`; `logs/lotes.jsonl` legado ainda é lido) são gravados. `--download-only` limita a fila ao que veio de um `download.sh`; `--retry` remove o bloqueio de falhas. Sessão interrompida retoma de onde parou.
+- `./scripts/cli/queue.sh status|next [--download-only <id>] [--retry]` — a fase de cada arquivo do `input/` (`new` → `cover_read` → `research_partial` → `researched` → `converted`) é **derivada** de sidecars, artefatos de pesquisa (`<slug>.json`) e do CBZ já existente; só falhas (`queue_errors.json`, bloqueia após 2; `fila_erros.json` legado ainda é lido) e tempos por fase (`logs/batches.jsonl`, `queue.sh history`; `logs/lotes.jsonl` legado ainda é lido) são gravados. `--download-only` limita a fila ao que veio de um `download.sh`; `--retry` remove o bloqueio de falhas. Sessão interrompida retoma de onde parou.
 - `./scripts/cli/audit_gaps.sh` — buracos em séries numeradas (≥5 edições; `Volume N` conta como edição N), padding de dígitos misto (o validador exige 3) e nomes estranhos. Buracos aceitos: `--ignore "<pasta relativa>" 29-31,34` (gravado em `.data/ignored_gaps.json`; `.data/lacunas_ignoradas.json` legado ainda é lido).
 - `./scripts/cli/audit_duplicates.sh [--fast]` — mesmos bytes, mesmo número na mesma série (`#01` × `#001`) ou capa parecida (dHash); sugere qual manter, **nunca apaga**. Heurística: edição brasileira (Panini/Abril/Eaglemoss) > `DC Comics`, depois mais páginas, depois maior arquivo.
 - `pip install -r requirements-dev.txt && ./scripts/cli/test.sh` — testes de regressão do validador (uma regra de negócio por teste) e dos helpers; usam um `config` falso e nunca tocam a biblioteca real. Rode após qualquer mudança em `research.py`/`constants.py`.
@@ -225,7 +225,7 @@ Referência completa de todos os wrappers — flags, códigos de saída e armadi
 ./scripts/cli/extract_batch.sh --dry-run     # zip-lote → raws em input/<nome>/ (automático no preparar_lote)
 ./scripts/cli/prepare_batch.sh <raw>…            # fase 1: skip-check, capas, wikitext, montagens, brief
 ./scripts/cli/write_sidecars.sh <manifest> <covers.json>
-./scripts/cli/convert_batch.sh <pesquisa.json>…
+./scripts/cli/convert_batch.sh <slug>.json…
 ./scripts/cli/clean_input.sh --dry-run          # apaga o raw só se o CBZ passar no verify_cbz.sh
 ```
 
@@ -256,7 +256,7 @@ Todos são read-only por padrão: `--fix` (reparar/restaurar), `--apply` (gerar/
 python3 scripts/research.py model
 python3 scripts/research.py verify /mnt/HDD/.../input/Batman\ #007.cbr
 python3 scripts/router.py resolve /mnt/HDD/.../cache/research/batman_007.json
-python3 scripts/process_cbz.py <arquivo_bruto> <pesquisa.json>
+python3 scripts/process_cbz.py <arquivo_bruto> <slug>.json
 python3 scripts/trigger_komga_scan.py
 ```
 

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
-    echo "Usage: $0 <pesquisa.json> | --batch <directory>" >&2
+    echo "Usage: $0 <slug>.json | --batch <directory>" >&2
     exit 1
 fi
 

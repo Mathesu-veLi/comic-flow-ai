@@ -1,9 +1,9 @@
 ---
 name: issue-research
-description: Field-by-field rules for researching ONE comic issue and filling its pesquisa.json (title, credits, summary, characters, tags, story_arc, publisher, gtin), validating it, and reporting. Load it first when acting as @issue-researcher.
+description: Field-by-field rules for researching ONE comic issue and filling its research artifact (`<slug>.json`: title, credits, summary, characters, tags, story_arc, publisher, gtin), validating it, and reporting. Load it first when acting as @issue-researcher.
 ---
 
-# Issue research — fill ONE pesquisa.json
+# Issue research — fill ONE research artifact
 
 Everything below applies to **your single file only**. Never copy issue fields (title, credits, summary, characters, tags, mainchar, gtin, story_arc, series_group, month, year, number) from another issue, from the series cache, or from a file you saw earlier.
 

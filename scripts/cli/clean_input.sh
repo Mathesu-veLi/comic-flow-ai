@@ -68,7 +68,7 @@ for raw in raws:
 
     jpath = json_path_for(raw)
     if not os.path.exists(jpath):
-        lines.append(f"KEEP  {os.path.basename(raw)} | SEM REGISTRO (no pesquisa.json)")
+        lines.append(f"KEEP  {os.path.basename(raw)} | SEM REGISTRO (no research artifact)")
         kept += 1
         continue
 

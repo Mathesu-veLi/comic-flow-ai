@@ -9,7 +9,7 @@ Usage:
                                       [--no-montage] [--language pt-BR] [--id ID]
     python3 scripts/batch.py wikitext --prefix P N... [--out DIR] [--title N=Title]
     python3 scripts/batch.py sidecars <manifest.json> <covers.json>
-    python3 scripts/batch.py convert <pesquisa.json>... [--jobs 2]
+    python3 scripts/batch.py convert <slug>.json... [--jobs 2]
     python3 scripts/batch.py extract [--dry-run]
 
 All state of a batch lives in /tmp/opencode/lotes/<id>/ (manifest.json, briefs,

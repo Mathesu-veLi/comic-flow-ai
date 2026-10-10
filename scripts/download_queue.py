@@ -203,7 +203,7 @@ def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
         print(f"{k:02d} [{i['phase']}] {i['raw']}")
     adv = [i for i in batch if i["phase"] in ("researched", "research_partial")]
     if adv:
-        print(f"NOTA: {len(adv)} arquivo(s) já têm pesquisa.json — o preparar_lote reaproveita capas/sidecars; "
+        print(f"NOTA: {len(adv)} arquivo(s) já têm research artifact — o preparar_lote reaproveita capas/sidecars; "
               "o researcher só completa/valida.")
     print("ARQUIVOS: " + " ".join(f'"{i["raw"]}"' for i in batch))
     return 0

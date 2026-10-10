@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    echo "Usage: $0 <raw_file> <pesquisa.json>" >&2
+    echo "Usage: $0 <raw_file> <slug>.json" >&2
     exit 1
 fi
 

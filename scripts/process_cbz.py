@@ -2,7 +2,7 @@
 process_cbz.py — CBZ conversion pipeline for dc-comics-ai.
 
 Usage:
-    python3 scripts/process_cbz.py <raw_file> <pesquisa.json>
+    python3 scripts/process_cbz.py <raw_file> <slug>.json
 """
 
 import json
@@ -348,7 +348,7 @@ def process(raw_file, json_path):
 
 def main():
     if len(sys.argv) < 3:
-        print("Usage: python3 scripts/process_cbz.py <raw_file> <pesquisa.json>", file=sys.stderr)
+        print("Usage: python3 scripts/process_cbz.py <raw_file> <slug>.json", file=sys.stderr)
         sys.exit(1)
     try:
         dest = process(sys.argv[1], sys.argv[2])

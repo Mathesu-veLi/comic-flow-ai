@@ -197,7 +197,7 @@ If step 1 leaves `KEEP`/`ERROR` lines, list them under `Items needing attention`
 
 - **Never process more than 10 files per batch.**
 - Heavy lifting stays in scripts: never extract covers, parse wikitext, write sidecars or convert by hand — `prepare_batch.sh`, `write_sidecars.sh` (via `@cover-reader`) and `convert_batch.sh` exist for that.
-- You never fill a `pesquisa.json` yourself and never edit files — fields come from `@issue-researcher`, fixes go back to it.
+- You never fill a research artifact yourself and never edit files — fields come from `@issue-researcher`, fixes go back to it.
 - **Never end a session without Phase 2** — run `clean_input.sh` (or per-file verify+delete) before the summary; processed raws left in `INPUT_DIR` are a failed session.
 - Never retry a failed file automatically beyond the single fix-retry above — report it for the user.
 - Never call `describe_image`; never use OCR; never create ad-hoc scripts — `scripts/cli/*.sh` only.
