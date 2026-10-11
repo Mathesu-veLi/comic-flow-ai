@@ -139,7 +139,7 @@ Not used by default (prior batches returned `confidence=none` on GibiHQ/Os Impos
 ## Result block (your final message — keep it this short)
 ```
 RESULT <BRIEF file name>
-JSON: <JSON_PATH> | VALID (validar_json exit 0)   [or: ERROR | <reason>]
+JSON: <JSON_PATH> | VALID (validate_json exit 0)   [or: ERROR | <reason>]
 Sources: <wikitext / websearch / review site …>
 Notes: <gaps, synopsis synthesized from reviews, title translated, anything the owner must check>
 Validator warnings: <every [WARN] text, or none>
