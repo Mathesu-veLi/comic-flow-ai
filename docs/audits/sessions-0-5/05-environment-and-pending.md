@@ -82,8 +82,9 @@ after the P0 fixes:
 
 - Canonical series identity across languages (contract section 4).
 - `series.json` and folder naming for a series that exists in more than one language.
-- Uses the vocabulary and locale layers; **blocked by VOC-01** if the taxonomy is still a
-  closed Python list.
+- Uses the vocabulary and locale layers; VOC-01 is resolved (eras closed in
+  `data/vocabulary/`, arcs open with a derived index), so this session is no longer
+  blocked by the taxonomy.
 - Must not rename or move anything already in the library.
 
 ### Session 7 — README, docs and `adding-a-language`

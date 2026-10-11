@@ -11,7 +11,7 @@ downgrade.
 import json
 import os
 
-from scripts import config_compat
+from scripts import config_compat, vocabulary
 
 LOCALES_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "locales"
@@ -88,6 +88,15 @@ def load_locale(language: str) -> dict:
     for key in ("labels", "publishers", "gtin"):
         if not isinstance(pack.get(key), dict):
             raise LocaleError(f"locale pack for {tag} is missing the {key!r} object.")
+    # Eras are closed publisher taxonomy: derive the display map from the one
+    # tracked vocabulary file instead of duplicating it in every pack.
+    pack.setdefault(
+        "series_groups",
+        {
+            entry_id: entry.display(tag)
+            for entry_id, entry in vocabulary.load_series_groups().items()
+        },
+    )
     return pack
 
 

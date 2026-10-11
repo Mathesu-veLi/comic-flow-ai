@@ -102,18 +102,18 @@ def test_gtin_rejects_isbn10(valid, errors):
 
 
 def test_storyarc_canonical_ok(valid, errors):
-    valid["metadata"]["story_arc"] = "Hora Zero"
+    valid["metadata"].update(story_arc="Hora Zero", story_arc_id="zero_hour")
     assert not has(errors(valid), "story_arc")
 
 
 def test_storyarc_wrong_case(valid, errors):
-    valid["metadata"]["story_arc"] = "hora zero"
+    valid["metadata"].update(story_arc="hora zero", story_arc_id="zero_hour")
     assert has(errors(valid), "non-canonical spelling")
 
 
-def test_storyarc_unknown_event(valid, errors):
-    valid["metadata"]["story_arc"] = "Arco Inventado"
-    assert has(errors(valid), "STORYARC_EVENTS")
+def test_storyarc_unknown_event_requires_a_source(valid, errors):
+    valid["metadata"].update(story_arc="Arco Inventado", story_arc_id="arco_inventado")
+    assert has(errors(valid), "needs metadata.story_arc_source")
 
 
 def test_year_end_not_four_digits(valid, errors):

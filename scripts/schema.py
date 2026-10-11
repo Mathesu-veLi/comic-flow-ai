@@ -32,6 +32,7 @@ RESEARCH_ALIASES = {
     "storyarc": "story_arc",
     "storyarcid": "story_arc_id",
     "storyarcnumber": "story_arc_number",
+    "storyarcsource": "story_arc_source",
     "alternateseries": "alternate_series",
     "alternatenumber": "alternate_number",
 }

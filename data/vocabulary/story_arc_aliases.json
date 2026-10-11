@@ -1,0 +1,248 @@
+{
+  "zero_hour": {
+    "names": {
+      "pt-BR": "Hora Zero",
+      "en-US": "Zero Hour",
+      "de-DE": "Zero Hour"
+    },
+    "aliases": [
+      "zero hour",
+      "zero hora",
+      "evento dc: hora zero",
+      "evento dc: zero hour"
+    ]
+  },
+  "crisis_on_infinite_earths": {
+    "names": {
+      "pt-BR": "Crise nas Infinitas Terras",
+      "en-US": "Crisis on Infinite Earths",
+      "de-DE": "Crisis on Infinite Earths"
+    },
+    "aliases": [
+      "crisis on infinite earths",
+      "crise nas infinitas terras!",
+      "evento dc: crise nas infinitas terras"
+    ]
+  },
+  "armageddon_2001": {
+    "names": {
+      "pt-BR": "Armageddon 2001",
+      "en-US": "Armageddon 2001",
+      "de-DE": "Armageddon 2001"
+    },
+    "aliases": [
+      "evento dc: armageddon 2001"
+    ]
+  },
+  "no_mans_land": {
+    "names": {
+      "pt-BR": "Terra de Ninguém",
+      "en-US": "No Man's Land",
+      "de-DE": "No Man's Land"
+    },
+    "aliases": [
+      "no man's land",
+      "no mans land",
+      "batman: no man's land",
+      "terra de ninguem"
+    ]
+  },
+  "contagion": {
+    "names": {
+      "pt-BR": "Contágio",
+      "en-US": "Batman: Contagion",
+      "de-DE": "Batman: Contagion"
+    },
+    "aliases": [
+      "contagio",
+      "contagion",
+      "batman: contagio",
+      "batman: contágio",
+      "batman: contagion"
+    ]
+  },
+  "legacy": {
+    "names": {
+      "pt-BR": "O Legado do Demônio",
+      "en-US": "Batman: Legacy",
+      "de-DE": "Batman: Legacy"
+    },
+    "aliases": [
+      "batman: legacy",
+      "legacy",
+      "batman: o legado do demonio",
+      "o legado do demonio"
+    ]
+  },
+  "reign_of_the_supermen": {
+    "names": {
+      "pt-BR": "Reino dos Supermen",
+      "en-US": "Reign of the Supermen!",
+      "de-DE": "Reign of the Supermen!"
+    },
+    "aliases": [
+      "reign of the supermen!",
+      "reign of the supermen",
+      "reino dos supermen!"
+    ]
+  },
+  "genesis": {
+    "names": {
+      "pt-BR": "Genesis",
+      "en-US": "Genesis",
+      "de-DE": "Genesis"
+    },
+    "aliases": []
+  },
+  "day_of_judgment": {
+    "names": {
+      "pt-BR": "Day of Judgment",
+      "en-US": "Day of Judgment",
+      "de-DE": "Day of Judgment"
+    },
+    "aliases": []
+  },
+  "jokers_last_laugh": {
+    "names": {
+      "pt-BR": "Joker's Last Laugh",
+      "en-US": "Joker's Last Laugh",
+      "de-DE": "Joker's Last Laugh"
+    },
+    "aliases": []
+  },
+  "black_circle_urban_knights": {
+    "names": {
+      "pt-BR": "Black Circle: Urban Knights",
+      "en-US": "Black Circle: Urban Knights",
+      "de-DE": "Black Circle: Urban Knights"
+    },
+    "aliases": []
+  },
+  "justice_league_breakdowns": {
+    "names": {
+      "pt-BR": "Justice League: Breakdowns",
+      "en-US": "Justice League: Breakdowns",
+      "de-DE": "Justice League: Breakdowns"
+    },
+    "aliases": []
+  },
+  "gorilla_warfare": {
+    "names": {
+      "pt-BR": "Gorilla Warfare",
+      "en-US": "Gorilla Warfare",
+      "de-DE": "Gorilla Warfare"
+    },
+    "aliases": []
+  },
+  "capital_punishment": {
+    "names": {
+      "pt-BR": "Capital Punishment",
+      "en-US": "Capital Punishment",
+      "de-DE": "Capital Punishment"
+    },
+    "aliases": []
+  },
+  "siege_of_the_zi_charam": {
+    "names": {
+      "pt-BR": "The Siege of the Zi Charam",
+      "en-US": "The Siege of the Zi Charam",
+      "de-DE": "The Siege of the Zi Charam"
+    },
+    "aliases": []
+  },
+  "underworld_unleashed": {
+    "names": {
+      "pt-BR": "Underworld Unleashed",
+      "en-US": "Underworld Unleashed",
+      "de-DE": "Underworld Unleashed"
+    },
+    "aliases": []
+  },
+  "final_night": {
+    "names": {
+      "pt-BR": "The Final Night",
+      "en-US": "The Final Night",
+      "de-DE": "The Final Night"
+    },
+    "aliases": []
+  },
+  "hard_traveling_heroes": {
+    "names": {
+      "pt-BR": "Hard-Traveling Heroes: The Next Generation",
+      "en-US": "Hard-Traveling Heroes: The Next Generation",
+      "de-DE": "Hard-Traveling Heroes: The Next Generation"
+    },
+    "aliases": []
+  },
+  "dcu_trinity": {
+    "names": {
+      "pt-BR": "DCU: Trinity",
+      "en-US": "DCU: Trinity",
+      "de-DE": "DCU: Trinity"
+    },
+    "aliases": []
+  },
+  "night_of_the_monster_men": {
+    "names": {
+      "pt-BR": "A Noite dos Homens-Monstro",
+      "en-US": "Night of the Monster Men",
+      "de-DE": "Night of the Monster Men"
+    },
+    "aliases": [
+      "night of the monster men",
+      "the monster men"
+    ]
+  },
+  "gotham_resistance": {
+    "names": {
+      "pt-BR": "Resistência Gotham",
+      "en-US": "Gotham Resistance",
+      "de-DE": "Gotham Resistance"
+    },
+    "aliases": [
+      "gotham resistance"
+    ]
+  },
+  "year_of_the_villain": {
+    "names": {
+      "pt-BR": "Ano do Vilão",
+      "en-US": "Year of the Villain",
+      "de-DE": "Year of the Villain"
+    },
+    "aliases": [
+      "year of the villain"
+    ]
+  },
+  "fear_state": {
+    "names": {
+      "pt-BR": "Estado de Medo",
+      "en-US": "Fear State",
+      "de-DE": "Fear State"
+    },
+    "aliases": [
+      "fear state",
+      "nightwing: fear state",
+      "batman: fear state",
+      "estado de miedo"
+    ]
+  },
+  "worlds_finest_children": {
+    "names": {
+      "pt-BR": "Os Melhores Filhos do Mundo",
+      "en-US": "World's Finest Sons",
+      "de-DE": "World's Finest Sons"
+    },
+    "aliases": []
+  },
+  "knight_terrors": {
+    "names": {
+      "pt-BR": "Terrores dos Cavaleiros",
+      "en-US": "Knight Terrors",
+      "de-DE": "Knight Terrors"
+    },
+    "aliases": [
+      "knight terrors",
+      "knight terrors: nightwing"
+    ]
+  }
+}

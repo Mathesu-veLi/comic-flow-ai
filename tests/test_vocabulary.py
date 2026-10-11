@@ -1,8 +1,12 @@
-"""Tests for the localized DC vocabularies: stable IDs, aliases and validation."""
+"""Tests for the closed era vocabulary and the open story-arc vocabulary."""
+
+import json
+import os
+import zipfile
 
 import pytest
 
-from scripts import constants, locales, research, schema
+from scripts import constants, locales, research, schema, vocabulary
 
 
 def has(errs, fragment):
@@ -38,33 +42,66 @@ def test_legacy_pt_series_groups_map_to_ids():
     assert constants.series_group_id("Era Inventada") is None
 
 
-def test_legacy_pt_story_arcs_map_to_ids():
+def test_known_story_arcs_map_to_ids():
     assert constants.story_arc_id("Hora Zero") == "zero_hour"
     assert constants.story_arc_id("zero hora") == "zero_hour"
     assert constants.story_arc_id("Zero Hour") == "zero_hour"
     assert constants.story_arc_id("Contágio") == "contagion"
     assert constants.story_arc_id("O Legado do Demônio") == "legacy"
     assert constants.story_arc_id("Terrores dos Cavaleiros") == "knight_terrors"
-    assert constants.story_arc_id("Arco Inventado") is None
 
 
-@pytest.mark.parametrize("tag", ["pt-BR", "en-US", "de-DE"])
-def test_locale_packs_carry_the_vocabulary_names(tag):
-    pack = locales.load_locale(tag)
-    expected_groups = {
-        group_id: constants.series_group_name(group_id, tag)
-        for group_id in constants.SERIESGROUP_IDS
-    }
-    expected_arcs = {
-        arc_id: constants.story_arc_name(arc_id, tag)
-        for arc_id in constants.STORYARC_IDS
-    }
-    assert pack["series_groups"] == expected_groups
-    assert pack["story_arcs"] == expected_arcs
+def test_open_story_arc_gets_a_stable_slug():
+    assert constants.story_arc_id("Arco Inventado") == "arco_inventado"
+    assert vocabulary.slugify("  Crise  Final!  ") == "crise_final"
+    assert vocabulary.slugify("Ação") == "acao"
+    # The same name always yields the same ID, even without the overlay.
+    assert vocabulary.slugify("Arco Inventado") == vocabulary.slugify("arco inventado")
+
+
+def test_non_latin_story_arc_gets_a_stable_id():
+    first = vocabulary.slugify("暗黒")
+    assert first.startswith("arc_")
+    assert first == vocabulary.slugify("暗黒")
+
+
+def test_locale_packs_do_not_duplicate_the_vocabulary():
+    for tag in ("pt-BR", "en-US", "de-DE"):
+        with open(locales.locale_path(tag), encoding="utf-8") as fh:
+            raw = json.load(fh)
+        assert "story_arcs" not in raw
+        assert "series_groups" not in raw
+        pack = locales.load_locale(tag)
+        assert pack["series_groups"] == {
+            entry_id: vocabulary.series_group_name(entry_id, tag)
+            for entry_id in constants.SERIESGROUP_IDS
+        }
+        assert "story_arcs" not in pack
+
+
+def test_vocabulary_files_cover_every_supported_language():
+    assert vocabulary.validate_data_files(("pt-BR", "en-US", "de-DE")) == []
+
+
+def test_vocabulary_check_reports_a_missing_language(tmp_path, monkeypatch):
+    path = tmp_path / "story_arcs.json"
+    path.write_text(json.dumps({
+        "zero_hour": {"names": {"pt-BR": "Hora Zero", "en-US": "Zero Hour"}}
+    }), encoding="utf-8")
+    monkeypatch.setattr(vocabulary, "STORY_ARC_ALIASES_FILE", str(path))
+    vocabulary.load_story_arc_aliases.cache_clear()
+    try:
+        errors = vocabulary.validate_data_files(("pt-BR", "en-US", "de-DE"))
+        assert any("de-DE" in error for error in errors)
+    finally:
+        vocabulary.load_story_arc_aliases.cache_clear()
 
 
 def test_legacy_pt_display_values_are_unchanged(valid, errors):
-    valid["metadata"].update(series_group="Pré-Crise", story_arc="Hora Zero")
+    valid["metadata"].update(
+        series_group="Pré-Crise", series_group_id="pre_crisis",
+        story_arc="Hora Zero", story_arc_id="zero_hour",
+    )
     assert errors(valid) == []
     assert constants.series_group_name("pre_crisis", "pt-BR") == "Pré-Crise"
     assert constants.story_arc_name("zero_hour", "pt-BR") == "Hora Zero"
@@ -106,13 +143,8 @@ def test_edition_language_keeps_the_library_display_valid(valid, errors):
 
 
 def test_pt_br_json_rejects_an_english_story_arc_name(valid, errors):
-    valid["metadata"]["story_arc"] = "Zero Hour"
+    valid["metadata"].update(story_arc="Zero Hour", story_arc_id="zero_hour")
     assert has(errors(valid), "alias or a name from another language")
-
-
-def test_unknown_story_arc_is_rejected(valid, errors):
-    valid["metadata"]["story_arc"] = "Arco Inventado"
-    assert has(errors(valid), "STORYARC_EVENTS")
 
 
 def test_unknown_series_group_is_rejected(valid, errors):
@@ -120,9 +152,9 @@ def test_unknown_series_group_is_rejected(valid, errors):
     assert has(errors(valid), "SERIESGROUP_REGISTRY")
 
 
-def test_unknown_stable_id_is_rejected(valid, errors):
-    valid["metadata"]["story_arc_id"] = "not_an_event"
-    assert has(errors(valid), "not a known stable ID")
+def test_story_arc_id_without_a_name_is_rejected(valid, errors):
+    valid["metadata"]["story_arc_id"] = "zero_hour"
+    assert has(errors(valid), "story_arc is empty")
 
 
 def test_mismatched_display_and_id_are_rejected(valid, errors):
@@ -130,14 +162,110 @@ def test_mismatched_display_and_id_are_rejected(valid, errors):
     assert has(errors(valid), "Use the matching ID")
 
 
+def test_new_story_arc_is_accepted_with_a_source(valid, errors):
+    valid["metadata"].update(
+        story_arc="Dark Web", story_arc_id="dark_web",
+        story_arc_source="https://dc.fandom.com/wiki/Dark_Web",
+    )
+    assert errors(valid) == []
+
+
+def test_new_story_arc_requires_a_source(valid, errors):
+    valid["metadata"].update(story_arc="Dark Web", story_arc_id="dark_web")
+    assert has(errors(valid), "needs metadata.story_arc_source")
+
+
+def test_new_story_arc_requires_the_derived_id(valid, errors):
+    valid["metadata"].update(
+        story_arc="Dark Web", story_arc_id="",
+        story_arc_source="https://dc.fandom.com/wiki/Dark_Web",
+    )
+    assert has(errors(valid), "story_arc_id is empty")
+
+
+def test_new_story_arc_rejects_a_mismatched_id(valid, errors):
+    valid["metadata"].update(
+        story_arc="Dark Web", story_arc_id="not_dark_web",
+        story_arc_source="https://dc.fandom.com/wiki/Dark_Web",
+    )
+    assert has(errors(valid), "resolves to 'dark_web'")
+
+
+def test_story_arc_source_must_be_an_http_url(valid, errors):
+    valid["metadata"].update(
+        story_arc="Hora Zero", story_arc_id="zero_hour",
+        story_arc_source="dc.fandom.com/wiki/Zero_Hour",
+    )
+    assert has(errors(valid), "not an http(s) URL")
+
+
+def test_near_match_is_a_warning_not_an_error(valid, errors, capsys):
+    valid["metadata"].update(
+        story_arc="Hora Zera", story_arc_id="hora_zera",
+        story_arc_source="https://dc.fandom.com/wiki/Zero_Hour",
+    )
+    assert errors(valid) == []
+    assert "close to a known arc" in capsys.readouterr().err
+
+
 def test_legacy_id_keys_are_normalized():
     out = schema.normalize_research({
-        "metadados": {"seriesgroupid": "rebirth", "storyarcid": "zero_hour"}
+        "metadados": {
+            "seriesgroupid": "rebirth",
+            "storyarcid": "zero_hour",
+            "storyarcsource": "https://example.test/zero-hour",
+        }
     })
     assert out["metadata"]["series_group_id"] == "rebirth"
     assert out["metadata"]["story_arc_id"] == "zero_hour"
+    assert out["metadata"]["story_arc_source"] == "https://example.test/zero-hour"
 
 
 def test_template_writes_stable_id_fields():
     assert research.TEMPLATE["metadata"]["series_group_id"] == ""
     assert research.TEMPLATE["metadata"]["story_arc_id"] == ""
+    assert research.TEMPLATE["metadata"]["story_arc_source"] == ""
+
+
+def test_index_is_derived_from_artifacts_and_the_library(tmp_path):
+    research_dir = tmp_path / "research"
+    research_dir.mkdir()
+    (research_dir / "nightwing-079.json").write_text(json.dumps({
+        "metadata": {
+            "story_arc": "Hora Zero",
+            "story_arc_id": "zero_hour",
+            "story_arc_source": "https://dc.fandom.com/wiki/Zero_Hour",
+            "language": "pt-BR",
+        }
+    }), encoding="utf-8")
+
+    library_dir = tmp_path / "library"
+    library_dir.mkdir()
+    cbz = library_dir / "Green Lantern 001.cbz"
+    with zipfile.ZipFile(cbz, "w") as archive:
+        archive.writestr("ComicInfo.xml", "<ComicInfo><StoryArc>Zero Hour</StoryArc></ComicInfo>")
+
+    index = vocabulary.build_index(str(research_dir), str(library_dir))
+    assert index["entries"]["zero_hour"]["count"] == 2
+    assert index["entries"]["zero_hour"]["names"]["pt-BR"] == ["Hora Zero"]
+    assert index["entries"]["zero_hour"]["names"][""] == ["Zero Hour"]
+    assert index["entries"]["zero_hour"]["origins"] == ["research", "library"]
+    assert vocabulary.story_arc_lookup("Zero Hour", index).id == "zero_hour"
+
+
+def test_index_keeps_new_arcs_open(tmp_path):
+    research_dir = tmp_path / "research"
+    research_dir.mkdir()
+    (research_dir / "issue.json").write_text(json.dumps({
+        "metadata": {
+            "story_arc": "Dark Web",
+            "story_arc_id": "dark_web",
+            "story_arc_source": "https://dc.fandom.com/wiki/Dark_Web",
+            "language": "en-US",
+        }
+    }), encoding="utf-8")
+
+    index = vocabulary.build_index(str(research_dir))
+    assert index["entries"]["dark_web"]["count"] == 1
+    assert vocabulary.story_arc_lookup("Dark Web", index).id == "dark_web"
+    assert vocabulary.story_arc_lookup("dark web", index).id == "dark_web"

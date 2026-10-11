@@ -114,7 +114,7 @@ series (authoritative: `docs/research-workflow.md` → Step 7).
 - If the book's **own `Series` already contains the event name** (a tie-in that is its own
   series/folder, e.g. `Terrores dos Cavaleiros: Asa Noturna`) → `StoryArc` **empty**: it is a
   series, and a reading list mirroring a single series is noise.
-- Record the original/English event name and its source in `Notas`. The research artifact also stores the stable event ID in `metadata.story_arc_id` (registry `STORYARC_EVENTS`, `scripts/constants.py`); IDs are not ComicInfo fields.
+- Record the original/English event name and its source in `Notas`. The research artifact also stores the stable event ID in `metadata.story_arc_id` (a slug of the published name; known arcs use `data/vocabulary/story_arc_aliases.json`) and the confirming URL in `metadata.story_arc_source`; IDs are not ComicInfo fields.
 
 ### `Summary`
 - Minimum 30 characters.

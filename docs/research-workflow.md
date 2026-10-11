@@ -276,7 +276,8 @@ era has a stable ID: write the display name for `LIBRARY_LANGUAGE` into
   content**, not the Brazilian publication date.
 
 Authoritative copy: `docs/comicinfo.md` → `SeriesGroup` (keep the two tables in sync);
-`locales/<tag>.json` → `series_groups` holds the same display for each supported language.
+`data/vocabulary/series_groups.json` holds the display for each supported language, and
+`locales.load_locale()` derives the pack's `series_groups` map from it.
 
 ---
 
@@ -284,40 +285,23 @@ Authoritative copy: `docs/comicinfo.md` → `SeriesGroup` (keep the two tables i
 
 `metadata.story_arc` = the canonical name of the **multi-series event / crossover** this issue is a verified part of. Every event also has a stable ID: write the display name for `LIBRARY_LANGUAGE` into `metadata.story_arc` and the ID into `metadata.story_arc_id`.
 
-**Registry (only these values, or `""`):**
+**Vocabulário aberto.** Os arcos conhecidos vivem num overlay de aliases; as eras
+continuam fechadas. Para um arco candidato, corre
+`./scripts/cli/vocabulary.sh lookup "<nome>"`:
 
-| Stable ID | pt-BR | en-US | de-DE |
-|-----------|-------|-------|-------|
-| `zero_hour` | `Hora Zero` | `Zero Hour` | `Zero Hour` |
-| `crisis_on_infinite_earths` | `Crise nas Infinitas Terras` | `Crisis on Infinite Earths` | `Crisis on Infinite Earths` |
-| `armageddon_2001` | `Armageddon 2001` | `Armageddon 2001` | `Armageddon 2001` |
-| `no_mans_land` | `Terra de Ninguém` | `No Man's Land` | `No Man's Land` |
-| `contagion` | `Contágio` | `Batman: Contagion` | `Batman: Contagion` |
-| `legacy` | `O Legado do Demônio` | `Batman: Legacy` | `Batman: Legacy` |
-| `reign_of_the_supermen` | `Reino dos Supermen` | `Reign of the Supermen!` | `Reign of the Supermen!` |
-| `genesis` | `Genesis` | `Genesis` | `Genesis` |
-| `day_of_judgment` | `Day of Judgment` | `Day of Judgment` | `Day of Judgment` |
-| `jokers_last_laugh` | `Joker's Last Laugh` | `Joker's Last Laugh` | `Joker's Last Laugh` |
-| `black_circle_urban_knights` | `Black Circle: Urban Knights` | `Black Circle: Urban Knights` | `Black Circle: Urban Knights` |
-| `justice_league_breakdowns` | `Justice League: Breakdowns` | `Justice League: Breakdowns` | `Justice League: Breakdowns` |
-| `gorilla_warfare` | `Gorilla Warfare` | `Gorilla Warfare` | `Gorilla Warfare` |
-| `capital_punishment` | `Capital Punishment` | `Capital Punishment` | `Capital Punishment` |
-| `siege_of_the_zi_charam` | `The Siege of the Zi Charam` | `The Siege of the Zi Charam` | `The Siege of the Zi Charam` |
-| `underworld_unleashed` | `Underworld Unleashed` | `Underworld Unleashed` | `Underworld Unleashed` |
-| `final_night` | `The Final Night` | `The Final Night` | `The Final Night` |
-| `hard_traveling_heroes` | `Hard-Traveling Heroes: The Next Generation` | `Hard-Traveling Heroes: The Next Generation` | `Hard-Traveling Heroes: The Next Generation` |
-| `dcu_trinity` | `DCU: Trinity` | `DCU: Trinity` | `DCU: Trinity` |
-| `night_of_the_monster_men` | `A Noite dos Homens-Monstro` | `Night of the Monster Men` | `Night of the Monster Men` |
-| `gotham_resistance` | `Resistência Gotham` | `Gotham Resistance` | `Gotham Resistance` |
-| `year_of_the_villain` | `Ano do Vilão` | `Year of the Villain` | `Year of the Villain` |
-| `fear_state` | `Estado de Medo` | `Fear State` | `Fear State` |
-| `worlds_finest_children` | `Os Melhores Filhos do Mundo` | `Os Melhores Filhos do Mundo` | `Os Melhores Filhos do Mundo` |
-| `knight_terrors` | `Terrores dos Cavaleiros` | `Knight Terrors` | `Knight Terrors` |
+- se devolver um `id`, usa o `name` para `LIBRARY_LANGUAGE` em `metadata.story_arc` e o
+  `id` em `metadata.story_arc_id`;
+- se não devolver, o arco é novo: escreve o nome publicado em `metadata.story_arc`, o
+  `slug` devolvido em `metadata.story_arc_id` e a URL da fonte em
+  `metadata.story_arc_source`. Sem fonte, deixa os três vazios e registe o nome em
+  `notes`;
+- um nome próximo de um arco conhecido gera `[WARN]`; usa o par existente se for o mesmo
+  evento.
 
-`worlds_finest_children` has no verified English or German published name, so those
-packs keep the pt-BR name rather than inventing a translation. The registry lives in
-`scripts/constants.py` (`STORYARC_EVENTS`) and is mirrored in `locales/<tag>.json` →
-`story_arcs`.
+Nunca inventes um ID. O overlay opcional vive em
+`data/vocabulary/story_arc_aliases.json`; o índice derivado
+(`DATA_DIR/vocabulary/story_arcs.index.json`) é gerado por `vocabulary.sh index` a partir
+dos artefactos de pesquisa e da biblioteca, e nunca é editado à mão.
 
 - **Only events that span ≥2 series get a value.** The value is what generates a Komga reading list, and reading lists only pay off for events spread across several titles. An "event" contained inside a single series (e.g. a storyline running *Asa Noturna* #5–9) is read sequentially — filling it would just be visual noise in the reading-list tab. For those, leave `metadata.story_arc` empty; the arc name may still live in `title` and `notes`.
 - **Fill it even when this batch (or this series) is the only part of the event you have downloaded.** Example: the event spans *Novos Titãs* #5–6, *Asa Noturna* #10 and *Batman* #3, and only the Asa Noturna issue is in the input → it still gets `metadata.story_arc` filled. That string is what lets the missing issues be downloaded later and tagged with the exact same value.
@@ -326,7 +310,7 @@ packs keep the pt-BR name rather than inventing a translation. The registry live
 - **Do not confuse with Case 1** (`docs/folder-structure.md`): titles with two co-protagonists (e.g. *Batman e Superman*) get their own folder under `_crossovers/` and `"crossover": true` — that is a series, not a `metadata.story_arc`.
 - **Standalone issues and single-series arcs** → `metadata.story_arc` empty. Never invent an event name just to fill the field.
 - **A tie-in that is its own series** (its `Series` name already contains the event name, e.g. `Terrores dos Cavaleiros: Asa Noturna`, `Batman: Contagio` as a solo mini) → `metadata.story_arc` empty: the folder/series already groups it, and a reading list mirroring one single series is noise. This overrides "fill it even when only one series is downloaded" — that rule is for tie-ins **inside regular series** (e.g. an `Asa Noturna` issue of Knight Terrors).
-- **Collected editions qualify too when they are the event's content on disk.** A TPB/Omnibus/Graphic Novel that compiles the event (or foundational issues readers need for it) keeps `metadata.story_arc` filled — the reading list must stay complete even when the event only exists in the library as a compiled volume (e.g. the *Zero Hora* TPB, *Flash de Dois Mundos* #123 and *Lanterna Verde* #040 inside the *Crise nas Infinitas Terras* list). All other rules (registry, byte-identical, no `Tags`) apply unchanged.
+- **Collected editions qualify too when they are the event's content on disk.** A TPB/Omnibus/Graphic Novel that compiles the event (or foundational issues readers need for it) keeps `metadata.story_arc` filled — the reading list must stay complete even when the event only exists in the library as a compiled volume (e.g. the *Zero Hora* TPB, *Flash de Dois Mundos* #123 and *Lanterna Verde* #040 inside the *Crise nas Infinitas Terras* list). All other rules (canonical name, byte-identical, no `Tags`) apply unchanged.
 
 ---
 

@@ -30,7 +30,7 @@ Everything below applies to **your single file only**. Never copy issue fields (
     "year": "", "month": "", "publisher": "DC Comics", "format": "Single Issue",
     "status": "Continuing", "series_group": "", "series_group_id": "",
     "alternate_series": "", "alternate_number": "",
-    "story_arc": "", "story_arc_id": "", "story_arc_number": "", "summary": "",
+    "story_arc": "", "story_arc_id": "", "story_arc_number": "", "story_arc_source": "", "summary": "",
     "writer": "", "penciller": "", "inker": "", "colorist": "", "letterer": "",
     "characters": "", "tags": "", "mainchar": "", "gtin": "",
     "language": "", "language_confidence": null, "language_pages": [], "language_source": ""
@@ -45,7 +45,7 @@ Everything below applies to **your single file only**. Never copy issue fields (
 - **`status`** — only `Continuing` or `Ended`; from `series_info`, never guessed.
 - **`nucleus` / `character`** — `nucleus` is a team/lane key (`Lanternas`, `Batman`, …) or `null`; a solo character gets `nucleus: null` + `character` set. Both come verbatim from `series_info`.
 - **`mainchar`** — the **codename** (not the real name): `"Batman"`, `"Lanterna Verde"`, `"Liga da Justiça"`.
-- **`series_group` / `story_arc`** — write the display name for the metadata language and the matching stable ID (`series_group_id`, `story_arc_id`). Both fields describe the same row of the registry below; never fill one without the other.
+- **`series_group` / `story_arc`** — write the display name and the matching stable ID (`series_group_id`, `story_arc_id`); never fill one without the other. Eras are a closed list (`./scripts/cli/vocabulary.sh eras`). Story arcs are open: run `./scripts/cli/vocabulary.sh lookup "<name>"` for a known arc, or introduce a new one with `story_arc_source` (see Field rules).
 - **`notes`** — free text; every escape hatch (`Título original: '…'` / `Original title: '…'` / `Originaltitel: '…'`, `Coleta não confirmada: …` / `Collects not confirmed: …`, scan watermark, synthesized summary) is recorded here.
 
 ## Missing vision (`COVER_MODE=none`)
@@ -65,43 +65,21 @@ No sidecar exists because the model cannot see images. Take the title from `Stor
   - `validate_json.sh` blocks a collected non-scan summary without the line for the active locale.
 - `characters` — real names only from `Appearing1` (strip codenames like Green Lantern / Lanterna Verde / Arsenal — those go to `tags`/`mainchar`).
 - `tags` — must include every character (case-insensitive) plus codenames, locations, items.
-  - **Never put in `tags`:** the issue's own title, a story-arc name, an EVENT name (PT canonical, English original or alias), or an ERA name (e.g. `A Noite dos Homens-Monstro`, `Zero Hour`, `Year of the Villain: Doom Rising`, `Renascimento`, `Dawn of DC`).
-  - Why: tags are for bulk-searchable entities (people, teams, places, concepts), not for titles, events or eras — titles belong in `title` (+ the original-title label in `notes`), events in `story_arc`, eras already in `series_group`.
-  - **`tags` deny-list — never put these in `tags`, in any spelling:**
-    - **every event name**: all `story_arc` registry values listed below, their aliases, the `Evento DC: <X>` form, and these major events that are *not* in the `story_arc` registry — `Emerald Twilight`, `Emerald Knights`, `Brightest Day`, `Blackest Night`, `Sinestro Corps War`, `War of the Light`, `Knightfall`, `Knight Terrors`, `Dark Crisis`, `Dark Nights: Metal`, `Dark Nights: Death Metal`, `Year of the Villain`, `Flashpoint`, `Infinite Crisis`, `Final Crisis`, `The Final Night`, `Reign of the Supermen!`, `No Man's Land`, `Zero Hour`, `Dark Web`, `Fear State`, `Gang War`, `Shadow War`, `Beast World`, `Lazarus Planet`.
-    - **every era name and its aliases**: `Renascimento`, `DC Rebirth`, `Rebirth`, `Dawn of DC`, `Alvorecer DC`, `Fronteira Infinita`, `Infinite Frontier`, `Os Novos 52`, `Novos 52`, `The New 52`, `New 52`, `Pré-Crisis`, `Pre-Crisis`, `Pós-Crise`, `Post-Crisis`, `DC All In`, `DC All-In`, `All In`, `Absolute Universe`, `Elseworlds / Black Label`, `Elseworlds`, `Black Label`, `Saga do Batman`.
-    - the issue's own title, and any story-arc name.
-    - Matching is case-insensitive and treats `&`/`and`/hyphens as equal — so `Pré Crise`, `pré-crisis` and `Pós-Crise` are all rejected. When in doubt, leave it out: a missing tag is free, a denied one is a validation error.
+  - **Never put in `tags`:** the issue's own title, a story-arc name, an event name (any spelling), or an era name. Tags are bulk-searchable entities (people, teams, places, concepts); titles belong in `title` (original in `notes`), events in `story_arc`, eras in `series_group`.
+  - The validator rejects known event and era names, including aliases, case-insensitively and treating `&`/`and`/hyphens as equal. When in doubt, leave it out: a missing tag is free, a denied one is a validation error.
 - `story_arc` — **only multi-series events** (must span ≥2 series — the Komga reading-list use case):
   1. single-series arcs and solo character arcs → always `""` (note them in `notes` instead);
   2. fill even if only our series is downloaded, but only when you have the real event name + source;
   3. write the `LIBRARY_LANGUAGE` display into `story_arc` and the stable ID into `story_arc_id`; the display must be **byte-identical** across every issue of the event;
-  4. use the `LIBRARY_LANGUAGE` pack (`locales/<tag>.json` → `story_arcs`) for the display (pt-BR: `Hora Zero`, `Contágio`); other packs' names are recognition aliases only;
-  5. no prefixes (`Evento DC:`, `Batman:`);
-  6. put the original published name + source in `notes`;
+  4. **known arc:** run `./scripts/cli/vocabulary.sh lookup "<name>"`. A match returns the stable `id` and the canonical `name` for the library language — use exactly those two values. Never invent an ID;
+  5. **new arc:** the vocabulary is open. If the event is real, multi-series and you have a source URL, write the published name (never machine-translated) in `story_arc`, its `slug` from `lookup` in `story_arc_id`, and the source URL in `story_arc_source`. Without a source, leave all three empty and put the name in `notes`;
+  6. no prefixes (`Evento DC:`, `Batman:`); the original published name + source also go in `notes`;
   7. **never invent** — if unsure, `""`. Collected editions (TPB/Omnibus/GN) that are the event's content on disk **also qualify** — reading-list completeness (e.g. the *Zero Hora* TPB, *Flash de Dois Mundos* #123, *Lanterna Verde* #040);
   8. **a tie-in that is its own series** — its `Series` name already contains the event name (e.g. `Terrores dos Cavaleiros: Asa Noturna`) → always `""`: the series folder already groups it and a reading list mirroring a single series is noise (overrides rule 2; that rule is for tie-ins inside *regular* series).
-  - **`story_arc` may only be one of these values, or `""`**, and `story_arc_id` must be the matching ID. Any other string is a validation error. These are the only multi-series events the registry knows — if your event is not here, it is not a registered `story_arc`: leave `""` and put the name in `notes`:
-
-    `Hora Zero` (`zero_hour`) · `Crise nas Infinitas Terras` (`crisis_on_infinite_earths`) · `Armageddon 2001` (`armageddon_2001`) · `Terra de Ninguém` (`no_mans_land`) · `Contágio` (`contagion`) · `O Legado do Demônio` (`legacy`) · `Reino dos Supermen` (`reign_of_the_supermen`) · `Genesis` (`genesis`) · `Day of Judgment` (`day_of_judgment`) · `Joker's Last Laugh` (`jokers_last_laugh`) · `Black Circle: Urban Knights` (`black_circle_urban_knights`) · `Justice League: Breakdowns` (`justice_league_breakdowns`) · `Gorilla Warfare` (`gorilla_warfare`) · `Capital Punishment` (`capital_punishment`) · `The Siege of the Zi Charam` (`siege_of_the_zi_charam`) · `Underworld Unleashed` (`underworld_unleashed`) · `The Final Night` (`final_night`) · `Hard-Traveling Heroes: The Next Generation` (`hard_traveling_heroes`) · `DCU: Trinity` (`dcu_trinity`) · `A Noite dos Homens-Monstro` (`night_of_the_monster_men`) · `Resistência Gotham` (`gotham_resistance`) · `Ano do Vilão` (`year_of_the_villain`) · `Estado de Medo` (`fear_state`) · `Os Melhores Filhos do Mundo` (`worlds_finest_children`) · `Terrores dos Cavaleiros` (`knight_terrors`)
-
-    These lists show the pt-BR display; en-US and de-DE packs map the same IDs to their own names (mostly the original English event name; `worlds_finest_children` keeps the pt-BR name because no localized name is verified). Write the `LIBRARY_LANGUAGE` display. Rejecting aliases and adding a new canonical name is the owner's job — you only use the list above.
+  - A name close to a known arc produces a `[WARN]` with the existing name and ID; use the existing pair when it is the same event.
 - `month` — no zero-pad; `filename` = `Lanterna Verde #NNN`.
 - `publisher` — the canonical name from the edition market's locale pack (`locales/<tag>.json`): pt-BR `DC Comics`, `Panini Comics`, `Eaglemoss Collections`, `Editora Abril`; en-US `DC Comics`, `DC Black Label`, `DC Vertigo`, `DC Universe`; de-DE `DC Comics`, `DC Black Label`, `Panini Deutschland`, `Panini Verlags GmbH`. Accepted aliases (`Panini`, `Abril`, `DC`, …) resolve to the canonical value. If scan-group scan → original US publisher via fandom research; cross-check `series_info` cache for homogeneous series batches.
-- `series_group` — the era of **this issue's original content**, from its publication date. Write the `LIBRARY_LANGUAGE` display into `series_group` and the stable ID into `series_group_id`. Closed list:
-
-  | stable ID | pt-BR | en-US | de-DE | era |
-  |---|---|---|---|---|
-  | `pre_crisis` | `Pré-Crise` | `Pre-Crisis` | `Pre-Crisis` | antes da Crise nas Infinitas Terras (pre-1986) |
-  | `post_crisis` | `Pós-Crise` | `Post-Crisis` | `Post-Crisis` | 1986–2011 |
-  | `new_52` | `Os Novos 52` | `The New 52` | `The New 52` | 2011–2016 |
-  | `rebirth` | `Renascimento` | `DC Rebirth` | `Rebirth` | 2016–2021 |
-  | `infinite_frontier` | `Fronteira Infinita` | `Infinite Frontier` | `Infinite Frontier` | 2021–2023 |
-  | `dawn_of_dc` | `Dawn of DC` | `Dawn of DC` | `Dawn of DC` | 2023–2024 |
-  | `dc_all_in` | `DC All In` | `DC All In` | `DC All In` | 2024– |
-  | `dc_all_in_absolute` | `DC All In, Absolute Universe` | `DC All In, Absolute Universe` | `DC All In, Absolute Universe` | linha Absolute Universe (2024–) |
-  | `elseworlds` | `Elseworlds / Black Label` | `Elseworlds / Black Label` | `Elseworlds / Black Label` | fora da continuidade |
-
+- `series_group` — the era of **this issue's original content**, from its publication date. Write the `LIBRARY_LANGUAGE` display into `series_group` and the stable ID into `series_group_id`. The list is closed: run `./scripts/cli/vocabulary.sh eras` for the IDs, localized names and period of each era (9 entries).
   - `""` only when the work genuinely fits no era (very rare); then `series_group_id` is `""` too.
   - Brazilian collected editions (Sagas, DC Deluxe, Lendas) use the era of the **original American content** they reprint, never their Brazilian publication date.
   - Never from the series/title: `Lanterna Verde: Renascimento` is a book title, not proof of era — a collected edition takes the era of the content it reprints, not the marketing banner on the cover.
@@ -124,7 +102,7 @@ Not used by default (prior batches returned `confidence=none` on GibiHQ/Os Impos
   - **pt-BR:** guiadosquadrinhos.com (Brazilian editions, GTIN; 403 → `websearch` snippets), dc.fandom.com including `/pt-br` (Portuguese credits/titles/synopses), panini.com.br (Panini editions, GTIN), amazon.com.br (GTIN; 403 → snippets), comicbookherald.com (reading orders).
   - **de-DE:** de.wikipedia.org (publication history), panini.de (Panini Deutschland editions, synopses, GTIN), comicguide.de (German series/issue database), deutschercomicguide.de (editions, cover dates, contents), dc.fandom.com (English credits/story title, only when no German source exists).
 - **Name rules:** use the published localized name first; the original published name when no localized name exists; never machine-translate a series, title or event name. Record the original in `notes` as `Título original: '…'` (pt-BR), `Original title: '…'` (en-US) or `Originaltitel: '…'` (de-DE).
-- The locale pack (`locales/<tag>.json`) lists the research sources for the edition's market and the localized vocabulary names (`series_groups`, `story_arcs`). When that market has weak sources, research from English sources and say so in `notes`: `Source language: en-US — no <language> source found.`
+- The locale pack (`locales/<tag>.json`) lists the research sources for the edition's market. Eras and known story arcs come from `./scripts/cli/vocabulary.sh` (`eras`, `lookup`). When that market has weak sources, research from English sources and say so in `notes`: `Source language: en-US — no <language> source found.`
 - GTIN: 12-digit UPC-A or 13-digit EAN-13/ISBN-13 with a valid check digit (enforced by `validate_json.sh`). ISBN-10 is not accepted.
 - Never create ad-hoc scripts — `scripts/cli/*.sh` only. Parallelize independent `websearch`/`webfetch` calls in one message.
 - Never call `describe_image`; never use OCR to see an image. You do not look at images at all — @cover-reader already did.

@@ -20,15 +20,14 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
-from scripts import config_compat, locales
+from scripts import config_compat, locales, vocabulary
 from scripts.schema import normalize_research
 from scripts.constants import (
     VALID_FORMATS, VALID_STATUS,
     COLLECTED_FORMATS,
     Status,
     SERIESGROUP_IDS, SERIESGROUP_NAMES, SERIESGROUP_ALIASES_BY_ID,
-    STORYARC_IDS, STORYARC_NAMES, STORYARC_ALIASES_BY_ID,
-    story_arc_id, story_arc_name,
+    story_arc_id,
     EVENT_TAG_DENY, SERIESGROUP_TAG_DENY_SET,
 )
 
@@ -239,6 +238,7 @@ TEMPLATE = {
         "story_arc":        "",
         "story_arc_id":     "",
         "story_arc_number": "",
+        "story_arc_source": "",
         "summary":          "",
         "writer":           "",
         "penciller":        "",
@@ -361,7 +361,7 @@ def cache_set(series: str, number: str, data: dict) -> None:
 
     `data` is a free-form dict — store whatever the agent fetched
     (credits, synopsis, characters, URLs). The agent merges this
-    into the pesquisa.json when filling fields.
+    into the research artifact when filling fields.
     """
     cache_path = _cache_dir()
     os.makedirs(cache_path, exist_ok=True)
@@ -555,14 +555,12 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
         arc = _s(meta_of(_data), "story_arc")
         if not arc:
             continue
-        entry_id = story_arc_id(arc)
-        key = entry_id or _norm_key(arc)
+        known = vocabulary.story_arc_lookup(arc)
+        key = known.id if known else (story_arc_id(arc) or _norm_key(arc))
         variants = events.setdefault(key, set())
         variants.add(_norm_key(arc))
-        if entry_id:
-            variants.update(
-                _norm_key(name) for name in STORYARC_NAMES[entry_id].values()
-            )
+        if known:
+            variants.update(_norm_key(name) for name in known.names.values())
     if events:
         empties = []
         for path, data in items:
@@ -581,8 +579,9 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
             shown = ", ".join(empties[:15])
             if len(empties) > 15:
                 shown += f" … e mais {len(empties) - 15}"
+            known_arcs = vocabulary.load_story_arc_aliases()
             labels = sorted(
-                story_arc_name(key, "pt-BR") if key in STORYARC_NAMES else key
+                known_arcs[key].display("pt-BR") if key in known_arcs else key
                 for key in events
             )
             warnings.append(
@@ -1078,6 +1077,91 @@ def _vocabulary_errors(
     return errors
 
 
+def _is_http_url(value: str) -> bool:
+    """True for an absolute http(s) URL."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(str(value or "").strip())
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+def _story_arc_errors(meta: dict, languages: tuple) -> list[str]:
+    """Validate the open story-arc vocabulary.
+
+    A known arc keeps the canonical display for the library language and its
+    stable ID. A new arc is accepted when the artifact records the published
+    name and a source URL; its ID is the slug of that name. A name close to a
+    known arc produces a warning, never an error.
+    """
+    errors: list[str] = []
+    value = _s(meta, "story_arc").strip()
+    stored = _s(meta, "story_arc_id").strip()
+    source = _s(meta, "story_arc_source").strip()
+    library = languages[0] if languages else "en-US"
+    edition = languages[1] if len(languages) > 1 else library
+
+    if not value:
+        if stored:
+            errors.append(
+                "metadata.story_arc_id is filled but metadata.story_arc is empty. "
+                "Fill both or clear both."
+            )
+        return errors
+
+    index = vocabulary.load_index()
+    known = vocabulary.story_arc_lookup(value, index)
+    expected = known.id if known else vocabulary.slugify(value)
+
+    if known:
+        canonical = known.display(library, edition)
+        accepted = {known.display(tag, edition) for tag in languages} | {known.id}
+        if value not in accepted:
+            if value.casefold() == canonical.casefold():
+                errors.append(
+                    f"metadata.story_arc has a non-canonical spelling: '{value}'. "
+                    f"Use exactly '{canonical}' (stable ID '{known.id}')."
+                )
+            else:
+                errors.append(
+                    f"metadata.story_arc is an alias or a name from another language: "
+                    f"'{value}'. Use the {library} value '{canonical}' "
+                    f"(stable ID '{known.id}')."
+                )
+            return errors
+    else:
+        if not source:
+            errors.append(
+                f"metadata.story_arc '{value}' is not a known arc. A new story arc "
+                "needs metadata.story_arc_source with the URL that confirms it. "
+                "If it is not a multi-series event, leave story_arc empty and "
+                "record the name in notes."
+            )
+        matches = vocabulary.near_matches(value, index)
+        if matches:
+            shown = ", ".join(f"'{name}' ({entry_id})" for entry_id, name, _ in matches)
+            _schema_warning(
+                f"metadata.story_arc '{value}' is close to a known arc: {shown}. "
+                "Use the existing name and ID if this is the same event."
+            )
+
+    if stored and stored != expected:
+        errors.append(
+            f"metadata.story_arc_id is '{stored}' but metadata.story_arc "
+            f"'{value}' resolves to '{expected}'. Use the matching ID."
+        )
+    elif not stored:
+        errors.append(
+            f"metadata.story_arc_id is empty. Use '{expected}' for "
+            f"metadata.story_arc '{value}'."
+        )
+
+    if source and not _is_http_url(source):
+        errors.append(
+            f"metadata.story_arc_source is not an http(s) URL: '{source}'."
+        )
+    return errors
+
+
 def _validate(data: dict, language: str | None = None) -> list[str]:
     data = normalize_research(data, warn=_schema_warning)
     errors = []
@@ -1161,15 +1245,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             f"Valores aceitos: {sorted(VALID_FORMATS)}"
         )
 
-    errors.extend(_vocabulary_errors(
-        meta, "story_arc", "story_arc_id",
-        STORYARC_IDS, STORYARC_NAMES, STORYARC_ALIASES_BY_ID,
-        vocabulary_languages, "STORYARC_EVENTS",
-        hint=(
-            "Only events spanning two or more series belong here; otherwise "
-            "leave story_arc empty and record the arc in notes."
-        ),
-    ))
+    errors.extend(_story_arc_errors(meta, vocabulary_languages))
 
     gtin = _s(meta, "gtin")
     if gtin:
@@ -1282,8 +1358,8 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         if bad_event_tags:
             errors.append(
                 f"metadata.tags contém nome de evento/história: "
-                f"{bad_event_tags}. Eventos vão em metadata.story_arc (registro "
-                "STORYARC_EVENTS) e histórias em metadata.title — tags só "
+                f"{bad_event_tags}. Eventos vão em metadata.story_arc (vocabulário "
+                "de arcos) e histórias em metadata.title — tags só "
                 "entidades pesquisáveis (personagens, equipes, locais, "
                 "organizações, conceitos; nunca eras: era é series_group)."
             )

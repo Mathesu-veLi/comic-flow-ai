@@ -25,47 +25,14 @@
   },
   "gtin": {
     "preferred": "ean13",
-    "accept": ["ean13", "upca"],
-    "reject": ["isbn10"],
+    "accept": [
+      "ean13",
+      "upca"
+    ],
+    "reject": [
+      "isbn10"
+    ],
     "note": "EAN-13 (13 digits) or UPC-A (12 digits). ISBN-10 is not accepted."
-  },
-  "story_arcs": {
-    "zero_hour": "Hora Zero",
-    "crisis_on_infinite_earths": "Crise nas Infinitas Terras",
-    "armageddon_2001": "Armageddon 2001",
-    "no_mans_land": "Terra de Ninguém",
-    "contagion": "Contágio",
-    "legacy": "O Legado do Demônio",
-    "reign_of_the_supermen": "Reino dos Supermen",
-    "genesis": "Genesis",
-    "day_of_judgment": "Day of Judgment",
-    "jokers_last_laugh": "Joker's Last Laugh",
-    "black_circle_urban_knights": "Black Circle: Urban Knights",
-    "justice_league_breakdowns": "Justice League: Breakdowns",
-    "gorilla_warfare": "Gorilla Warfare",
-    "capital_punishment": "Capital Punishment",
-    "siege_of_the_zi_charam": "The Siege of the Zi Charam",
-    "underworld_unleashed": "Underworld Unleashed",
-    "final_night": "The Final Night",
-    "hard_traveling_heroes": "Hard-Traveling Heroes: The Next Generation",
-    "dcu_trinity": "DCU: Trinity",
-    "night_of_the_monster_men": "A Noite dos Homens-Monstro",
-    "gotham_resistance": "Resistência Gotham",
-    "year_of_the_villain": "Ano do Vilão",
-    "fear_state": "Estado de Medo",
-    "worlds_finest_children": "Os Melhores Filhos do Mundo",
-    "knight_terrors": "Terrores dos Cavaleiros"
-  },
-  "series_groups": {
-    "pre_crisis": "Pré-Crise",
-    "post_crisis": "Pós-Crise",
-    "new_52": "Os Novos 52",
-    "rebirth": "Renascimento",
-    "infinite_frontier": "Fronteira Infinita",
-    "dawn_of_dc": "Dawn of DC",
-    "dc_all_in": "DC All In",
-    "dc_all_in_absolute": "DC All In, Absolute Universe",
-    "elseworlds": "Elseworlds / Black Label"
   },
   "skip_page_markers": [
     "expediente",

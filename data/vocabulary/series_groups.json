@@ -1,0 +1,121 @@
+{
+  "pre_crisis": {
+    "names": {
+      "pt-BR": "Pré-Crise",
+      "en-US": "Pre-Crisis",
+      "de-DE": "Pre-Crisis"
+    },
+    "aliases": [
+      "pré-crise",
+      "pre-crisis",
+      "pré crise",
+      "pre crisis"
+    ],
+    "period": "before Crisis on Infinite Earths (pre-1986)"
+  },
+  "post_crisis": {
+    "names": {
+      "pt-BR": "Pós-Crise",
+      "en-US": "Post-Crisis",
+      "de-DE": "Post-Crisis"
+    },
+    "aliases": [
+      "pós-crise",
+      "post-crisis",
+      "pós crise",
+      "post crisis"
+    ],
+    "period": "1986-2011"
+  },
+  "new_52": {
+    "names": {
+      "pt-BR": "Os Novos 52",
+      "en-US": "The New 52",
+      "de-DE": "The New 52"
+    },
+    "aliases": [
+      "os novos 52",
+      "novos 52",
+      "the new 52",
+      "new 52"
+    ],
+    "period": "2011-2016"
+  },
+  "rebirth": {
+    "names": {
+      "pt-BR": "Renascimento",
+      "en-US": "DC Rebirth",
+      "de-DE": "Rebirth"
+    },
+    "aliases": [
+      "renascimento",
+      "dc rebirth",
+      "rebirth"
+    ],
+    "period": "2016-2021"
+  },
+  "infinite_frontier": {
+    "names": {
+      "pt-BR": "Fronteira Infinita",
+      "en-US": "Infinite Frontier",
+      "de-DE": "Infinite Frontier"
+    },
+    "aliases": [
+      "fronteira infinita",
+      "infinite frontier"
+    ],
+    "period": "2021-2023"
+  },
+  "dawn_of_dc": {
+    "names": {
+      "pt-BR": "Dawn of DC",
+      "en-US": "Dawn of DC",
+      "de-DE": "Dawn of DC"
+    },
+    "aliases": [
+      "dawn of dc",
+      "alvorecer dc"
+    ],
+    "period": "2023-2024"
+  },
+  "dc_all_in": {
+    "names": {
+      "pt-BR": "DC All In",
+      "en-US": "DC All In",
+      "de-DE": "DC All In"
+    },
+    "aliases": [
+      "dc all in",
+      "dc all-in",
+      "all in"
+    ],
+    "period": "2024-"
+  },
+  "dc_all_in_absolute": {
+    "names": {
+      "pt-BR": "DC All In, Absolute Universe",
+      "en-US": "DC All In, Absolute Universe",
+      "de-DE": "DC All In, Absolute Universe"
+    },
+    "aliases": [
+      "dc all in, absolute universe",
+      "dc all-in, absolute universe",
+      "dc all in absolute universe",
+      "absolute universe"
+    ],
+    "period": "Absolute Universe line (2024-)"
+  },
+  "elseworlds": {
+    "names": {
+      "pt-BR": "Elseworlds / Black Label",
+      "en-US": "Elseworlds / Black Label",
+      "de-DE": "Elseworlds / Black Label"
+    },
+    "aliases": [
+      "elseworlds / black label",
+      "elseworlds",
+      "black label"
+    ],
+    "period": "outside continuity"
+  }
+}

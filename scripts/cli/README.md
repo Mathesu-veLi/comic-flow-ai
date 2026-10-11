@@ -58,6 +58,7 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 | `research_cache.sh set <serie> "series_info"` | Store the stable series fields (JSON on stdin). |
 | `research_cache.sh list` | List all cached keys. |
 | `create_json.sh [--format <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
+| `vocabulary.sh lookup "<name>"` · `eras` · `index` | Vocabulary query. `lookup` prints the stable ID and canonical display for a known arc, or the slug and suggestions for a new one; `eras` prints the closed era list; `index` rebuilds `DATA_DIR/vocabulary/story_arcs.index.json` from research artifacts and the library (read-only). |
 | `validate_json.sh <slug>.json` | Validate one research artifact. Exit 0 = OK. |
 | `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`file` vs `INPUT_DIR`, empty `metadata.story_arc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERROR]` ⇒ exit 1, `[WARN]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
 | `validate_json.sh --batch <dir>` | Validate all JSONs in a directory at once. |

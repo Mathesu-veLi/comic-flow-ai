@@ -34,7 +34,7 @@ Load the skill `issue-research` and follow it: one `read` of the packet (it has 
 
 ## Vocabularies and sources
 - `metadata.series_group` + `metadata.series_group_id` and `metadata.story_arc` + `metadata.story_arc_id` are always written as a pair: the display name for `LIBRARY_LANGUAGE` and the matching stable ID.
-- Accepted IDs and localized names live in `locales/<tag>.json` → `series_groups` / `story_arcs`; the same registry is in `scripts/constants.py`. Never invent an event or era.
+- Eras are a closed list: `./scripts/cli/vocabulary.sh eras`. Story arcs are open: `./scripts/cli/vocabulary.sh lookup "<name>"` returns the stable ID and canonical display for a known arc; a new arc needs a published name, its slug and `story_arc_source`. Never invent an event or era.
 - Research sources by edition language:
   - en-US: dc.fandom.com, dc.com, comicvine.gamespot.com, comics.org.
   - pt-BR: guiadosquadrinhos.com, dc.fandom.com (including `/pt-br`), panini.com.br.

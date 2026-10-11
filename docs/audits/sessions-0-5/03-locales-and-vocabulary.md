@@ -12,7 +12,19 @@ publication history.
 
 ## VOC-01 — The vocabulary is a closed list duplicated in Python, three packs and the prompt
 
-**Severity:** P1 (highest design priority) · **Status:** open · **Needs decision D7**
+**Severity:** P1 (highest design priority) · **Status:** fixed · **Decision D7 revised**
+
+**Resolution.** D7 was revised after the first proposal was rejected: a manually
+maintained JSON master list does not scale to hundreds of arcs. Eras stay closed
+(`data/vocabulary/series_groups.json`); story arcs are open
+(`data/vocabulary/story_arc_aliases.json` is only an optional alias overlay). A
+research artifact introduces a new arc with a published name, a slug and
+`metadata.story_arc_source`; `DATA_DIR/vocabulary/story_arcs.index.json` is derived
+from artifacts and the library and is never edited by hand. `scripts/vocabulary.py`
+and `scripts/cli/vocabulary.sh` implement `lookup`, `eras`, `index`, `add` and
+`check`. Locale packs no longer carry `story_arcs`/`series_groups` (the era map is
+derived by `locales.load_locale()`), and the skill/agents contain no enumerated
+vocabulary.
 
 ### Evidence
 
@@ -90,6 +102,10 @@ The design assumes the vocabulary is small and stable. Neither is true:
 - **Growth:** the cost is paid on every issue, forever, and increases with the library.
 
 ### Proposed fix
+
+> Superseded by the revised D7 resolution at the top. The original proposal kept story
+> arcs in a closed tracked list; the accepted design keeps only an optional alias overlay
+> and derives the index from artifacts and the library.
 
 **1. One tracked data file per vocabulary — no Python edit to add an entry.**
 
@@ -173,7 +189,8 @@ and no name list.
 
 ## LOC-01 — `worlds_finest_children` is Portuguese in the English and German packs
 
-**Severity:** P1 · **Status:** open · **Needs decision D4**
+**Severity:** P1 · **Status:** fixed (D4) · the packs no longer carry story-arc names;
+the single entry lives in `data/vocabulary/story_arc_aliases.json`
 
 **Evidence**
 
@@ -294,7 +311,8 @@ skill. Leave the examples in Portuguese only where they illustrate pt-BR data.
 
 ## LOC-04 — Vocabulary display falls back to `pt-BR` for every language
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed (display fallback is requested language → library
+language → `en-US` → stable ID)
 
 **Evidence**
 

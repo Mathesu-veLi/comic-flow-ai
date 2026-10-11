@@ -1,0 +1,542 @@
+"""
+vocabulary.py — closed publishing eras and an open story-arc vocabulary.
+
+Eras (`series_group`) are publisher taxonomy: a small, closed list in
+`data/vocabulary/series_groups.json`.
+
+Story arcs are open. The only tracked story-arc data is an optional alias
+overlay, `data/vocabulary/story_arc_aliases.json`, used to recognise known
+cross-language names and keep their stable IDs. A new arc does not require an
+edit here: a validated research artifact may introduce it when it carries the
+published name and a source URL. Its stable ID is a slug of that name.
+
+An index derived from research artifacts and the existing library
+(`DATA_DIR/vocabulary/story_arcs.index.json`) supplies lookup and near-duplicate
+warnings. It is generated, never edited by hand.
+
+CLI:
+    python3 scripts/vocabulary.py lookup "<name>"
+    python3 scripts/vocabulary.py eras
+    python3 scripts/vocabulary.py index
+    python3 scripts/vocabulary.py add <id> --name pt-BR="..." --alias "..."
+    python3 scripts/vocabulary.py check
+"""
+
+import argparse
+import difflib
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+import unicodedata
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from functools import lru_cache
+from xml.etree import ElementTree
+
+VOCABULARY_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "vocabulary"
+)
+SERIES_GROUPS_FILE = os.path.join(VOCABULARY_DIR, "series_groups.json")
+STORY_ARC_ALIASES_FILE = os.path.join(VOCABULARY_DIR, "story_arc_aliases.json")
+
+INDEX_VERSION = 1
+NEAR_MATCH_RATIO = 0.86
+
+
+class VocabularyError(RuntimeError):
+    """A tracked vocabulary file is missing, unreadable or malformed."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One vocabulary entry: a stable ID, localized names and recognition aliases."""
+
+    id: str
+    names: dict
+    aliases: tuple = ()
+
+    def display(self, language: str = "", fallback_language: str = "") -> str:
+        """Display name for `language`, then `fallback_language`, then English.
+
+        The last resort is the stable ID, never another language's display name.
+        """
+        for tag in (language, fallback_language, "en-US"):
+            name = (self.names or {}).get(tag)
+            if name:
+                return str(name)
+        return self.id
+
+
+def _read_json(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except FileNotFoundError as exc:
+        raise VocabularyError(f"missing vocabulary file: {path}") from exc
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VocabularyError(f"unreadable vocabulary file: {path} ({exc})") from exc
+    if not isinstance(data, dict):
+        raise VocabularyError(f"vocabulary file must be a JSON object: {path}")
+    return data
+
+
+def _entries(path: str, kind: str) -> dict:
+    raw = _read_json(path)
+    out: dict = {}
+    for entry_id, spec in raw.items():
+        if not isinstance(spec, dict):
+            raise VocabularyError(f"{path}: entry {entry_id!r} must be an object")
+        names = spec.get("names")
+        if not isinstance(names, dict) or not names:
+            raise VocabularyError(f"{path}: entry {entry_id!r} needs a non-empty names object")
+        aliases = spec.get("aliases") or []
+        if not isinstance(aliases, list):
+            raise VocabularyError(f"{path}: entry {entry_id!r} aliases must be a list")
+        out[str(entry_id)] = Entry(
+            id=str(entry_id),
+            names={str(tag): str(name) for tag, name in names.items() if name},
+            aliases=tuple(str(alias) for alias in aliases if str(alias).strip()),
+        )
+    if not out:
+        raise VocabularyError(f"{path}: the {kind} vocabulary is empty")
+    return out
+
+
+@lru_cache(maxsize=1)
+def load_series_groups() -> dict:
+    """Closed era vocabulary, stable ID -> Entry."""
+    return _entries(SERIES_GROUPS_FILE, "series group")
+
+
+@lru_cache(maxsize=1)
+def load_story_arc_aliases() -> dict:
+    """Optional story-arc alias overlay, stable ID -> Entry."""
+    return _entries(STORY_ARC_ALIASES_FILE, "story arc alias")
+
+
+def normalize(value: str) -> str:
+    """Canonical comparison form: NFC, single spaces, trimmed."""
+    return " ".join(unicodedata.normalize("NFC", str(value or "")).split())
+
+
+def fold(value: str) -> str:
+    """Case-insensitive comparison form."""
+    return normalize(value).casefold()
+
+
+def slugify(value: str) -> str:
+    """Stable, language-neutral ID from a display name.
+
+    Accents are removed, punctuation becomes `_`, and non-Latin names fall back
+    to a short deterministic hash so the ID stays stable and non-empty.
+    """
+    text = unicodedata.normalize("NFKD", normalize(value))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = text.casefold()
+    text = re.sub(r"['’`]", "", text)
+    text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    if text:
+        return text
+    digest = hashlib.sha1(normalize(value).encode("utf-8")).hexdigest()[:8]
+    return f"arc_{digest}"
+
+
+def _find(entries: dict, value: str) -> Entry | None:
+    text = normalize(value)
+    if not text:
+        return None
+    folded = text.casefold()
+    for entry in entries.values():
+        if text == entry.id:
+            return entry
+    for entry in entries.values():
+        for name in entry.names.values():
+            if text == name or folded == name.casefold():
+                return entry
+        for alias in entry.aliases:
+            if text == alias or folded == alias.casefold():
+                return entry
+    return None
+
+
+def series_group_id(value: str) -> str | None:
+    """Stable SeriesGroup ID for an ID, display name or alias; None when unknown."""
+    entry = _find(load_series_groups(), value)
+    return entry.id if entry else None
+
+
+def series_group_name(entry_id: str, language: str) -> str:
+    """Display name of a SeriesGroup ID in `language` (never another language)."""
+    entry = load_series_groups().get(entry_id)
+    return entry.display(language) if entry else entry_id
+
+
+def story_arc_lookup(value: str, index: dict | None = None) -> Entry | None:
+    """Known story arc for an ID, name or alias (overlay first, then index)."""
+    entry = _find(load_story_arc_aliases(), value)
+    if entry is not None:
+        return entry
+    if index:
+        return _find(_index_entries(index), value)
+    return None
+
+
+def story_arc_id(value: str, index: dict | None = None) -> str | None:
+    """Stable ID for a story arc; unknown names get a slug, empty stays None."""
+    text = normalize(value)
+    if not text:
+        return None
+    entry = story_arc_lookup(text, index)
+    return entry.id if entry else slugify(text)
+
+
+def story_arc_name(entry_id: str, language: str) -> str:
+    """Display name of a known StoryArc ID in `language`, else the stable ID."""
+    entry = load_story_arc_aliases().get(entry_id)
+    return entry.display(language) if entry else entry_id
+
+
+def known_story_arc_terms() -> set:
+    """Folded names and aliases of the tracked story-arc overlay."""
+    terms: set = set()
+    for entry in load_story_arc_aliases().values():
+        terms.add(fold(entry.id))
+        terms.update(fold(name) for name in entry.names.values())
+        terms.update(fold(alias) for alias in entry.aliases)
+    return terms
+
+
+def _index_entries(index: dict) -> dict:
+    """Entry objects from an index document."""
+    out: dict = {}
+    for entry_id, spec in (index.get("entries") or {}).items():
+        names = spec.get("names") or {}
+        first = {}
+        for tag, values in names.items():
+            if isinstance(values, list) and values:
+                first[str(tag)] = str(values[0])
+            elif isinstance(values, str) and values:
+                first[str(tag)] = values
+        aliases = [str(value) for values in names.values() if isinstance(values, list)
+                   for value in values]
+        out[str(entry_id)] = Entry(id=str(entry_id), names=first, aliases=tuple(aliases))
+    return out
+
+
+def default_index_path() -> str:
+    """Generated index path under the configured DATA_DIR."""
+    import config
+
+    return os.path.join(getattr(config, "DATA_DIR", ""), "vocabulary",
+                        "story_arcs.index.json")
+
+
+def load_index(path: str = "") -> dict:
+    """Load a generated index; a missing or unreadable file is empty."""
+    target = path or default_index_path()
+    try:
+        with open(target, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {"version": INDEX_VERSION, "entries": {}}
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), dict):
+        return {"version": INDEX_VERSION, "entries": {}}
+    return data
+
+
+def save_index(index: dict, path: str = "") -> str:
+    """Write the generated index, creating its directory."""
+    target = path or default_index_path()
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as fh:
+        json.dump(index, fh, ensure_ascii=False, indent=2, sort_keys=True)
+        fh.write("\n")
+    return target
+
+
+def _add_to_index(index: dict, entry_id: str, name: str, language: str,
+                  source: str, origin: str) -> None:
+    if not entry_id or not name:
+        return
+    entries = index.setdefault("entries", {})
+    spec = entries.setdefault(
+        entry_id, {"names": {}, "sources": [], "origins": [], "count": 0}
+    )
+    names = spec.setdefault("names", {})
+    tag = language or ""
+    values = names.setdefault(tag, [])
+    if name not in values:
+        values.append(name)
+    if source and source not in spec["sources"]:
+        spec["sources"].append(source)
+    if origin not in spec["origins"]:
+        spec["origins"].append(origin)
+    spec["count"] = int(spec.get("count") or 0) + 1
+
+
+def _comicinfo_story_arc(path: str) -> str:
+    """`StoryArc` from a CBZ's ComicInfo.xml, or "" when absent/unreadable."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            raw = archive.read("ComicInfo.xml")
+    except (KeyError, OSError, zipfile.BadZipFile):
+        return ""
+    try:
+        root = ElementTree.fromstring(raw)
+    except ElementTree.ParseError:
+        return ""
+    node = root.find("StoryArc")
+    return (node.text or "").strip() if node is not None else ""
+
+
+def build_index(research_dir: str, library_dir: str = "", warn=None) -> dict:
+    """Derive the story-arc index from research artifacts and the library.
+
+    The library is read-only: CBZs are opened, never written. Unreadable
+    artifacts and archives are reported through `warn` and skipped.
+    """
+    from scripts.schema import normalize_research
+
+    index = {"version": INDEX_VERSION,
+             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "entries": {}}
+
+    for path in sorted(glob.glob(os.path.join(research_dir or "", "*.json"))):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            if warn:
+                warn(f"{os.path.basename(path)}: unreadable research artifact ({exc})")
+            continue
+        if not isinstance(data, dict):
+            continue
+        data = normalize_research(data, warn=None)
+        meta = data.get("metadata") or {}
+        if not isinstance(meta, dict):
+            continue
+        name = str(meta.get("story_arc") or "").strip()
+        if not name:
+            continue
+        known = story_arc_lookup(name)
+        entry_id = str(meta.get("story_arc_id") or "").strip()
+        if known:
+            entry_id = known.id
+            display = known.display(str(meta.get("language") or ""))
+            name = display or name
+        elif not entry_id:
+            entry_id = slugify(name)
+        _add_to_index(index, entry_id, name, str(meta.get("language") or ""),
+                      str(meta.get("story_arc_source") or "").strip(), "research")
+
+    if library_dir and os.path.isdir(library_dir):
+        for root, _dirs, files in os.walk(library_dir):
+            for filename in sorted(files):
+                if not filename.lower().endswith(".cbz"):
+                    continue
+                name = _comicinfo_story_arc(os.path.join(root, filename))
+                if not name:
+                    continue
+                known = story_arc_lookup(name, index)
+                entry_id = known.id if known else slugify(name)
+                _add_to_index(index, entry_id, name, "", "", "library")
+
+    return index
+
+
+def near_matches(value: str, index: dict | None = None, limit: int = 3) -> list:
+    """Closest known story-arc names for a candidate (ID, name, ratio)."""
+    text = normalize(value)
+    if not text:
+        return []
+    candidates: dict = {}
+    for entry in load_story_arc_aliases().values():
+        for name in entry.names.values():
+            candidates.setdefault(name, entry.id)
+        for alias in entry.aliases:
+            candidates.setdefault(alias, entry.id)
+    if index:
+        for entry_id, spec in (index.get("entries") or {}).items():
+            for values in (spec.get("names") or {}).values():
+                if isinstance(values, list):
+                    for name in values:
+                        candidates.setdefault(str(name), entry_id)
+    folded = text.casefold()
+    scored = []
+    for name, entry_id in candidates.items():
+        if name.casefold() == folded:
+            continue
+        ratio = difflib.SequenceMatcher(None, folded, name.casefold()).ratio()
+        if ratio >= NEAR_MATCH_RATIO:
+            scored.append((entry_id, name, ratio))
+    scored.sort(key=lambda item: (-item[2], item[0], item[1]))
+    return scored[:limit]
+
+
+def validate_data_files(languages: tuple) -> list[str]:
+    """Completeness errors for the tracked vocabulary files.
+
+    Every entry needs a name (or an explicit `null`) for every supported
+    language. `null` means "no localized name verified"; the display falls back
+    to English and then to the stable ID, never to another language.
+    """
+    errors: list[str] = []
+    for path, entries in ((SERIES_GROUPS_FILE, load_series_groups()),
+                          (STORY_ARC_ALIASES_FILE, load_story_arc_aliases())):
+        raw = _read_json(path)
+        for entry_id in entries:
+            names = raw.get(entry_id, {}).get("names") or {}
+            for tag in languages:
+                if tag not in names:
+                    errors.append(
+                        f"{os.path.relpath(path)}: entry {entry_id!r} has no "
+                        f"{tag!r} name (use null when no localized name is verified)"
+                    )
+    return errors
+
+
+def _emit(payload) -> None:
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+def cmd_lookup(args) -> int:
+    entry = story_arc_lookup(args.name)
+    index: dict = {"version": INDEX_VERSION, "entries": {}}
+    if entry is None:
+        try:
+            index = load_index(args.index)
+        except Exception:
+            index = {"version": INDEX_VERSION, "entries": {}}
+        entry = story_arc_lookup(args.name, index)
+    if entry is None:
+        _emit({"known": False, "id": None, "name": args.name,
+               "slug": slugify(args.name),
+               "suggestions": [name for _id, name, _ratio in near_matches(args.name, index)]})
+        return 1
+    _emit({"known": True, "id": entry.id, "name": entry.display(args.language),
+           "names": entry.names, "aliases": list(entry.aliases),
+           "suggestions": []})
+    return 0
+
+
+def cmd_eras(args) -> int:
+    raw = _read_json(SERIES_GROUPS_FILE)
+    _emit([
+        {"id": entry.id, "name": entry.display(args.language), "names": entry.names,
+         "aliases": list(entry.aliases), "period": raw.get(entry.id, {}).get("period", "")}
+        for entry in load_series_groups().values()
+    ])
+    return 0
+
+
+def cmd_index(args) -> int:
+    import config
+    from scripts import config_compat
+
+    index = build_index(config_compat.cache_research(),
+                        getattr(config, "LIBRARY_DIR", ""),
+                        warn=lambda message: print(f"[WARN] {message}", file=sys.stderr))
+    path = save_index(index, args.index)
+    print(f"{len(index['entries'])} story arc(s) indexed in {path}")
+    return 0
+
+
+def cmd_add(args) -> int:
+    path = args.file or STORY_ARC_ALIASES_FILE
+    data = _read_json(path)
+    entry_id = slugify(args.id) if args.id else ""
+    if not entry_id:
+        print("vocabulary add: --id is required", file=sys.stderr)
+        return 1
+    if not args.name and entry_id not in data:
+        print("vocabulary add: --name LANG=VALUE is required for a new entry",
+              file=sys.stderr)
+        return 1
+    spec = data.setdefault(entry_id, {"names": {}, "aliases": []})
+    for item in args.name or []:
+        if "=" not in item:
+            print(f"vocabulary add: --name expects LANG=VALUE, got {item!r}",
+                  file=sys.stderr)
+            return 1
+        tag, value = item.split("=", 1)
+        spec.setdefault("names", {})[tag] = value
+    for alias in args.alias or []:
+        spec.setdefault("aliases", [])
+        if alias not in spec["aliases"]:
+            spec["aliases"].append(alias)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2, sort_keys=True)
+        fh.write("\n")
+    load_story_arc_aliases.cache_clear()
+    print(f"{entry_id} written to {os.path.relpath(path)}")
+    return 0
+
+
+def cmd_check(args) -> int:
+    from scripts import config_compat
+
+    errors = validate_data_files(config_compat.supported_languages())
+    for error in errors:
+        print(f"[ERROR] {error}", file=sys.stderr)
+    if errors:
+        return 1
+    print(f"vocabulary OK ({len(load_series_groups())} eras, "
+          f"{len(load_story_arc_aliases())} known story arcs)")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Closed eras and open story-arc vocabulary.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_lookup = sub.add_parser("lookup", help="Resolve a story-arc name, alias or ID")
+    p_lookup.add_argument("name")
+    p_lookup.add_argument("--language", default="", help="Display language (default: LIBRARY_LANGUAGE)")
+    p_lookup.add_argument("--index", default="", help="Generated index path")
+    p_lookup.set_defaults(func=cmd_lookup)
+
+    p_eras = sub.add_parser("eras", help="Print the closed era vocabulary")
+    p_eras.add_argument("--language", default="", help="Display language (default: LIBRARY_LANGUAGE)")
+    p_eras.set_defaults(func=cmd_eras)
+
+    p_index = sub.add_parser("index", help="Rebuild the derived story-arc index")
+    p_index.add_argument("--index", default="", help="Output path (default: DATA_DIR/vocabulary)")
+    p_index.set_defaults(func=cmd_index)
+
+    p_add = sub.add_parser("add", help="Add or extend an entry in the alias overlay")
+    p_add.add_argument("id", nargs="?", default="")
+    p_add.add_argument("--id", dest="id_opt", default="")
+    p_add.add_argument("--name", action="append", metavar="LANG=VALUE")
+    p_add.add_argument("--alias", action="append")
+    p_add.add_argument("--file", default="", help="Overlay path (default: tracked file)")
+    p_add.set_defaults(func=cmd_add)
+
+    p_check = sub.add_parser("check", help="Validate the tracked vocabulary files")
+    p_check.set_defaults(func=cmd_check)
+
+    args = parser.parse_args()
+    if getattr(args, "id_opt", ""):
+        args.id = args.id_opt
+    if getattr(args, "language", "") == "":
+        try:
+            from scripts import config_compat
+
+            args.language = config_compat.library_language()
+        except Exception:
+            args.language = "en-US"
+    try:
+        return args.func(args)
+    except VocabularyError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
