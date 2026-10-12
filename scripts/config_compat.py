@@ -83,16 +83,26 @@ def library_language() -> str:
     )
 
 
+METADATA_MODES = ("library", "edition")
+
+
 def metadata_mode() -> str:
     """Metadata language mode: "library" (default) or "edition"."""
     value = getattr(_cfg(), "METADATA_MODE", "")
-    if value:
-        return value
-    _warn_once(
-        "metadata_mode",
-        f"METADATA_MODE is not set in config.py — reading it as {DEFAULT_METADATA_MODE!r}.",
-    )
-    return DEFAULT_METADATA_MODE
+    if not value:
+        _warn_once(
+            "metadata_mode",
+            f"METADATA_MODE is not set in config.py — reading it as "
+            f"{DEFAULT_METADATA_MODE!r}.",
+        )
+        return DEFAULT_METADATA_MODE
+    text = str(value).strip().lower()
+    if text not in METADATA_MODES:
+        raise ConfigError(
+            f"METADATA_MODE {value!r} is invalid. Use 'library' (metadata in "
+            "LIBRARY_LANGUAGE) or 'edition' (metadata in metadata.language)."
+        )
+    return text
 
 
 def cache_languages() -> str:

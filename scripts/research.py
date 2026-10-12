@@ -965,6 +965,55 @@ def _mojibake_errors(meta: dict, data: dict) -> list[str]:
     return errors
 
 
+def expected_metadata_language(meta: dict, edition_language: str | None = None) -> str:
+    """Language the free-text fields must be written in.
+
+    `library` (default) uses `LIBRARY_LANGUAGE`; `edition` uses the confirmed
+    edition language. The edition language must never be guessed here: when the
+    mode is `edition` and the field is empty, the caller's existing
+    `metadata.language` validation reports it.
+    """
+    if config_compat.metadata_mode() == "edition":
+        return str(edition_language or _s(meta, "language") or "").strip()
+    return config_compat.library_language()
+
+
+def free_text_language(meta: dict) -> str | None:
+    """Best supported language of the free-text fields, or None when unclear.
+
+    Short or mixed text is not judged: the check needs enough letters and a
+    clear margin, so a proper noun or a bilingual tag list never produces a
+    false error. An unsupported top language also returns None.
+    """
+    text = " ".join(
+        _s(meta, field)
+        for field in ("title", "summary", "characters", "tags", "mainchar")
+    )
+    letters = len(re.findall(r"[^\W\d_]", text, re.UNICODE))
+    if letters < 60:
+        return None
+    try:
+        import langid
+    except ImportError:
+        return None
+    try:
+        ranking = langid.rank(text)
+    except Exception: # noqa: BLE001
+        return None
+    if not ranking:
+        return None
+    mapping = locales.langid_map()
+    supported = [(code, float(score)) for code, score in ranking if code in mapping]
+    if not supported or ranking[0][0] not in mapping:
+        return None
+    best_code, best_score = supported[0]
+    if len(supported) > 1:
+        margin = (best_score - supported[1][1]) / max(1, letters)
+        if margin < 0.10:
+            return None
+    return mapping[best_code]
+
+
 def _locale_for(meta: dict, language: str | None) -> dict:
     """Locale pack for validation: explicit tag, stored edition language, library.
 
@@ -1195,6 +1244,22 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             "metadata.language is empty. The edition language is required; "
             "run `research.py set-language --lang <tag>` or pass --language "
             "once the edition language is confirmed."
+        )
+
+    expected_text_language = expected_metadata_language(meta, lang)
+    actual_text_language = free_text_language(meta)
+    if (
+        expected_text_language
+        and actual_text_language
+        and actual_text_language != expected_text_language
+    ):
+        mode = config_compat.metadata_mode()
+        errors.append(
+            f"metadata free text is written in {actual_text_language}, but "
+            f"METADATA_MODE={mode} expects {expected_text_language}. Write "
+            "Title, Summary, Characters, Tags and MainCharacterOrTeam in the "
+            "expected language (series, proper names and identifiers stay as "
+            "published)."
         )
 
     errors.extend(_mojibake_errors(meta, data))

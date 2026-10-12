@@ -111,6 +111,14 @@ def legacy(valid):
 
 
 @pytest.fixture
+def edition_mode(monkeypatch):
+    """Run the validator with METADATA_MODE=edition (free text in the edition language)."""
+    import config
+    monkeypatch.setattr(config, "METADATA_MODE", "edition")
+    return config
+
+
+@pytest.fixture
 def errors():
     from scripts.research import _validate
     return _validate

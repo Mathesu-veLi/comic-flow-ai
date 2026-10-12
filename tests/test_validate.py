@@ -222,15 +222,15 @@ def german(valid):
     return valid
 
 
-def test_en_us_json_is_valid(valid, errors):
+def test_en_us_json_is_valid(valid, errors, edition_mode):
     assert errors(english(valid)) == []
 
 
-def test_de_de_json_is_valid(valid, errors):
+def test_de_de_json_is_valid(valid, errors, edition_mode):
     assert errors(german(valid)) == []
 
 
-def test_de_de_publisher_alias_is_accepted(valid, errors):
+def test_de_de_publisher_alias_is_accepted(valid, errors, edition_mode):
     data = german(valid)
     data["metadata"]["publisher"] = "Panini"
     assert errors(data) == []
@@ -281,3 +281,51 @@ def test_utf8_as_latin1_mojibake_is_flagged(valid, errors):
 def test_replacement_character_is_flagged(valid, errors):
     valid["metadata"]["summary"] = "Dick Grayson enfrenta um inimigo \ufffd nas ruas."
     assert has(errors(valid), "mojibake")
+
+
+EN_BODY = (
+    "Dick Grayson faces an old enemy on the streets of Bludhaven while trying "
+    "to solve a mystery that threatens the whole city."
+)
+
+
+def test_library_mode_flags_english_free_text(valid, errors, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "METADATA_MODE", "library")
+    valid["metadata"].update(
+        title="A Bad Day", summary=EN_BODY, mainchar="Nightwing",
+        characters="Dick Grayson, Barbara Gordon",
+        tags="Dick Grayson, Barbara Gordon, Bludhaven",
+    )
+    assert has(errors(valid), "free text is written in en-US")
+
+
+def test_edition_mode_accepts_english_free_text(valid, errors, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "METADATA_MODE", "edition")
+    valid["metadata"].update(
+        language="en-US", publisher="DC Comics", title="A Bad Day",
+        summary=EN_BODY, mainchar="Nightwing",
+        characters="Dick Grayson, Barbara Gordon",
+        tags="Dick Grayson, Barbara Gordon, Bludhaven",
+    )
+    assert errors(valid) == []
+
+
+def test_edition_mode_flags_portuguese_free_text(valid, errors, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "METADATA_MODE", "edition")
+    valid["metadata"].update(language="en-US", publisher="DC Comics")
+    assert has(errors(valid), "free text is written in pt-BR")
+
+
+def test_invalid_metadata_mode_is_a_config_error(monkeypatch):
+    import config
+    from scripts import config_compat
+
+    monkeypatch.setattr(config, "METADATA_MODE", "mixed")
+    with pytest.raises(config_compat.ConfigError):
+        config_compat.metadata_mode()
