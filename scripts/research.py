@@ -20,7 +20,7 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
-from scripts import config_compat, locales, vocabulary
+from scripts import config_compat, locales, schema, vocabulary
 from scripts.schema import normalize_research
 from scripts.constants import (
     VALID_FORMATS, VALID_STATUS,
@@ -1572,35 +1572,18 @@ def _research_files(root: str) -> list[str]:
     return sorted(glob.glob(os.path.join(root, "*.json")))
 
 
-def cmd_migrate(args):
-    """Rewrite legacy Portuguese keys in every CACHE_RESEARCH JSON.
+def _cover_files(root: str) -> list[str]:
+    import glob
+    return sorted(glob.glob(os.path.join(root, "*.meta.json")))
 
-    Dry run by default; `--apply` writes. Every changed file is copied to a
-    timestamped backup directory under DATA_DIR/backups before it is rewritten.
-    Idempotent: a second run reports zero changes. Never touches the library.
-    """
-    import shutil
-    import time
 
-    root = config_compat.cache_research()
-    dry_run = not getattr(args, "apply", False)
-    library = getattr(config, "LIBRARY_DIR", "")
-    if library and _is_within(root, library):
-        print(
-            f"ERRO: CACHE_RESEARCH is inside LIBRARY_DIR ({root}); refusing to migrate.",
-            file=sys.stderr,
-        )
-        return 1
-    if not os.path.isdir(root):
-        print(f"schema migrate: nothing to do ({root} does not exist)")
-        return 0
-
-    files = _research_files(root)
+def _migration_plan(root: str, files: list[str], normalize) -> tuple[list, list]:
+    """Normalize every file of one cache root, collecting plans and problems."""
     plans: list = []
     problems: list = []
     for path in files:
         if not _is_within(path, root):
-            problems.append(f"{path}: outside CACHE_RESEARCH")
+            problems.append(f"{path}: outside the cache root")
             continue
         try:
             with open(path) as f:
@@ -1611,9 +1594,58 @@ def cmd_migrate(args):
         if not isinstance(data, dict):
             problems.append(f"{os.path.basename(path)}: expected a JSON object at the root")
             continue
-        normalized = normalize_research(data, warn=_schema_warning)
+        normalized = normalize(data)
         if normalized != data:
             plans.append((path, normalized))
+    return plans, problems
+
+
+def _research_normalizer(data: dict) -> dict:
+    return canonicalize_publisher(normalize_research(data, warn=_schema_warning))
+
+
+def cmd_migrate(args):
+    """Rewrite legacy Portuguese keys in the research artifacts and cover sidecars.
+
+    Dry run by default; `--apply` writes. Every changed file is copied to a
+    timestamped backup directory under DATA_DIR/backups before it is rewritten.
+    Idempotent: a second run reports zero changes. Never touches the library.
+    """
+    import shutil
+    import time
+
+    dry_run = not getattr(args, "apply", False)
+    roots = [
+        ("research", config_compat.cache_research(), _research_files, _research_normalizer),
+        ("covers", config_compat.cache_covers(), _cover_files, schema.normalize_cover),
+    ]
+
+    library = getattr(config, "LIBRARY_DIR", "")
+    for label, root, _list_files, _normalize in roots:
+        if library and _is_within(root, library):
+            print(
+                f"ERROR: CACHE_{label.upper()} is inside LIBRARY_DIR ({root}); "
+                "refusing to migrate.",
+                file=sys.stderr,
+            )
+            return 1
+
+    existing = [(label, root, list_files, normalize)
+                for label, root, list_files, normalize in roots
+                if os.path.isdir(root)]
+    if not existing:
+        print("schema migrate: nothing to do (no cache directory exists)")
+        return 0
+
+    scanned: dict[str, int] = {}
+    plans: list = []
+    problems: list = []
+    for label, root, list_files, normalize in existing:
+        files = list_files(root)
+        scanned[label] = len(files)
+        root_plans, root_problems = _migration_plan(root, files, normalize)
+        plans.extend((label, root, path, normalized) for path, normalized in root_plans)
+        problems.extend(f"{label}: {problem}" for problem in root_problems)
 
     if problems:
         print("ERRO: migration aborted — no file was written.", file=sys.stderr)
@@ -1621,33 +1653,35 @@ def cmd_migrate(args):
             print(f"  - {problem}", file=sys.stderr)
         return 1
 
+    def summary(verb: str) -> str:
+        parts = [
+            f"{label} {scanned.get(label, 0)} file(s), "
+            f"{sum(1 for item in plans if item[0] == label)} {verb}"
+            for label, _root, _list_files, _normalize in roots
+        ]
+        return "schema migrate: " + "; ".join(parts)
+
     if dry_run:
-        for path, _normalized in plans:
-            print(f"DRY  {os.path.relpath(path, root)}")
-        print(
-            f"schema migrate: {len(files)} file(s), {len(plans)} need normalization "
-            "(dry run; use --apply)"
-        )
+        for label, root, path, _normalized in plans:
+            print(f"DRY  {label}/{os.path.relpath(path, root)}")
+        print(summary("need normalization") + " (dry run; use --apply)")
         return 0
 
     backup = ""
     if plans:
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        base = getattr(config, "DATA_DIR", os.path.dirname(root))
+        base = getattr(config, "DATA_DIR", os.path.dirname(existing[0][1]))
         backup = _unique_dir(os.path.join(base, "backups", f"schema-{stamp}"))
-        for path, normalized in plans:
+        for label, root, path, normalized in plans:
             relative = os.path.relpath(path, root)
-            target = os.path.join(backup, relative)
+            target = os.path.join(backup, label, relative)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copy2(path, target)
             with open(path, "w") as f:
                 json.dump(normalized, f, ensure_ascii=False, indent=2)
-            print(f"OK   {relative}")
+            print(f"OK   {label}/{relative}")
         print(f"BACKUP: {backup}")
-    print(
-        f"schema migrate: {len(files)} file(s), {len(plans)} rewritten"
-        + (f" (backup {backup})" if backup else "")
-    )
+    print(summary("rewritten") + (f" (backup {backup})" if backup else ""))
     return 0
 
 

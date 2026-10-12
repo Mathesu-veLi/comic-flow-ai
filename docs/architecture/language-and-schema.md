@@ -354,7 +354,21 @@ Failure state stays in `fila_erros.json` (renamed `queue_errors.json`) and is no
 phase. A legacy record is normalized in memory on read; the next write emits the English
 keys.
 
-### 5.4 Files and directories
+### 5.4 Cover sidecar (`CACHE_COVERS/<slug>.meta.json`)
+
+The writer (`batch.py sidecars`) has always emitted the English keys; the migration
+normalizes these legacy spellings for hand-written or third-party sidecars.
+
+| Current key (PT) | New key (EN) | Type and notes |
+|---|---|---|
+| `selo` | `badge` | String. Issue number printed on the cover, without `#`. |
+| `titulo` | `title` | String. Title read from the cover. |
+| `editora` | `publisher` | String. Publisher printed on the cover. |
+| `grupo_scan` | `scan_group` | String. Empty for a retail cover; non-empty marks a scan. |
+| `codigo_barras` | `barcode` | String. EAN-13 or UPC-A digits. |
+| `eh_capa` | `is_cover` | Boolean. `false` means the first image was an ad/splash. |
+
+### 5.5 Files and directories
 
 | Current path | New path | Notes |
 |---|---|---|
@@ -370,7 +384,7 @@ New local path introduced by this contract: `.data/cache/languages/<slug>.json` 
 cache, section 3) and `.data/series/index.json` (series registry, section 4). Both are
 untracked state and may be deleted and regenerated.
 
-### 5.5 Vocabulary
+### 5.6 Vocabulary
 
 Two vocabularies with different lifecycles:
 
@@ -411,12 +425,14 @@ Two vocabularies with different lifecycles:
 - **Migration is opt-in.** A dedicated migration command, added in session 6, is
   dry-run by default and writes only with an explicit `--apply`.
   1. It creates a timestamped backup directory such as
-     `.data/backups/schema-<YYYYMMDD-HHMMSS>/`, preserving relative paths.
-  2. It touches only JSON files under `.data/cache/` (research artifacts and cover
-     sidecars).
+     `.data/backups/schema-<YYYYMMDD-HHMMSS>/`, preserving each root's label
+     (`research/`, `covers/`) and its relative paths.
+  2. It walks both `CACHE_RESEARCH` (`*.json`) and `CACHE_COVERS` (`*.meta.json`) and
+     reports per-root counts. A root inside `LIBRARY_DIR` is refused.
   3. It is idempotent: running it twice yields the same files and a report of zero
      changes.
-  4. It aborts on an unknown shape instead of deleting data.
+  4. It aborts on an unknown shape instead of deleting data; no root is written when
+     any file fails.
 - **Never touched by any migration:** CBZs, `ComicInfo.xml`, series folders,
   `series.json`, existing metadata, `order/`, `.data/fila_erros.json`,
   `.data/lacunas_ignoradas.json` and `.data/logs/lotes.jsonl`. Those are read through the

@@ -59,6 +59,18 @@ QUEUE_STATUS_ALIASES = {
     "convertido": "converted",
 }
 
+# Cover sidecars (`CACHE_COVERS/<slug>.meta.json`). The writer has always used
+# the English keys; the map exists so a hand-written or third-party sidecar is
+# normalized by the same migration command as the research artifacts.
+COVER_ALIASES = {
+    "selo": "badge",
+    "titulo": "title",
+    "editora": "publisher",
+    "grupo_scan": "scan_group",
+    "codigo_barras": "barcode",
+    "eh_capa": "is_cover",
+}
+
 
 def _join(path: str, key: str) -> str:
     return f"{path}.{key}" if path else key
@@ -145,6 +157,11 @@ def normalize_router_result(result, warn: Warn = None):
     if isinstance(error, str):
         out["error"] = ROUTER_ERROR_CODES.get(error, error)
     return out
+
+
+def normalize_cover(data, warn: Warn = None):
+    """Return a cover sidecar with legacy Portuguese keys renamed to English."""
+    return _normalize_value(data, COVER_ALIASES, warn, "")
 
 
 def normalize_queue_status(status: str) -> str:
