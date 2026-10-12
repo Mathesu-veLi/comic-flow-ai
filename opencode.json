@@ -43,7 +43,7 @@
       "model": "opencode/mimo-v2.6-flash-free"
     },
     "issue-researcher": {
-      "description": "Researches ONE comic issue and produces one validated pesquisa.json; runs in parallel, one per file.",
+      "description": "Researches ONE comic issue and produces one validated research artifact (`<slug>.json`); runs in parallel, one per file.",
       "mode": "subagent",
       "model": "opencode/mimo-v2.6-flash-free"
     },
