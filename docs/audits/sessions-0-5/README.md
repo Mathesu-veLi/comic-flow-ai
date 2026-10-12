@@ -4,8 +4,9 @@
 **Tip audited:** `b8f510f`
 **Scope:** the contract `docs/architecture/language-and-schema.md` and the commits that
 implemented sessions 0–5 (`7c9e29d..b8f510f`).
-**Status:** findings only. No fix has been applied, and no file in the user's library was
-read or touched.
+**Status:** findings and resolution. The four P0s, the vocabulary redesign (VOC-01) and
+several P1/P2 items are fixed; the section below records what remains. No file in the
+user's library was read or touched.
 
 ## Verdict
 
@@ -79,6 +80,24 @@ proposed fix and acceptance criteria. Severity means:
 | LANG-06 | P2 | tests | Detection tests only exercise positive, 0–1 `langid` scores |
 | LANG-07 | P2 | detection | `_identify` returns the best *supported* language even when the global top is unsupported |
 
+## Resolution status
+
+**Fixed:** LANG-01, LANG-02, LANG-03, LANG-06, LANG-07, CFG-01, CFG-02, VOC-01,
+LOC-01, LOC-04, SCH-02, DOC-01, D4, D5, D6, D8.
+
+**Open — P1:** LOC-02 (complete labels), SCH-01 (`download_queue` field), SCH-03
+(`METADATA_MODE`), SCH-04 (publisher canonicalization), MIG-01 (cover sidecars),
+LANG-04 (locale skip markers), LANG-05 (pack-driven Tesseract/langid maps), MSG-01
+(validator messages).
+
+**Open — P2:** LOC-03 (Portuguese emitted notes), MIG-02 (contract session number),
+DOC-02 (English README/docs), DOC-03 (stale contract/audit statements).
+
+**Environment:** ENV-01 (Tesseract `eng`/`deu` packs), ENV-02 (venv state).
+
+**Pending:** sessions 6 (series identity), 7 (English docs + `adding-a-language`), 8
+(DC taxonomy pack).
+
 ## What the audit verified as working
 
 - **Schema dual-read / English-write.** Legacy Portuguese keys are accepted and
@@ -115,11 +134,11 @@ proposed fix and acceptance criteria. Severity means:
 | D1 | Should `LIBRARY_LANGUAGE` be required, or default to `en-US` for the public tool? | **Required, no silent default.** `config.example.py` ships `""` and the pipeline refuses to run with a clear message. The owner adds `LIBRARY_LANGUAGE = "pt-BR"` to the local `config.py` once (the agent cannot read or edit it). |
 | D2 | When detection fails, should `metadata.language` / `LanguageISO` stay empty or fall back to `LIBRARY_LANGUAGE`? | **Stay empty and block conversion** until `--language` or a human decision. The current fallback writes a false label. |
 | D3 | `queue_errors.json` or `error_queue.json`? | **`queue_errors.json`** — it is already in the code, the contract and the legacy alias. The earlier prompt's `error_queue.json` was a typo. |
-| D4 | What are the `en-US` and `de-DE` canonical names for `worlds_finest_children`? | Needs a verified source before filling. Until then, keep one name and mark the other languages as aliases, not as translations. |
-| D5 | `de-DE` label for `annual` (`Jahresband` vs `Annual`) and `pt-BR` label for `one_shot` (`Edição única` vs `One-shot`)? | Needs a publisher source (Panini Deutschland / Panini Brasil), not a guess. |
-| D6 | Rename `ordem/` to `order/`? | **Keep deferred.** Reading order is out of scope and the directory is personal data. |
-| D7 | Where should the vocabulary live (VOC-01)? | One tracked JSON per vocabulary, loaded by code; locale packs stop duplicating it. |
-| D8 | Keep `[ERRO]`/`[AVISO]` or rename to `[ERROR]`/`[WARN]`? | Rename in one change that updates the `comic-download` skill and the orchestrator; until then they are a documented exception. |
+| D4 | What are the `en-US` and `de-DE` canonical names for `worlds_finest_children`? | **Resolved:** `World's Finest Sons` (en-US, de-DE); `Os Melhores Filhos do Mundo` (pt-BR). |
+| D5 | `de-DE` label for `annual` (`Jahresband` vs `Annual`) and `pt-BR` label for `one_shot` (`Edição única` vs `One-shot`)? | **Resolved:** `Annual` (en-US, de-DE); `Anual` (pt-BR). No pt-BR one-shot label was invented. |
+| D6 | Rename `ordem/` to `order/`? | **Resolved:** `ordem/` was renamed to `order/`; the contents stay Portuguese and local. |
+| D7 | Where should the vocabulary live (VOC-01)? | **Resolved with a revised design:** eras stay closed in `data/vocabulary/series_groups.json`; story arcs are open with an optional alias overlay and a derived index. A manual master list was rejected. |
+| D8 | Keep `[ERRO]`/`[AVISO]` or rename to `[ERROR]`/`[WARN]`? | **Resolved:** renamed globally, including the `comic-download` skill and the orchestrator. |
 
 ## Environment note
 
