@@ -119,14 +119,28 @@ def test_legacy_error_file_is_read_and_new_errors_go_to_the_english_file(fake_co
     add(fake_config, name)
     with open(download_queue.legacy_errors_path(), "w", encoding="utf-8") as fh:
         json.dump({name: {"motivo": "antigo", "tentativas": 1, "quando": ""}}, fh)
-    assert download_queue.load_errors()[name]["tentativas"] == 1
+    legacy = download_queue.load_errors()[name]
+    assert legacy["attempts"] == 1 and legacy["reason"] == "antigo"
+    assert "motivo" not in legacy and "tentativas" not in legacy
     download_queue.cmd_error(name, "novo")
     assert download_queue.errors_path().endswith(os.path.join(".data", "queue_errors.json"))
     with open(download_queue.errors_path(), encoding="utf-8") as fh:
-        assert json.load(fh)[name]["tentativas"] == 2
-    assert download_queue.load_errors()[name]["tentativas"] == 2     # English file wins once written
+        assert json.load(fh)[name]["attempts"] == 2
+    assert download_queue.load_errors()[name]["attempts"] == 2     # English file wins once written
     with open(download_queue.legacy_errors_path(), encoding="utf-8") as fh:
         assert json.load(fh)[name]["tentativas"] == 1                # legacy file untouched
+
+
+def test_snapshot_emits_the_english_error_field(fake_config):
+    name = "Asa Noturna #001 (2021).cbz"
+    add(fake_config, name)
+    download_queue.cmd_error(name, "badge mismatch")
+
+    item = download_queue.snapshot()[0]
+
+    assert "erro" not in item
+    assert item["error"]["reason"] == "badge mismatch"
+    assert item["error"]["attempts"] == 1
 
 
 def test_legacy_timing_file_is_read_until_the_english_one_exists(fake_config, capsys):

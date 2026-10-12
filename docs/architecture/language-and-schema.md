@@ -341,8 +341,18 @@ that derive them do not change; only the spelling does.
 | `pesquisado` | `researched` | The research artifact is filled and passes validation. |
 | `convertido` | `converted` | The CBZ already exists in the library. |
 
-The queue record's `erro` field becomes `error` under the same dual-read rule. Failure
-state stays in `fila_erros.json` (renamed `queue_errors.json`) and is not a phase.
+The queue record's `erro` field becomes `error` under the same dual-read rule. The nested
+failure object is also English:
+
+| Current key (PT) | New key (EN) | Meaning |
+|---|---|---|
+| `motivo` | `reason` | Failure reason (truncated to 300 characters). |
+| `tentativas` | `attempts` | Number of recorded failures. |
+| `quando` | `when` | Local timestamp of the last failure. |
+
+Failure state stays in `fila_erros.json` (renamed `queue_errors.json`) and is not a
+phase. A legacy record is normalized in memory on read; the next write emits the English
+keys.
 
 ### 5.4 Files and directories
 

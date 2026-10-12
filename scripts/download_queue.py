@@ -68,14 +68,39 @@ def legacy_timing_path() -> str:
     return os.path.join(_cfg().LOGS_DIR, LEGACY_TIMING_FILE)
 
 
+ERROR_FIELD_ALIASES = {
+    "motivo": "reason",
+    "tentativas": "attempts",
+    "quando": "when",
+}
+
+
+def normalize_error(record):
+    """English spelling of one stored failure record (legacy keys accepted)."""
+    if not isinstance(record, dict):
+        return record
+    out = dict(record)
+    for old, new in ERROR_FIELD_ALIASES.items():
+        if old in out and new not in out:
+            out[new] = out.pop(old)
+    return out
+
+
 def load_errors() -> dict:
-    """Failure state; the English file wins and the legacy one is read until it exists."""
+    """Failure state; the English file wins and the legacy one is read until it exists.
+
+    A legacy record (`motivo`/`tentativas`/`quando`) is normalized in memory to
+    `reason`/`attempts`/`when`; the file is never rewritten by a read.
+    """
     for path in (errors_path(), legacy_errors_path()):
         try:
             with open(path, encoding="utf-8") as fh:
-                return json.load(fh)
+                data = json.load(fh)
         except Exception: # noqa: BLE001
             continue
+        if not isinstance(data, dict):
+            continue
+        return {name: normalize_error(record) for name, record in data.items()}
     return {}
 
 
@@ -152,7 +177,7 @@ def snapshot(only_stems: set | None = None) -> list:
             continue
         name = os.path.basename(raw)
         items.append({"raw": raw, "name": name, "group": group_of(raw), "phase": phase_of(raw),
-                      "erro": errs.get(name)})
+                      "error": errs.get(name)})
     if only_stems is None: # a filtered view must not forget other files' failures
         live = {i["name"] for i in items if i["phase"] != "converted"}
         pruned = {k: v for k, v in errs.items() if k in live} # gone or converted -> forget
@@ -167,7 +192,7 @@ def cmd_status(only_stems: set | None = None) -> int:
     print(f"INPUT: {len(items)} arquivo(s)")
     for p in sorted(RANK, key=RANK.get):
         print(f"  {p:<17} {len(by_phase[p])}")
-    blocked = [i for i in items if i["erro"] and i["erro"]["tentativas"] >= MAX_TRIES]
+    blocked = [i for i in items if i["error"] and i["error"].get("attempts", 0) >= MAX_TRIES]
     print(f"  bloqueados (≥{MAX_TRIES} falhas) {len(blocked)}")
     groups = {}
     for i in items:
@@ -180,14 +205,17 @@ def cmd_status(only_stems: set | None = None) -> int:
     if by_phase["converted"]:
         print(f"AVISO: {len(by_phase['converted'])} já convertido(s) ainda em input/ — rode ./scripts/cli/clean_input.sh")
     for i in blocked:
-        print(f"BLOQUEADO: {i['name']} — {i['erro']['motivo']} ({i['erro']['tentativas']}×)")
+        print(f"BLOQUEADO: {i['name']} — {i['error'].get('reason', '')} ({i['error'].get('attempts', 0)}×)")
     return 0
 
 
 def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
     items = [i for i in snapshot(only_stems) if i["phase"] != "converted"]
     if not retry:
-        items = [i for i in items if not (i["erro"] and i["erro"]["tentativas"] >= MAX_TRIES)]
+        items = [
+            i for i in items
+            if not (i["error"] and i["error"].get("attempts", 0) >= MAX_TRIES)
+        ]
     if not items:
         print("FILA VAZIA")
         return 0
@@ -212,11 +240,11 @@ def cmd_next(n: int, retry: bool, only_stems: set | None = None) -> int:
 def cmd_error(name: str, motivo: str) -> int:
     errs = load_errors()
     name = os.path.basename(name)
-    cur = errs.get(name, {"tentativas": 0})
-    errs[name] = {"motivo": motivo[:300], "tentativas": cur["tentativas"] + 1,
-                  "quando": time.strftime("%Y-%m-%d %H:%M:%S")}
+    cur = errs.get(name, {"attempts": 0})
+    errs[name] = {"reason": motivo[:300], "attempts": cur.get("attempts", 0) + 1,
+                  "when": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_errors(errs)
-    t = errs[name]["tentativas"]
+    t = errs[name]["attempts"]
     print(f"ERRO registrado: {name} ({t}×){' — bloqueado até --retry' if t >= MAX_TRIES else ''}")
     return 0
 
