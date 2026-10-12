@@ -53,3 +53,32 @@ def test_gtin_accepts_ean13_and_upca_only():
     assert locales.gtin_accept("en-US") == ("ean13", "upca")
     pack = locales.load_locale("pt-BR")
     assert "isbn10" in pack["gtin"]["reject"]
+
+
+def test_detection_codes_come_from_the_packs():
+    assert locales.tesseract_map() == {
+        "en-US": "eng", "pt-BR": "por", "de-DE": "deu",
+    }
+    assert locales.langid_map() == {
+        "en": "en-US", "pt": "pt-BR", "de": "de-DE",
+    }
+
+
+def test_skip_markers_union_every_pack_and_the_neutral_fallback():
+    markers = set(locales.all_skip_markers())
+    assert {"expediente", "impressum", "credits", "advertisement", "scan"} <= markers
+    assert "expediente" not in locales.skip_markers("de-DE")
+
+
+def test_pack_without_a_langid_code_is_rejected(tmp_path, monkeypatch):
+    import json
+
+    with open(locales.locale_path("pt-BR"), encoding="utf-8") as fh:
+        pack = json.load(fh)
+    pack.pop("langid")
+    (tmp_path / "pt-br.json").write_text(json.dumps(pack), encoding="utf-8")
+    monkeypatch.setattr(locales, "LOCALES_DIR", str(tmp_path))
+
+    with pytest.raises(locales.LocaleError) as exc:
+        locales.load_locale("pt-BR")
+    assert "'langid'" in str(exc.value)

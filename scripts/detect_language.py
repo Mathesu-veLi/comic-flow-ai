@@ -28,10 +28,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from scripts import config_compat # noqa: E402
-from scripts import extract_page # noqa: E402
+from scripts import extract_page, locales # noqa: E402
 
-TESSERACT_CODES = {"en-US": "eng", "pt-BR": "por", "de-DE": "deu"}
-LANGID_TO_BCP47 = {"en": "en-US", "pt": "pt-BR", "de": "de-DE"}
 SAMPLE_PERCENTS = (20, 35, 50, 65, 80)
 MIN_LETTERS = 20
 MIN_PAGES = 3
@@ -39,10 +37,6 @@ MIN_PAGES = 3
 # languages. langid scores are negative log-probabilities that grow with text
 # length, so the raw margin is divided by the number of letters on the page.
 MIN_SCORE = 0.80
-DEFAULT_SKIP_MARKERS = (
-    "expediente", "publicidade", "anúncio", "anuncio", "advertisement",
-    "credits", "scan",
-)
 
 _LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 
@@ -109,7 +103,7 @@ def _ensure_tesseract(supported) -> None:
             f"Reinstall tesseract-data-eng, tesseract-data-por and tesseract-data-deu. "
             f"({type(exc).__name__}: {exc})"
         ) from exc
-    packs = {TESSERACT_CODES[tag] for tag in supported if tag in TESSERACT_CODES}
+    packs = set(locales.tesseract_map(supported).values())
     missing = sorted(packs - installed)
     if missing:
         packages = " ".join(f"tesseract-data-{code}" for code in missing)
@@ -148,7 +142,7 @@ def _sample_pages(total: int, pages: int) -> list[int]:
     return sorted(picked)
 
 
-def _usable_text(text: str, markers=DEFAULT_SKIP_MARKERS) -> bool:
+def _usable_text(text: str, markers=()) -> bool:
     """False for credits/ads/splash pages and pages with too few letters."""
     value = text or ""
     if len(_LETTER_RE.findall(value)) < MIN_LETTERS:
@@ -216,7 +210,7 @@ def _identify(text: str, supported) -> tuple[str | None, float]:
             "`pip install -r requirements.txt`."
         ) from exc
     candidates = {
-        code: tag for code, tag in LANGID_TO_BCP47.items() if tag in supported
+        code: tag for code, tag in locales.langid_map(supported).items()
     }
     try:
         ranking = langid.rank(text)
@@ -255,9 +249,8 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
 
     supported = _supported()
     _ensure_tesseract(supported)
-    ocr_langs = "+".join(sorted(
-        TESSERACT_CODES[tag] for tag in supported if tag in TESSERACT_CODES
-    ))
+    ocr_langs = "+".join(sorted(locales.tesseract_map(supported).values()))
+    markers = locales.all_skip_markers(supported)
 
     try:
         total = extract_page.page_count(cbz_path)
@@ -276,7 +269,7 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
                 raise
             except Exception: # noqa: BLE001
                 continue
-            if not _usable_text(text):
+            if not _usable_text(text, markers):
                 continue
             tag, score = _identify(text, supported)
             if not tag:

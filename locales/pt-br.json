@@ -1,6 +1,7 @@
 {
   "language": "pt-BR",
   "tesseract": "por",
+  "langid": "pt",
   "labels": {
     "annual": "Anual",
     "one_shot": "Edição única",

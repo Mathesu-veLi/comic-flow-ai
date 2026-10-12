@@ -252,6 +252,27 @@ def test_ocr_uses_every_supported_pack(tmp_path, monkeypatch):
     assert module.calls and set(module.calls) == {"deu+eng+por"}
 
 
+def test_skip_markers_are_read_from_every_pack():
+    markers = detect_language.locales.all_skip_markers(("en-US", "pt-BR", "de-DE"))
+    assert "impressum" in markers          # de-DE
+    assert "expediente" in markers         # pt-BR
+    assert "credits" in markers            # en-US
+    assert not detect_language._usable_text(
+        "IMPRESSUM\nAlle Rechte vorbehalten.", markers)
+    # The same page is usable when the German pack is not active.
+    assert detect_language._usable_text(
+        "IMPRESSUM\nAlle Rechte vorbehalten.", ("expediente",))
+
+
+def test_tesseract_and_langid_maps_come_from_the_packs():
+    assert detect_language.locales.tesseract_map() == {
+        "en-US": "eng", "pt-BR": "por", "de-DE": "deu",
+    }
+    assert detect_language.locales.langid_map() == {
+        "en": "en-US", "pt": "pt-BR", "de": "de-DE",
+    }
+
+
 def test_detection_never_imports_a_vision_model():
     with open(detect_language.__file__, encoding="utf-8") as fh:
         tree = ast.parse(fh.read())

@@ -27,7 +27,8 @@ file and rejects anything outside `SUPPORTED_LANGUAGES` (`pt`, `de`, `pt_br` and
 | Key | Type | Meaning |
 |---|---|---|
 | `language` | string | Canonical BCP 47 tag (`pt-BR`). Must match the requested tag. |
-| `tesseract` | string | Tesseract code used for OCR/detection (`por`, `eng`, `deu`). |
+| `tesseract` | string | Tesseract code used for OCR (`por`, `eng`, `deu`). Required. |
+| `langid` | string | `langid` code used for identification (`pt`, `en`, `de`). Required. |
 | `labels` | object | Fixed strings the pipeline emits. `annual`, `one_shot`, `collected_prefix`, `collected_unconfirmed`, `unknown_language`. |
 | `publishers.canonical` | array | Publishers accepted for that market. |
 | `publishers.aliases` | object | Spelling accepted in input and resolved to its canonical value. |

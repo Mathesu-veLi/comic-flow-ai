@@ -26,6 +26,11 @@ GLOBAL_DC_PUBLISHERS = frozenset({
 
 DEFAULT_GTIN_ACCEPT = ("ean13", "upca")
 
+# Markers that identify an advertisement or a scan in any language. They are
+# unioned with the packs' `skip_page_markers`; the packs add language-specific
+# words (expediente, impressum, …).
+NEUTRAL_SKIP_MARKERS = ("advertisement", "scan")
+
 
 class LocaleError(RuntimeError):
     """A language is unsupported or its locale pack is missing/incomplete."""
@@ -34,6 +39,47 @@ class LocaleError(RuntimeError):
 def supported_languages() -> tuple:
     """Languages configured as supported, in configuration order."""
     return tuple(config_compat.supported_languages())
+
+
+def tesseract_code(language: str) -> str:
+    """Tesseract language code for `language` (`pt-BR` → `por`)."""
+    pack = load_locale(language)
+    return str(pack["tesseract"]).strip()
+
+
+def langid_code(language: str) -> str:
+    """`langid` language code for `language` (`pt-BR` → `pt`)."""
+    pack = load_locale(language)
+    return str(pack["langid"]).strip()
+
+
+def tesseract_map(languages: tuple | None = None) -> dict:
+    """BCP 47 tag → Tesseract code for every supported language."""
+    tags = languages or supported_languages()
+    return {tag: tesseract_code(tag) for tag in tags}
+
+
+def langid_map(languages: tuple | None = None) -> dict:
+    """`langid` code → BCP 47 tag for every supported language."""
+    tags = languages or supported_languages()
+    return {langid_code(tag): tag for tag in tags}
+
+
+def skip_markers(language: str) -> tuple:
+    """Language-specific credits/ads/scan markers from one pack."""
+    pack = load_locale(language)
+    return tuple(str(marker) for marker in pack.get("skip_page_markers") or ())
+
+
+def all_skip_markers(languages: tuple | None = None) -> tuple:
+    """Union of every supported pack's markers plus the neutral fallback."""
+    tags = languages or supported_languages()
+    markers: list[str] = list(NEUTRAL_SKIP_MARKERS)
+    for tag in tags:
+        for marker in skip_markers(tag):
+            if marker not in markers:
+                markers.append(marker)
+    return tuple(markers)
 
 
 def _canonical_tag(language: str) -> str:
@@ -88,6 +134,21 @@ def load_locale(language: str) -> dict:
     for key in ("labels", "publishers", "gtin"):
         if not isinstance(pack.get(key), dict):
             raise LocaleError(f"locale pack for {tag} is missing the {key!r} object.")
+    for key in ("tesseract", "langid"):
+        value = pack.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise LocaleError(
+                f"locale pack for {tag} is missing the {key!r} code. A language "
+                "is supported only when its pack is complete "
+                "(docs/architecture/language-and-schema.md, section 7)."
+            )
+    markers = pack.get("skip_page_markers")
+    if markers is not None and (
+        not isinstance(markers, list) or not all(isinstance(m, str) for m in markers)
+    ):
+        raise LocaleError(
+            f"locale pack for {tag} has an invalid 'skip_page_markers' list."
+        )
     # Eras are closed publisher taxonomy: derive the display map from the one
     # tracked vocabulary file instead of duplicating it in every pack.
     pack.setdefault(

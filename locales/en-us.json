@@ -1,6 +1,7 @@
 {
   "language": "en-US",
   "tesseract": "eng",
+  "langid": "en",
   "labels": {
     "annual": "Annual",
     "one_shot": "One-Shot",
