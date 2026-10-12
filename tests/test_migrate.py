@@ -154,3 +154,11 @@ def test_migrate_missing_cache_directory_is_not_an_error(tmp_path, fake_config, 
 
     assert _migrate(apply=True) == 0
     assert "nothing to do" in capsys.readouterr().out
+
+
+def test_load_research_canonicalizes_a_publisher_alias(cache, valid):
+    valid["metadata"]["publisher"] = "Panini"
+    path = cache / "asa_noturna_079.json"
+    _write_json(str(path), valid)
+
+    assert research.load_research(str(path))["metadata"]["publisher"] == "Panini Comics"

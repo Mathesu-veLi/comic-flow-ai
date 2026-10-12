@@ -104,12 +104,36 @@ def json_path_for(original_file: str) -> str:
     return os.path.join(config_compat.cache_research(), slug_for(original_file) + ".json")
 
 
+def canonicalize_publisher(data: dict) -> dict:
+    """Map a publisher alias to its canonical value in `data["metadata"]`.
+
+    The market comes from the artifact's edition language, or from
+    `LIBRARY_LANGUAGE` when the edition language is unknown. An unknown
+    publisher is left untouched so validation can report it.
+    """
+    meta = data.get("metadata") if isinstance(data, dict) else None
+    if not isinstance(meta, dict):
+        return data
+    value = _s(meta, "publisher")
+    if not value:
+        return data
+    try:
+        language = _s(meta, "language") or config_compat.library_language()
+        canonical = locales.canonical_publisher(value, language)
+    except (locales.LocaleError, config_compat.ConfigError):
+        return data
+    if canonical and canonical != value:
+        meta["publisher"] = canonical
+    return data
+
+
 def load_research(path: str, warn=_schema_warning) -> dict:
     """Load a research artifact, normalizing legacy Portuguese keys.
 
     When the artifact has no edition language yet, the detection probe written by
     `prepare` is copied into `metadata` in memory (docs/architecture/
-    language-and-schema.md, section 3). Nothing is written here.
+    language-and-schema.md, section 3). Publisher aliases are canonicalized in
+    memory. Nothing is written here.
     """
     with open(path) as f:
         data = json.load(f)
@@ -119,7 +143,7 @@ def load_research(path: str, warn=_schema_warning) -> dict:
         probe = _probe_fields_by_slug(os.path.splitext(os.path.basename(path))[0])
         if probe:
             meta.update(probe)
-    return data
+    return canonicalize_publisher(data)
 
 
 LANGUAGE_FIELDS = (
