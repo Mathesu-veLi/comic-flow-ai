@@ -95,7 +95,7 @@ after cover extraction.
 
 ## SCH-01 — The queue record still emits `"erro"`
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 
@@ -188,7 +188,7 @@ the opposite of the contract's rule and of the "never guess a region" rule in se
 
 ## SCH-03 — `METADATA_MODE` is read but never applied
 
-**Severity:** P1 · **Status:** open · **Needs decision D2**
+**Severity:** P1 · **Status:** fixed (D2)
 
 **Evidence**
 
@@ -235,7 +235,7 @@ validator and converter do not enforce.
 
 ## SCH-04 — Publisher aliases validate but are never canonicalized
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 
@@ -283,7 +283,7 @@ membership; it never rewrites. A hand-written or legacy artifact with
 
 ## MIG-01 — `schema migrate` scans only `CACHE_RESEARCH`
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 
@@ -324,7 +324,7 @@ still has Portuguese keys in the cover sidecars.
 
 ## MIG-02 — The contract misdates the migration command
 
-**Severity:** P2 · **Status:** open
+**Severity:** P2 · **Status:** fixed
 
 **Evidence**
 

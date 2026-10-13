@@ -12,7 +12,7 @@ user's library was read or touched.
 
 The refactor is structurally sound: the schema layer dual-reads Portuguese and writes
 English, the cache/probe paths are backward compatible, stable vocabulary IDs exist, and
-the suite passes (**243 tests**). The problems are not in the architecture — they are in
+the suite passes (**278 tests**). The problems are not in the architecture — they are in
 the details that the tests were written around.
 
 Four defects are release-blocking for a public, language-agnostic tool:
@@ -82,16 +82,11 @@ proposed fix and acceptance criteria. Severity means:
 
 ## Resolution status
 
-**Fixed:** LANG-01, LANG-02, LANG-03, LANG-06, LANG-07, CFG-01, CFG-02, VOC-01,
-LOC-01, LOC-04, SCH-02, DOC-01, D4, D5, D6, D8.
+**Fixed:** LANG-01, LANG-02, LANG-03, LANG-04, LANG-05, LANG-06, LANG-07, CFG-01,
+CFG-02, VOC-01, LOC-01, LOC-02, LOC-03, LOC-04, SCH-01, SCH-02, SCH-03, SCH-04,
+MIG-01, MIG-02, MSG-01, DOC-01, DOC-03, D4, D5, D6, D8.
 
-**Open — P1:** LOC-02 (complete labels), SCH-01 (`download_queue` field), SCH-03
-(`METADATA_MODE`), SCH-04 (publisher canonicalization), MIG-01 (cover sidecars),
-LANG-04 (locale skip markers), LANG-05 (pack-driven Tesseract/langid maps), MSG-01
-(validator messages).
-
-**Open — P2:** LOC-03 (Portuguese emitted notes), MIG-02 (contract session number),
-DOC-02 (English README/docs), DOC-03 (stale contract/audit statements).
+**Open — P2:** DOC-02 (English README/docs, session 7).
 
 **Environment:** ENV-01 (Tesseract `eng`/`deu` packs), ENV-02 (venv state).
 
@@ -106,8 +101,9 @@ DOC-02 (English README/docs), DOC-03 (stale contract/audit statements).
   legacy queue file name still loads.
 - **Stable IDs.** `story_arc_id` and `series_group_id` are validated as a pair with the
   display value.
-- **Migration safety.** `schema migrate` is dry-run by default, backs up under
-  `DATA_DIR/backups`, refuses a `CACHE_RESEARCH` inside `LIBRARY_DIR`, and is idempotent.
+- **Migration safety.** `schema migrate` walks `CACHE_RESEARCH` and `CACHE_COVERS`,
+  is dry-run by default, backs up under `DATA_DIR/backups`, refuses either root inside
+  `LIBRARY_DIR`, and is idempotent.
 - **Probe cache.** Detection results are cached per raw-file slug and reused.
 - **Low-confidence batch behaviour.** The batch continues and lists `needs_review` files
   at the end, as specified.

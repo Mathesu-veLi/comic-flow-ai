@@ -174,7 +174,7 @@ locale pack, `LanguageISO` uses it, and the researcher copies it without questio
 
 ## LANG-04 — Skip-page markers are hardcoded and only cover PT/EN
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 
@@ -220,7 +220,7 @@ future language are not covered, so their credits/ads are sampled as story text.
 
 ## LANG-05 — Tesseract and `langid` code maps are hardcoded
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 

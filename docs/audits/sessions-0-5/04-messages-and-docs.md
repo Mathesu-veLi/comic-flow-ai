@@ -8,7 +8,7 @@ Files: `scripts/research.py`, `scripts/router.py`, `scripts/process_cbz.py`,
 
 ## MSG-01 — The validator still emits Portuguese errors
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 
@@ -152,7 +152,7 @@ contract is English; the user-facing entry point is not.
 
 ## DOC-03 — Contract details that no longer match the code
 
-**Severity:** P2 · **Status:** open
+**Severity:** P2 · **Status:** fixed
 
 Beyond MIG-02 (session number), three statements in the contract are stale or incomplete:
 

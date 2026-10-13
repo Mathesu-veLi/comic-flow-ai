@@ -234,7 +234,7 @@ symptom instead of fixing it.
 
 ## LOC-02 — Packs ship 5 labels; the contract requires more
 
-**Severity:** P1 · **Status:** open
+**Severity:** P1 · **Status:** fixed
 
 **Evidence**
 
@@ -276,7 +276,7 @@ skill.
 
 ## LOC-03 — Portuguese values remain in the English/German research rules
 
-**Severity:** P2 · **Status:** open (folded into session 7)
+**Severity:** P2 · **Status:** fixed
 
 **Evidence**
 
