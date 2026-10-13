@@ -422,8 +422,9 @@ Two vocabularies with different lifecycles:
 - **No in-place surprises.** Reading a legacy file never rewrites it. The first write to
   a legacy file may normalize it to English keys; that write is part of that command's
   normal output and is reported.
-- **Migration is opt-in.** A dedicated migration command, added in session 6, is
-  dry-run by default and writes only with an explicit `--apply`.
+- **Migration is opt-in.** The dedicated migration command (`schema migrate`, added in
+  session 1 by `37f6fa1`) is dry-run by default and writes only with an explicit
+  `--apply`.
   1. It creates a timestamped backup directory such as
      `.data/backups/schema-<YYYYMMDD-HHMMSS>/`, preserving each root's label
      (`research/`, `covers/`) and its relative paths.
