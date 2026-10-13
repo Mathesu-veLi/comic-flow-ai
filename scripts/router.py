@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config # noqa: E402
 
 from scripts import library as bib# noqa: E402
+from scripts import series_registry # noqa: E402
 from scripts.schema import normalize_research # noqa: E402
 
 
@@ -131,6 +132,21 @@ def _success(destination: str, series_folder: str, new_folder: bool, new_series:
     }
 
 
+def _registry_target(meta: dict) -> tuple[str, str]:
+    """Read-only registry lookup: (canonical display name, existing folder).
+
+    The registry is local state; a missing or unreadable index must never break
+    routing, so every failure degrades to ("", "").
+    """
+    try:
+        record = series_registry.lookup_for(meta)
+    except Exception: # noqa: BLE001 — the index is optional local state
+        return "", ""
+    if not record:
+        return "", ""
+    return series_registry.display_name(record), series_registry.existing_folder(record)
+
+
 def _resolve_path(meta: dict) -> dict:
     """
     Given the 'metadata' dict from a research JSON, return the full
@@ -156,8 +172,15 @@ def _resolve_path(meta: dict) -> dict:
     year_end: str | None   = meta.get("year_end")       # year the series ended
     status: str | None     = meta.get("status")         # status of the series
 
+    # The registry is the authority for an existing series: its canonical name
+    # is displayed and its folder is reused, so a later research pass can never
+    # split one series into two folders (contract section 4).
+    canonical_series, known_folder = _registry_target(meta)
+    if canonical_series:
+        series = canonical_series
+
     if crossover:
-        folder = os.path.join(
+        folder = known_folder or os.path.join(
             config.LIBRARY_DIR,
             "_crossovers",
             _series_folder_name(series, year_start, status, year_end) if series else "_crossovers",
@@ -168,7 +191,7 @@ def _resolve_path(meta: dict) -> dict:
 
     if nucleus is None and character is None:
         if series and not one_shot and bib.parse_name(filename)["kind"] != "other":
-            folder = os.path.join(
+            folder = known_folder or os.path.join(
                 config.LIBRARY_DIR,
                 "_crossovers",
                 _series_folder_name(series, year_start, status, year_end),
@@ -198,7 +221,9 @@ def _resolve_path(meta: dict) -> dict:
             "message": "Field 'series' is required for non-oneshot, non-crossover files.",
         }
 
-    if nucleus and nucleus in NUCLEI_SEM_PERSONAGEM:
+    if known_folder:
+        series_folder = known_folder
+    elif nucleus and nucleus in NUCLEI_SEM_PERSONAGEM:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleus,

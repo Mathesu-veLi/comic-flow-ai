@@ -18,6 +18,7 @@ from xml.etree import ElementTree as ET
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import scripts.router as router
 import scripts.research as research
+from scripts import series_registry
 from scripts.logger import get_logger
 from scripts.constants import Status
 
@@ -241,8 +242,19 @@ def validate_cbz(cbz_path, log):
 
 
 def ensure_series_json(series_folder, meta, log):
-    """Create series.json in `series_folder` if missing. Returns True if created."""
+    """Create series.json in `series_folder` if missing. Returns True if created.
+
+    The series is registered in the local registry first (the CBZ has already
+    landed in its folder), and `name` is the record's canonical display name
+    (contract section 4). Registration never writes to the library.
+    """
     path = os.path.join(series_folder, "series.json")
+    try:
+        record = series_registry.register(meta, series_folder)
+    except Exception as exc: # noqa: BLE001 — the registry is optional local state
+        log.warn(f"series registry not updated: {exc}")
+        record = None
+    name = series_registry.display_name(record) or meta.get("series", "")
     if os.path.exists(path):
         return False
     year = int(meta["volume"]) if meta.get("volume", "").isdigit() else None
@@ -259,7 +271,7 @@ def ensure_series_json(series_folder, meta, log):
             "type": "comicSeries",
             "publisher": meta.get("publisher", "DC Comics"),
             "imprint": None,
-            "name": meta.get("series", ""),
+            "name": name,
             "comicid": None,
             "year": year,
             "volume": year,
@@ -304,6 +316,7 @@ def process(raw_file, json_path):
 
     destination = result["destination"]
     series_folder = result["series_folder"]
+    meta = series_registry.canonicalize_metadata(meta)
     log.ok(f"Destination: {destination}")
 
     with tempfile.TemporaryDirectory() as tmp:
