@@ -7,7 +7,14 @@
     "one_shot": "One-Shot",
     "collected_prefix": "Collects:",
     "collected_unconfirmed": "Collects not confirmed",
-    "unknown_language": "Unknown language"
+    "unknown_language": "Unknown language",
+    "chapter_part": "Part",
+    "chapter": "Chapter",
+    "collects": "Collects:",
+    "title_original": "Original title",
+    "title_english_kept": "English title kept",
+    "cover_not_inspected": "Cover not inspected: model has no vision",
+    "official_solicitation_title": "Official solicitation title"
   },
   "publishers": {
     "canonical": [

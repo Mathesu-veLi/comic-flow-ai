@@ -453,7 +453,7 @@ Session 7 finalizes the file schema; the contents below are required.
 | Component | Contents | Example |
 |---|---|---|
 | Detection codes | The Tesseract code (`tesseract`) used for OCR and the `langid` code used for identification. Both are required; detection builds its maps from the packs. | `{"tesseract": "por", "langid": "pt"}` for `pt-BR`. |
-| Labels | Fixed strings the pipeline emits: chapter markers (`Parte 1`, `Capítulo Um`), collected-edition markers (`Coleta:`), note prefixes (`Título original:`, `Título em inglês mantido:`, `Coleta não confirmada:`). | `{"chapter_part": "Parte", "chapter": "Capítulo", "collects": "Coleta:"}` |
+| Labels | Fixed strings the pipeline and the researcher emit: chapter markers, the collected-edition marker, note prefixes and the missing-vision note. Every key in `locales.REQUIRED_LABELS` is mandatory. | `{"chapter_part": "Parte", "chapter": "Capítulo", "collects": "Coleta:", "title_original": "Título original"}` |
 | Publishers | The closed publisher list accepted for that market. | `["DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"]` |
 | GTIN | Accepted code types and their priority for that market. | `{"preferred": "ean13", "accept": ["ean13", "upca"]}` |
 | Vocabulary | Closed eras live in `data/vocabulary/series_groups.json`; open story arcs use the optional alias overlay in `data/vocabulary/story_arc_aliases.json`. Packs do not duplicate either. | `{"pre_crisis": {"names": {"pt-BR": "Pré-Crise"}}}` |

@@ -7,7 +7,14 @@
     "one_shot": "Edição única",
     "collected_prefix": "Coleta:",
     "collected_unconfirmed": "Coleta não confirmada",
-    "unknown_language": "Idioma desconhecido"
+    "unknown_language": "Idioma desconhecido",
+    "chapter_part": "Parte",
+    "chapter": "Capítulo",
+    "collects": "Coleta:",
+    "title_original": "Título original",
+    "title_english_kept": "Título em inglês mantido",
+    "cover_not_inspected": "Capa não inspecionada: modelo sem visão",
+    "official_solicitation_title": "Título oficial da solicitação"
   },
   "publishers": {
     "canonical": [

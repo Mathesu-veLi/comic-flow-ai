@@ -7,7 +7,14 @@
     "one_shot": "One-Shot",
     "collected_prefix": "Enthält:",
     "collected_unconfirmed": "Enthält nicht bestätigt",
-    "unknown_language": "Unbekannte Sprache"
+    "unknown_language": "Unbekannte Sprache",
+    "chapter_part": "Teil",
+    "chapter": "Kapitel",
+    "collects": "Enthält:",
+    "title_original": "Originaltitel",
+    "title_english_kept": "Englischer Titel beibehalten",
+    "cover_not_inspected": "Cover nicht geprüft: Modell ohne Bilderkennung",
+    "official_solicitation_title": "Offizieller Solicitation-Titel"
   },
   "publishers": {
     "canonical": [

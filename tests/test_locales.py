@@ -41,6 +41,30 @@ def test_missing_label_is_an_error():
         locales.label("does_not_exist", "pt-BR")
 
 
+def test_every_pack_carries_the_full_label_set():
+    for tag in ("pt-BR", "en-US", "de-DE"):
+        pack = locales.load_locale(tag)
+        for key in locales.REQUIRED_LABELS:
+            assert str(pack["labels"][key]).strip(), (tag, key)
+    assert locales.label("chapter_part", "de-DE") == "Teil"
+    assert locales.label("chapter", "en-US") == "Chapter"
+    assert locales.label("collects", "pt-BR") == "Coleta:"
+
+
+def test_collected_prefix_is_the_legacy_spelling_of_collects(tmp_path, monkeypatch):
+    import json
+
+    with open(locales.locale_path("pt-BR"), encoding="utf-8") as fh:
+        pack = json.load(fh)
+    pack["labels"].pop("collects")
+    pack["labels"]["collected_prefix"] = "Coleta:"
+    (tmp_path / "pt-br.json").write_text(json.dumps(pack), encoding="utf-8")
+    monkeypatch.setattr(locales, "LOCALES_DIR", str(tmp_path))
+
+    assert locales.label("collects", "pt-BR") == "Coleta:"
+    assert locales.label("collected_prefix", "pt-BR") == "Coleta:"
+
+
 def test_publisher_aliases_resolve_per_market():
     assert locales.canonical_publisher("Panini", "de-DE") == "Panini Verlags GmbH"
     assert locales.canonical_publisher("Panini", "pt-BR") == "Panini Comics"

@@ -1387,7 +1387,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             f"metadata.summary muito curta ({len(summary)} chars). Mínimo: 30."
         )
 
-    prefix = str(labels.get("collected_prefix") or "").strip()
+    prefix = str(labels.get("collects") or labels.get("collected_prefix") or "").strip()
     prefixes = [prefix] if prefix else []
     if lang == "pt-BR" and "Coleta:" not in prefixes:
         prefixes.append("Coleta:")

@@ -29,7 +29,7 @@ file and rejects anything outside `SUPPORTED_LANGUAGES` (`pt`, `de`, `pt_br` and
 | `language` | string | Canonical BCP 47 tag (`pt-BR`). Must match the requested tag. |
 | `tesseract` | string | Tesseract code used for OCR (`por`, `eng`, `deu`). Required. |
 | `langid` | string | `langid` code used for identification (`pt`, `en`, `de`). Required. |
-| `labels` | object | Fixed strings the pipeline emits. `annual`, `one_shot`, `collected_prefix`, `collected_unconfirmed`, `unknown_language`. |
+| `labels` | object | Fixed strings the pipeline and the researcher emit. Required: `annual`, `one_shot`, `chapter_part`, `chapter`, `collects`, `collected_unconfirmed`, `title_original`, `title_english_kept`, `official_solicitation_title`, `cover_not_inspected`, `unknown_language`. `collected_prefix` is the legacy spelling of `collects`. |
 | `publishers.canonical` | array | Publishers accepted for that market. |
 | `publishers.aliases` | object | Spelling accepted in input and resolved to its canonical value. |
 | `gtin.preferred` | string | Preferred code type (`ean13`). |

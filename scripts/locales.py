@@ -31,6 +31,15 @@ DEFAULT_GTIN_ACCEPT = ("ean13", "upca")
 # words (expediente, impressum, …).
 NEUTRAL_SKIP_MARKERS = ("advertisement", "scan")
 
+# Every pack must carry these fixed strings. `collected_prefix` is the legacy
+# spelling of `collects` and is still accepted by readers.
+REQUIRED_LABELS = (
+    "annual", "one_shot", "chapter_part", "chapter", "collects",
+    "collected_unconfirmed", "title_original", "title_english_kept",
+    "official_solicitation_title", "cover_not_inspected", "unknown_language",
+)
+LEGACY_LABELS = {"collected_prefix": "collects"}
+
 
 class LocaleError(RuntimeError):
     """A language is unsupported or its locale pack is missing/incomplete."""
@@ -142,6 +151,17 @@ def load_locale(language: str) -> dict:
                 "is supported only when its pack is complete "
                 "(docs/architecture/language-and-schema.md, section 7)."
             )
+    labels = pack["labels"]
+    missing = [
+        key for key in REQUIRED_LABELS
+        if key not in labels
+        and not (key == "collects" and "collected_prefix" in labels)
+    ]
+    if missing:
+        raise LocaleError(
+            f"locale pack for {tag} is missing label(s): {', '.join(missing)}. "
+            "Add them to locales/<tag>.json."
+        )
     markers = pack.get("skip_page_markers")
     if markers is not None and (
         not isinstance(markers, list) or not all(isinstance(m, str) for m in markers)
@@ -162,15 +182,24 @@ def load_locale(language: str) -> dict:
 
 
 def label(key: str, language: str) -> str:
-    """Value of one fixed label for `language`."""
+    """Value of one fixed label for `language`.
+
+    `collected_prefix` is the legacy spelling of `collects`; a pack that still
+    ships only the old key keeps working.
+    """
     pack = load_locale(language)
     labels = pack.get("labels") or {}
-    if key not in labels:
-        raise LocaleError(
-            f"locale pack for {pack['language']} has no label {key!r}. "
-            "Add it to locales/<tag>.json."
-        )
-    return str(labels[key])
+    if key in labels:
+        return str(labels[key])
+    if key in LEGACY_LABELS and LEGACY_LABELS[key] in labels:
+        return str(labels[LEGACY_LABELS[key]])
+    for old, new in LEGACY_LABELS.items():
+        if new == key and old in labels:
+            return str(labels[old])
+    raise LocaleError(
+        f"locale pack for {pack['language']} has no label {key!r}. "
+        "Add it to locales/<tag>.json."
+    )
 
 
 def canonical_publishers(language: str) -> frozenset:
