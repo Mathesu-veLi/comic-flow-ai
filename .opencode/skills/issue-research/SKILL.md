@@ -39,7 +39,7 @@ Everything below applies to **your single file only**. Never copy issue fields (
 }
 ```
 
-- **`sources` is mandatory and is a dict of URL lists — exactly three keys**: `credits`, `synopsis`, `characters`. Each value is a list of source URLs (strings). **At least one URL in total** or the validator errors with `sources: pelo menos uma URL é obrigatória.` Put the fandom page under `credits` and `synopsis`, plus whichever page you actually used for characters.
+- **`sources` is mandatory and is a dict of URL lists — exactly three keys**: `credits`, `synopsis`, `characters`. Each value is a list of source URLs (strings). **At least one URL in total** or the validator errors with `sources: at least one URL is required.` Put the fandom page under `credits` and `synopsis`, plus whichever page you actually used for characters.
 - **`language` / `language_confidence` / `language_pages` / `language_source`** — the edition language block. Copy it verbatim from `LANGUAGE` or from the packet's `## Detected language` block. It selects the locale pack during validation and becomes `LanguageISO` at conversion.
 - **`year_end`** — required, 4 digits and ≥ `volume`, when `status` is `Ended` **and** `one_shot` is false; `""` when `status` is `Continuing`. It comes from `series_info`; if the block omits it, research the series' last issue year once and record the source in `notes`.
 - **`status`** — only `Continuing` or `Ended`; from `series_info`, never guessed.

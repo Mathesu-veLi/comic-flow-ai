@@ -17,32 +17,32 @@ def test_valid_json_has_no_errors(valid, errors):
 @pytest.mark.parametrize("field", ["title", "year", "summary", "filename"])
 def test_required_field_empty(valid, errors, field):
     valid["metadata"][field] = ""
-    assert has(errors(valid), f"Campo obrigatório vazio: metadata.{field}")
+    assert has(errors(valid), f"Required field is empty: metadata.{field}")
 
 
 def test_summary_too_short(valid, errors):
     valid["metadata"]["summary"] = "Curta demais."
-    assert has(errors(valid), "summary muito curta")
+    assert has(errors(valid), "summary is too short")
 
 
 def test_no_source_url(valid, errors):
     valid["sources"] = {"credits": [], "synopsis": [], "characters": []}
-    assert has(errors(valid), "pelo menos uma URL")
+    assert has(errors(valid), "at least one URL")
 
 
 def test_filename_copy_of_raw_name(valid, errors):
     valid["metadata"]["filename"] = "Asa Noturna #079 (2021)"
-    assert has(errors(valid), "igual ao nome do arquivo original")
+    assert has(errors(valid), "identical to the original filename")
 
 
 def test_filename_with_scan_group(valid, errors):
     valid["metadata"]["filename"] = "Asa Noturna #079 (2021) (Darkseid Club)"
-    assert has(errors(valid), "nome de grupo de scan")
+    assert has(errors(valid), "scan-group name")
 
 
 def test_filename_number_must_be_three_digits(valid, errors):
     valid["metadata"]["filename"] = "Asa Noturna #79"
-    assert has(errors(valid), "sem zero-padding")
+    assert has(errors(valid), "without zero-padding")
 
 
 def test_invalid_publisher(valid, errors):
@@ -52,12 +52,12 @@ def test_invalid_publisher(valid, errors):
 
 def test_invalid_format(valid, errors):
     valid["metadata"]["format"] = "Comic"
-    assert has(errors(valid), "format inválido")
+    assert has(errors(valid), "format is invalid")
 
 
 def test_invalid_status(valid, errors):
     valid["metadata"]["status"] = "Hiatus"
-    assert has(errors(valid), "status inválido")
+    assert has(errors(valid), "status is invalid")
 
 
 def test_invalid_seriesgroup(valid, errors):
@@ -72,7 +72,7 @@ def test_english_series_is_accepted(valid, errors):
 
 def test_title_looks_like_series_number(valid, errors):
     valid["metadata"]["title"] = "Asa Noturna #79"
-    assert has(errors(valid), "parece não pesquisado")
+    assert has(errors(valid), "looks unresearched")
 
 
 def test_english_title_is_accepted(valid, errors):
@@ -118,22 +118,22 @@ def test_storyarc_unknown_event_requires_a_source(valid, errors):
 
 def test_year_end_not_four_digits(valid, errors):
     valid["metadata"].update(status="Ended", year_end="21")
-    assert has(errors(valid), "year_end inválido")
+    assert has(errors(valid), "year_end is invalid")
 
 
 def test_year_end_before_volume(valid, errors):
     valid["metadata"].update(status="Ended", volume="2016", year_end="2010")
-    assert has(errors(valid), "anterior a metadata.volume")
+    assert has(errors(valid), "is earlier than metadata.volume")
 
 
 def test_ended_requires_year_end(valid, errors):
     valid["metadata"]["status"] = "Ended"
-    assert has(errors(valid), "year_end vazio")
+    assert has(errors(valid), "year_end is empty")
 
 
 def test_continuing_must_not_have_year_end(valid, errors):
     valid["metadata"].update(status="Continuing", year_end="2022")
-    assert has(errors(valid), "mas status é 'Continuing'")
+    assert has(errors(valid), "but status is 'Continuing'")
 
 
 TPB_BODY = "Dick Grayson enfrenta um velho inimigo nas ruas de Bludhaven."
@@ -176,28 +176,28 @@ def test_single_issue_never_needs_collection(valid, errors):
 
 def test_tags_must_include_all_characters(valid, errors):
     valid["metadata"]["tags"] = "Dick Grayson, Bludhaven"
-    assert has(errors(valid), "tags não inclui todos os personagens")
+    assert has(errors(valid), "tags does not include every character")
 
 
 def test_characters_must_not_be_codenames(valid, errors):
     valid["metadata"]["characters"] = "Batman, Barbara Gordon"
     valid["metadata"]["tags"] = "Batman, Barbara Gordon, Bludhaven"
-    assert has(errors(valid), "contém codinomes")
+    assert has(errors(valid), "contains codenames")
 
 
 def test_tags_must_not_hold_event_names(valid, errors):
     valid["metadata"]["tags"] += ", Terrores dos Cavaleiros"
-    assert has(errors(valid), "nome de evento/história")
+    assert has(errors(valid), "event/story name")
 
 
 def test_tags_must_not_hold_era_names(valid, errors):
     valid["metadata"]["tags"] += ", Absolute Universe"
-    assert has(errors(valid), "nome de era")
+    assert has(errors(valid), "era name")
 
 
 def test_tags_must_not_hold_issue_title(valid, errors):
     valid["metadata"]["tags"] += ", Um Dia Ruim"
-    assert has(errors(valid), "contém o título da edição")
+    assert has(errors(valid), "contains the issue/arc title")
 
 
 EN_BODY = "Dick Grayson faces an old enemy on the streets of Bludhaven."
@@ -240,26 +240,26 @@ def test_legacy_pt_br_json_is_still_valid(legacy, errors):
     assert errors(legacy) == []
 
 
-def test_en_us_tpb_requires_collects_line(valid, errors):
+def test_en_us_tpb_requires_collects_line(valid, errors, edition_mode):
     data = english(valid)
     data["metadata"].update(format="TPB", filename="Nightwing Vol 1")
     assert has(errors(data), "collection line")
 
 
-def test_en_us_tpb_with_collects_line_is_valid(valid, errors):
+def test_en_us_tpb_with_collects_line_is_valid(valid, errors, edition_mode):
     data = english(valid)
     data["metadata"].update(format="TPB", filename="Nightwing Vol 1",
                             summary=EN_BODY + "\n\nCollects: Nightwing (2016) #78-#83")
     assert not has(errors(data), "collection line")
 
 
-def test_de_de_tpb_requires_enthaelt_line(valid, errors):
+def test_de_de_tpb_requires_enthaelt_line(valid, errors, edition_mode):
     data = german(valid)
     data["metadata"].update(format="TPB", filename="Nightwing Band 1")
     assert has(errors(data), "collection line")
 
 
-def test_de_de_tpb_with_enthaelt_line_is_valid(valid, errors):
+def test_de_de_tpb_with_enthaelt_line_is_valid(valid, errors, edition_mode):
     data = german(valid)
     data["metadata"].update(format="TPB", filename="Nightwing Band 1",
                             summary=DE_BODY + "\n\nEnthält: Nightwing (2016) #78-#83")

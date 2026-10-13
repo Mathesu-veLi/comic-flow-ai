@@ -212,7 +212,7 @@ def _language_override(args) -> str:
     try:
         return require_language(value)
     except LanguageDetectionError as exc:
-        print(f"ERRO: {exc}", file=sys.stderr)
+        print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(2)
 
 
@@ -514,11 +514,11 @@ def _run_validate(data, path: str = "", language: str | None = None) -> list[str
     reporting the offending file.
     """
     if not isinstance(data, dict):
-        return [f"JSON raiz inválido em {path or '<json>'}: esperado objeto."]
+        return [f"Invalid JSON root in {path or '<json>'}: expected an object."]
     try:
         return _validate(data, language)
     except Exception as e:
-        return [f"Validação falhou inesperadamente ({type(e).__name__}: {e})."]
+        return [f"Validation failed unexpectedly ({type(e).__name__}: {e})."]
 
 
 def _norm_key(text: str) -> str:
@@ -557,21 +557,21 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
     indexed = _input_basenames()
     if indexed is None:
         warnings.append(
-            "INPUT_DIR sem arquivos — checagem de 'file' pulada "
-            "(raws já removidos?)."
+            "INPUT_DIR has no files — skipping the 'file' check "
+            "(raws already removed?)."
         )
     else:
         for path, data in items:
             arq = data.get("file")
             name = os.path.basename(path)
             if not isinstance(arq, str) or not arq.strip():
-                warnings.append(f"{name}: 'file' vazio — o lote não identifica o raw a consumir.")
+                warnings.append(f"{name}: 'file' is empty — the batch cannot identify the raw to consume.")
                 continue
             base = os.path.basename(arq.strip())
             if base not in indexed:
                 errors.append(
-                    f"{name}: arquivo '{base}' não existe em INPUT_DIR "
-                    "(raw errado, renomeado ou já convertido)."
+                    f"{name}: file '{base}' does not exist in INPUT_DIR "
+                    "(wrong, renamed or already converted raw)."
                 )
 
     events: dict[str, set] = {}
@@ -602,16 +602,18 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
         if empties:
             shown = ", ".join(empties[:15])
             if len(empties) > 15:
-                shown += f" … e mais {len(empties) - 15}"
+                shown += f" … and {len(empties) - 15} more"
             known_arcs = vocabulary.load_story_arc_aliases()
+            library = config_compat.library_language()
             labels = sorted(
-                known_arcs[key].display("pt-BR") if key in known_arcs else key
+                known_arcs[key].display(library) if key in known_arcs else key
                 for key in events
             )
             warnings.append(
-                f"{len(empties)} arquivo(s) com story_arc vazio num lote que já "
-                f"tem evento ({', '.join(labels)}): {shown}. Se não for "
-                "minissérie central do evento, preencha com o valor byte-idêntico (Step 7)."
+                f"{len(empties)} file(s) have an empty story_arc in a batch that "
+                f"already has an event ({', '.join(labels)}): {shown}. If a file is "
+                "not the event's central miniseries, fill it with the byte-identical "
+                "value (Step 7)."
             )
 
     series: dict = {}
@@ -635,18 +637,18 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
         for field, values in slot["fields"].items():
             if len(values) > 1:
                 detail = "; ".join(
-                    f"{v or '(vazio)'} → {', '.join(fs)}" for v, fs in sorted(values.items())
+                    f"{v or '(empty)'} → {', '.join(fs)}" for v, fs in sorted(values.items())
                 )
                 errors.append(
-                    f"Série [{label}] com {field} divergente entre arquivos do lote: "
-                    f"{detail}. Isso dividiria a série em duas pastas."
+                    f"Series [{label}] has a divergent {field} across the batch "
+                    f"files: {detail}. This would split the series into two folders."
                 )
         for _cbz, entries in slot["names"].items():
             if len(entries) > 1:
                 shown = ", ".join(f"{n} (filename '{f}')" for n, f in entries)
                 errors.append(
-                    f"Série [{label}] com filename duplicado: {shown} — "
-                    "o segundo CBZ sobrescreveria o primeiro."
+                    f"Series [{label}] has a duplicated filename: {shown} — "
+                    "the second CBZ would overwrite the first."
                 )
 
     return errors, warnings
@@ -655,25 +657,25 @@ def _cross_file_checks(items: list) -> tuple[list, list]:
 def _report_cross_checks(items: list) -> bool:
     """Print the batch-consistency section. Returns True when there is no error."""
     errors, warnings = _cross_file_checks(items)
-    print(f"--- consistência do lote ({len(items)} arquivo(s)) ---")
+    print(f"--- batch consistency ({len(items)} file(s)) ---")
     for line in errors[:20]:
         print(f"[ERROR]  {line}")
     if len(errors) > 20:
-        print(f"[ERROR]  … e mais {len(errors) - 20} erro(s).")
+        print(f"[ERROR]  … and {len(errors) - 20} more error(s).")
     for line in warnings[:15]:
         print(f"[WARN] {line}")
     if len(warnings) > 15:
-        print(f"[WARN] … e mais {len(warnings) - 15} aviso(s).")
+        print(f"[WARN] … and {len(warnings) - 15} more warning(s).")
     if not errors and not warnings:
-        print("[OK]    arquivos coerentes entre si")
+        print("[OK]    files are consistent with each other")
     return not errors
 
 
 def cmd_validate(args):
     """Validate research JSON(s). Exits with code 1 on failure.
 
-    One path: prints "OK" or "ERRO: …" lines (legacy behaviour).
-    Several paths: prints a per-file OK / ERRO summary — validate exactly the
+    One path: prints "OK" or "ERROR: …" lines.
+    Several paths: prints a per-file OK / ERROR summary — validate exactly the
     JSONs of the current batch instead of `--batch <cache dir>`, whose legacy
     files (older filename/series/tags problems) would block Phase D.
     """
@@ -692,7 +694,7 @@ def cmd_validate(args):
             with open(path) as f:
                 data = normalize_research(json.load(f), warn=_schema_warning)
         except (FileNotFoundError, json.JSONDecodeError) as e:
-            print(f"ERRO: {e}", file=sys.stderr)
+            print(f"ERROR: {e}", file=sys.stderr)
             sys.exit(1)
 
         if override:
@@ -700,7 +702,7 @@ def cmd_validate(args):
         errors = _run_validate(data, path, override or None)
         if errors:
             for e in errors:
-                print(f"ERRO: {e}", file=sys.stderr)
+                print(f"ERROR: {e}", file=sys.stderr)
             sys.exit(1)
 
         print("OK")
@@ -713,7 +715,7 @@ def cmd_validate(args):
             with open(path) as f:
                 data = normalize_research(json.load(f), warn=_schema_warning)
         except (FileNotFoundError, json.JSONDecodeError) as e:
-            print(f"ERRO [{os.path.basename(path)}]: {e}")
+            print(f"ERROR [{os.path.basename(path)}]: {e}")
             all_ok = False
             continue
 
@@ -722,7 +724,7 @@ def cmd_validate(args):
         items.append((path, data))
         errors = _run_validate(data, path, override or None)
         if errors:
-            print(f"ERRO [{os.path.basename(path)}]:")
+            print(f"ERROR [{os.path.basename(path)}]:")
             for e in errors:
                 print(f"  - {e}")
             all_ok = False
@@ -739,7 +741,7 @@ def cmd_validate_batch(args):
     """
     Validate all research JSONs in a directory.
 
-    Prints a summary of OK / ERRO per file, then the batch-consistency
+    Prints a summary of OK / ERROR per file, then the batch-consistency
     section (file vs INPUT_DIR, story_arc vs event, series coherence).
     Exits with code 1 if any JSON fails validation or the batch is
     internally inconsistent, 0 if all pass.
@@ -749,7 +751,7 @@ def cmd_validate_batch(args):
     files = sorted(glob.glob(pattern))
 
     if not files:
-        print(f"Nenhum JSON encontrado em: {args.dir}", file=sys.stderr)
+        print(f"No JSON found in: {args.dir}", file=sys.stderr)
         sys.exit(1)
 
     all_ok = True
@@ -759,14 +761,14 @@ def cmd_validate_batch(args):
             with open(path) as f:
                 data = normalize_research(json.load(f), warn=_schema_warning)
         except (FileNotFoundError, json.JSONDecodeError) as e:
-            print(f"ERRO [{os.path.basename(path)}]: {e}")
+            print(f"ERROR [{os.path.basename(path)}]: {e}")
             all_ok = False
             continue
 
         items.append((path, data))
         errors = _run_validate(data, path)
         if errors:
-            print(f"ERRO [{os.path.basename(path)}]:")
+            print(f"ERROR [{os.path.basename(path)}]:")
             for e in errors:
                 print(f"  - {e}")
             all_ok = False
@@ -800,7 +802,7 @@ def cmd_cache(args):
         try:
             data = json.load(sys.stdin)
         except json.JSONDecodeError as e:
-            print(f"ERRO: JSON inválido no stdin: {e}", file=sys.stderr)
+            print(f"ERROR: invalid JSON on stdin: {e}", file=sys.stderr)
             sys.exit(1)
         cache_set(args.series, args.number, data)
         print(f"CACHE: {_cache_key(args.series, args.number)}")
@@ -810,7 +812,7 @@ def cmd_cache(args):
         cache_path = _cache_dir()
         files = sorted(glob.glob(os.path.join(cache_path, "*.json")))
         if not files:
-            print("(cache vazio)")
+            print("(empty cache)")
         for f in files:
             print(os.path.basename(f).replace(".json", ""))
 
@@ -831,7 +833,7 @@ def cmd_verify(args):
     try:
         pesquisa = load_research(json_path)
     except json.JSONDecodeError as e:
-        print(f"ERRO: JSON inválido em {json_path}: {e}", file=sys.stderr)
+        print(f"ERROR: invalid JSON in {json_path}: {e}", file=sys.stderr)
         sys.exit(1)
 
     override = _language_override(args)
@@ -864,26 +866,26 @@ def cmd_set_language(args):
     try:
         tag = require_language(args.lang)
     except LanguageDetectionError as exc:
-        print(f"ERRO: {exc}", file=sys.stderr)
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     path = os.path.abspath(args.json)
     library = getattr(config, "LIBRARY_DIR", "")
     if library and _is_within(path, library):
         print(
-            f"ERRO: {path} is inside LIBRARY_DIR — refusing to rewrite library metadata.",
+            f"ERROR: {path} is inside LIBRARY_DIR — refusing to rewrite library metadata.",
             file=sys.stderr,
         )
         return 1
     if not os.path.isfile(path):
-        print(f"ERRO: file not found: {path}", file=sys.stderr)
+        print(f"ERROR: file not found: {path}", file=sys.stderr)
         return 1
     try:
         data = load_research(path)
     except (OSError, json.JSONDecodeError) as exc:
-        print(f"ERRO: cannot read {path}: {exc}", file=sys.stderr)
+        print(f"ERROR: cannot read {path}: {exc}", file=sys.stderr)
         return 1
     if not isinstance(data, dict):
-        print(f"ERRO: {path} does not hold a JSON object.", file=sys.stderr)
+        print(f"ERROR: {path} does not hold a JSON object.", file=sys.stderr)
         return 1
     meta = data.get("metadata")
     if not isinstance(meta, dict):
@@ -1261,7 +1263,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     for field in ("title", "year", "publisher", "format", "summary", "filename"):
         val = _s(meta, field)
         if not val:
-            errors.append(f"Campo obrigatório vazio: metadata.{field}")
+            errors.append(f"Required field is empty: metadata.{field}")
 
     if not _s(meta, "language") and not str(language or "").strip():
         errors.append(
@@ -1292,15 +1294,15 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     raw_stem = os.path.splitext(raw_file)[0] if raw_file else ""
     if filename and raw_stem and filename == raw_stem:
         errors.append(
-            f"metadata.filename é igual ao nome do arquivo original: '{filename}'. "
-            "Deve ser o nome padronizado da edição (ex: 'Lanterna Verde - Amanhecer Esmeralda #004'), "
-            "nunca uma cópia do nome bruto."
+            f"metadata.filename is identical to the original filename: '{filename}'. "
+            "Use the standardized edition name (for example "
+            "'Green Lantern - Emerald Dawn #004'), never a copy of the raw name."
         )
 
     if filename and _SCAN_GROUP_PATTERNS.search(filename):
         errors.append(
-            f"metadata.filename contém nome de grupo de scan: '{filename}'. "
-            "Remova qualquer referência ao grupo de scan do filename."
+            f"metadata.filename contains a scan-group name: '{filename}'. "
+            "Remove any scan-group reference from the filename."
         )
 
     _UNPADDED_NUMBER = re.compile(r"#(\d{1,2})$")
@@ -1308,15 +1310,15 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     if m:
         n = int(m.group(1))
         errors.append(
-            f"metadata.filename com número sem zero-padding: '#{n}'. "
-            f"Use '#{n:03d}' (3 dígitos)."
+            f"metadata.filename has a number without zero-padding: '#{n}'. "
+            f"Use '#{n:03d}' (3 digits)."
         )
 
     title = _s(meta, "title")
     if _SERIES_NUMBER_PATTERN.match(title):
         errors.append(
-            f"metadata.title parece não pesquisado: '{title}'. "
-            "Deve ser o título individual da edição, não 'Serie #N'."
+            f"metadata.title looks unresearched: '{title}'. "
+            "It must be the issue's own title, not 'Series #N'."
         )
 
     publisher = _s(meta, "publisher")
@@ -1330,8 +1332,8 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     fmt = _s(meta, "format")
     if fmt and fmt not in VALID_FORMATS:
         errors.append(
-            f"metadata.format inválido: '{fmt}'. "
-            f"Valores aceitos: {sorted(VALID_FORMATS)}"
+            f"metadata.format is invalid: '{fmt}'. "
+            f"Accepted values: {sorted(VALID_FORMATS)}"
         )
 
     errors.extend(_story_arc_errors(meta, vocabulary_languages))
@@ -1345,8 +1347,8 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     status = _s(meta, "status")
     if status and status not in VALID_STATUS:
         errors.append(
-            f"metadata.status inválido: '{status}'. "
-            f"Valores aceitos: {sorted(VALID_STATUS)}"
+            f"metadata.status is invalid: '{status}'. "
+            f"Accepted values: {sorted(VALID_STATUS)}"
         )
 
     year_end = _s(meta, "year_end")
@@ -1355,23 +1357,24 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     if year_end:
         if not re.fullmatch(r"\d{4}", year_end):
             errors.append(
-                f"metadata.year_end inválido: '{year_end}'. Use 4 dígitos (ex: '2019')."
+                f"metadata.year_end is invalid: '{year_end}'. "
+                "Use 4 digits (for example '2019')."
             )
         elif volume.isdigit() and int(year_end) < int(volume):
             errors.append(
-                f"metadata.year_end ({year_end}) anterior a metadata.volume ({volume}) — "
-                "volume é o ano do 1º número da série."
+                f"metadata.year_end ({year_end}) is earlier than metadata.volume "
+                f"({volume}) — volume is the year of the series' first issue."
             )
     if status == Status.ENDED.value and not one_shot and not year_end:
         errors.append(
-            "metadata.year_end vazio: obrigatório quando status é 'Ended' (preencha o ano "
-            "em que a série terminou, ex: '2019'). É ele que gera a pasta "
-            "'<Série> (YYYY-YYYY)'. Séries de um ano só usam o mesmo ano nos dois lados."
+            "metadata.year_end is empty: required when status is 'Ended' (fill the "
+            "year the series ended, for example '2019'). It produces the folder "
+            "'<Series> (YYYY-YYYY)'. One-year series use the same year on both sides."
         )
     if status == Status.CONTINUING.value and year_end:
         errors.append(
-            f"metadata.year_end preenchido ({year_end}) mas status é 'Continuing' — "
-            "série em curso não tem ano final. Corrija o status ou limpe year_end."
+            f"metadata.year_end is filled ({year_end}) but status is 'Continuing' — "
+            "an ongoing series has no end year. Fix the status or clear year_end."
         )
 
     errors.extend(_vocabulary_errors(
@@ -1384,7 +1387,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     summary = _s(meta, "summary")
     if summary and len(summary) < 30:
         errors.append(
-            f"metadata.summary muito curta ({len(summary)} chars). Mínimo: 30."
+            f"metadata.summary is too short ({len(summary)} chars). Minimum: 30."
         )
 
     prefix = str(labels.get("collects") or labels.get("collected_prefix") or "").strip()
@@ -1432,9 +1435,9 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         missing = [c for c in char_list if c not in tags_lower]
         if missing:
             errors.append(
-                f"metadata.tags não inclui todos os personagens de characters. "
-                f"Faltando (aproximado): {missing}. "
-                "Tags deve conter todos os personagens de Characters mais locais e conceitos."
+                f"metadata.tags does not include every character from characters. "
+                f"Missing (approximate): {missing}. "
+                "Tags must contain every Character plus locations and concepts."
             )
 
     if tags:
@@ -1446,11 +1449,11 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         ]
         if bad_event_tags:
             errors.append(
-                f"metadata.tags contém nome de evento/história: "
-                f"{bad_event_tags}. Eventos vão em metadata.story_arc (vocabulário "
-                "de arcos) e histórias em metadata.title — tags só "
-                "entidades pesquisáveis (personagens, equipes, locais, "
-                "organizações, conceitos; nunca eras: era é series_group)."
+                f"metadata.tags contains an event/story name: "
+                f"{bad_event_tags}. Events belong in metadata.story_arc (arc "
+                "vocabulary) and stories in metadata.title — tags are searchable "
+                "entities only (characters, teams, locations, organizations, "
+                "concepts; never eras: an era is series_group)."
             )
         def _eranorm(s: str) -> str:
             return " ".join(str(s).replace("-", " ").split()).casefold()
@@ -1460,9 +1463,9 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         ]
         if bad_era_tags:
             errors.append(
-                f"metadata.tags contém nome de era (SeriesGroup): "
-                f"{bad_era_tags}. A era já vive em metadata.series_group — "
-                "remova a(s) tag(s); eras não são entidades de busca em Tags."
+                f"metadata.tags contains an era name (SeriesGroup): "
+                f"{bad_era_tags}. The era already lives in metadata.series_group — "
+                "remove the tag(s); eras are not search entities in Tags."
             )
 
     _KNOWN_CODENAMES = {
@@ -1493,9 +1496,9 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         found_codenames = [c for c in char_list if c in _KNOWN_CODENAMES]
         if found_codenames:
             errors.append(
-                f"metadata.characters contém codinomes: {found_codenames}. "
-                "Use nomes reais (ex: 'Bruce Wayne', não 'Batman'). "
-                "Codinomes vão em MainCharacterOrTeam."
+                f"metadata.characters contains codenames: {found_codenames}. "
+                "Use real names (for example 'Bruce Wayne', not 'Batman'). "
+                "Codenames belong in MainCharacterOrTeam."
             )
 
     if title and tags:
@@ -1523,11 +1526,11 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             )
             if is_title:
                 errors.append(
-                    f"metadata.tags contém o título da edição/arco: '{ent}'. "
-                    "Tags são entidades pesquisáveis (personagens, locais, organizações, "
-                    "conceitos) — nunca títulos nem eras (era é series_group). "
-                    "O título vai em metadata.title "
-                    "(o original, em notes)."
+                    f"metadata.tags contains the issue/arc title: '{ent}'. "
+                    "Tags are searchable entities (characters, locations, "
+                    "organizations, concepts) — never titles or eras (an era is "
+                    "series_group). The title belongs in metadata.title "
+                    "(the original in notes)."
                 )
                 break
 
@@ -1537,7 +1540,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         if isinstance(u, str)
     ]
     if not any(u.strip() for u in all_urls):
-        errors.append("sources: pelo menos uma URL é obrigatória.")
+        errors.append("sources: at least one URL is required.")
 
     nucleus = meta.get("nucleus")
     if nucleus is not None:
@@ -1648,7 +1651,7 @@ def cmd_migrate(args):
         problems.extend(f"{label}: {problem}" for problem in root_problems)
 
     if problems:
-        print("ERRO: migration aborted — no file was written.", file=sys.stderr)
+        print("ERROR: migration aborted — no file was written.", file=sys.stderr)
         for problem in problems:
             print(f"  - {problem}", file=sys.stderr)
         return 1
@@ -1766,7 +1769,7 @@ def main():
     try:
         sys.exit(args.func(args))
     except config_compat.ConfigError as exc:
-        print(f"ERRO: {exc}", file=sys.stderr)
+        print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
 
 
