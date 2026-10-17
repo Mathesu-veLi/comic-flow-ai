@@ -80,6 +80,9 @@ after the P0 fixes:
 
 ### Session 6 — Series names and folders
 
+**Status:** implemented in `scripts/series_registry.py` (+ `scripts/cli/series.sh`), with
+router and `series.json` integration and tests.
+
 - Canonical series identity across languages (contract section 4).
 - `series.json` and folder naming for a series that exists in more than one language.
 - Uses the vocabulary and locale layers; VOC-01 is resolved (eras closed in
