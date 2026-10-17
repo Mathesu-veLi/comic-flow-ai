@@ -108,7 +108,7 @@ Not used by default (prior batches returned `confidence=none` on GibiHQ/Os Impos
 - Never call `describe_image`; never use OCR to see an image. You do not look at images at all — @cover-reader already did.
 
 ## More constraints
-- `series` and folder names use the canonical series name: the published localized name when one exists, otherwise the original published name. **Never machine-translate a series name.**
+- `series` and folder names use the canonical series name: the published localized name when one exists, otherwise the original published name. **Never machine-translate a series name.** For an existing series, `./scripts/cli/series.sh lookup "<name>" --volume YYYY` returns the registry's display name — use it verbatim so a variant spelling cannot create a second series.
 - `title` follows the metadata language — priority: (1) title from the cover sidecar, (2) the published localized title, (3) a faithful translation of `StoryTitle1` by you + `Título original: '…'` / `Original title: '…'` / `Originaltitel: '…'` in `notes` — never `"Série #N"`, never a machine translation.
   - Fallback when `StoryTitle1` is empty (routine for annuals/specials): use the official DC solicitation headline (dc.com / previewsworld.com / CBR solicit — one search per series, not per issue — the orchestrator may already have noted it), render it faithfully in the metadata language and record the locale pack's `official_solicitation_title` prefix + `'…'` in `notes`; never invent one and never OCR it off the cover.
 - CBZ filenames must not contain scan group markers (ZonaFantasma, HQsOnline, etc.)
