@@ -208,7 +208,9 @@ edition. The registry is local, untracked state under `DATA_DIR`
   "names": {
     "pt-BR": "Asa Noturna",
     "en-US": "Nightwing"
-  }
+  },
+  "volume": "1996",
+  "folders": ["Batman/Dick Grayson/Asa Noturna (1996-)"]
 }
 ```
 
@@ -219,6 +221,8 @@ edition. The registry is local, untracked state under `DATA_DIR`
 | `original_language` | Language in which the work was first published. |
 | `original_name` | The name as first published. Never translated. |
 | `names` | Map of BCP 47 tag to the **published** name in that language. Only verified published names; no translations, no transliterations, no fan names. |
+| `volume` | Local routing field: year of the series' first issue, used to tell two same-name series apart. |
+| `folders` | Local routing field: library-relative POSIX paths registered for the series. The first one that still exists on disk is reused; it is never renamed or moved. |
 
 ### Display rule
 
@@ -227,7 +231,9 @@ display_name = names[canonical_language] if present else original_name
 ```
 
 `display_name` is what goes into `Series`, `AlternateSeries` and the new-series folder
-name. `series.json`'s `name` follows the same rule.
+name. `series.json`'s `name` follows the same rule. When the record has a folder that
+still exists on disk, the router reuses that folder instead of recomputing it, so a later
+research pass can never split one series into two folders.
 
 ### New series
 
@@ -255,6 +261,23 @@ series name. Compare the base name and re-apply the suffix when creating a folde
 
 Changing `LIBRARY_LANGUAGE` never renames or relabels an existing series. New series use
 the new language; old ones keep their canonical name.
+
+### Maintenance
+
+`scripts/series_registry.py` (`scripts/cli/series.sh`) owns the registry:
+
+```
+series.sh list
+series.sh show <id-or-name>
+series.sh lookup "<name>" [--volume YYYY]
+series.sh sync [--apply]
+series.sh add-name <id> <language> "<published name>"
+```
+
+`sync` registers the series folders already on disk. It is read-only by default, reports
+`add` / `update` / `unchanged` per folder, and only writes with `--apply`; it never
+renames, moves or rewrites a library folder. `add-name` records a verified published name
+in a supported language (`locales/`), never a translation.
 
 ---
 
