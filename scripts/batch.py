@@ -339,7 +339,7 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
                       "Detection found no usable page. Leave metadata.language empty "
                       "and report it; the user decides with --language or "
                       "`research.py set-language`."]
-    lines += ["", "## series_info (campos estáveis — copie verbatim, sem alterar)"]
+    lines += ["", "## series_info (stable fields — copy verbatim, do not change)"]
     if series_info:
         lines += ["```json", json.dumps(series_info, indent=2, ensure_ascii=False), "```"]
     else:

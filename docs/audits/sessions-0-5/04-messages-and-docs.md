@@ -148,6 +148,14 @@ contract is English; the user-facing entry point is not.
   edit (depends on LANG-05 and VOC-01).
 - The README states DC-only today and the plan for other publishers.
 
+**Found while translating (fixed here).** `.opencode/skills/issue-research/SKILL.md` listed
+the `series_info` cache fields with English keys, while `.opencode/agents/orchestrator.md`
+wrote them in Portuguese (`nucleo`, `personagem`, `serie`, `oneshot`) and `batch.py`
+printed a Portuguese header. The cache is free-form and inlined verbatim into the brief, so
+the researcher was told to copy keys that were not there. The orchestrator now writes the
+English keys, the brief header is English, and both documents note that a pre-rename cache
+may still carry the Portuguese spellings.
+
 ---
 
 ## DOC-03 — Contract details that no longer match the code

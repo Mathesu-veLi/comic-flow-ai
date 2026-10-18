@@ -66,11 +66,11 @@ Run this once before anything else. It creates the venv if missing and activates
 Stamp each step: `echo "[t] $(date +%T) <step> start|end"`. After steps 3 and 4 also record the elapsed seconds so the history stays honest: `./scripts/cli/queue.sh time <lote id> capas|pesquisa <seconds>` (`prepare_batch.sh` and `convert_batch.sh` record theirs).
 
 **1. Series info — once per group, only if the cache is empty. Do this BEFORE prepare** (the cache gets inlined into every brief):
-`./scripts/cli/research_cache.sh get "<serie>" "series_info"`. On `NAO_ENCONTRADO`, research the series once (`dc.fandom.com`, `guiadosquadrinhos.com`): `nucleo`, `personagem`, `serie` (Portuguese), `publisher`, `status`, `volume`, `year_end`, then store **only stable fields**:
+`./scripts/cli/research_cache.sh get "<series>" "series_info"`. On `NAO_ENCONTRADO`, research the series once (`dc.fandom.com`, `guiadosquadrinhos.com`): `nucleus`, `character`, `series` (in `LIBRARY_LANGUAGE`), `publisher`, `status`, `volume`, `year_end`, then store **only stable fields**:
 ```bash
-echo '{"nucleo":"…","personagem":"…","serie":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | ./scripts/cli/research_cache.sh set "<serie>" "series_info"
+echo '{"nucleus":"…","character":"…","series":"…","publisher":"…","status":"…","volume":"…","year_end":"…"}' | ./scripts/cli/research_cache.sh set "<series>" "series_info"
 ```
-Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`, `mainchar`, `gtin`, `storyarc`, `month`, `year`, `number`) and never `seriesgroup` — it is the era of each issue's content, and one run can cross eras (e.g. Asa Noturna (2016-): Renascimento → Fronteira Infinita). Never `get`/`set` per-issue keys.
+A cache written before the English rename may still carry `nucleo`, `personagem`, `serie` and `oneshot`; the researcher maps them to the English artifact keys. Never cache per-issue fields (`title`, credits, `summary`, `characters`, `tags`, `mainchar`, `gtin`, `story_arc`, `month`, `year`, `number`) and never `series_group` — it is the era of each issue's content, and one run can cross eras (e.g. Asa Noturna (2016-): Renascimento → Fronteira Infinita). Never `get`/`set` per-issue keys.
 
 **2. Prepare — one script call.**
 ```bash
