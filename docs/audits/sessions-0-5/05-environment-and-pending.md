@@ -92,6 +92,9 @@ router and `series.json` integration and tests.
 
 ### Session 7 — README, docs and `adding-a-language`
 
+**Status:** implemented: `README.md`, `docs/*.md` and `scripts/cli/README.md` are English;
+`docs/adding-a-language.md` is the contributor guide.
+
 - English `README.md` and `docs/*` (DOC-02).
 - `docs/adding-a-language.md`: required pack contents, detection/OCR setup, research
   sources, fixtures and the validation checklist (contract section 9).

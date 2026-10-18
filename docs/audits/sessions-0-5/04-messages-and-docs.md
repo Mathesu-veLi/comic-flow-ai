@@ -111,7 +111,7 @@ filename, which is what a new contributor will look for.
 
 ## DOC-02 — `README.md` and `docs/*` are still Portuguese
 
-**Severity:** P2 · **Status:** open (session 7)
+**Severity:** P2 · **Status:** fixed (session 7)
 
 **Evidence**
 

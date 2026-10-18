@@ -75,7 +75,7 @@ proposed fix and acceptance criteria. Severity means:
 | LANG-05 | P1 | detection | Tesseract/langid code maps are hardcoded; packs have no `langid` field |
 | MSG-01 | P1 | messages | The validator still emits Portuguese errors |
 | DOC-01 | P1 | docs | Skills and agents still say `pesquisa.json`; the artifact is `<slug>.json` |
-| DOC-02 | P2 | docs | `README.md` and `docs/*` are still Portuguese (session 7) |
+| DOC-02 | P2 | docs | `README.md` and `docs/*` are still Portuguese (session 7) — fixed |
 | DOC-03 | P2 | docs | Contract statements that no longer match the code (session number, migration scope, queue field, labels) |
 | LANG-06 | P2 | tests | Detection tests only exercise positive, 0–1 `langid` scores |
 | LANG-07 | P2 | detection | `_identify` returns the best *supported* language even when the global top is unsupported |
@@ -84,14 +84,14 @@ proposed fix and acceptance criteria. Severity means:
 
 **Fixed:** LANG-01, LANG-02, LANG-03, LANG-04, LANG-05, LANG-06, LANG-07, CFG-01,
 CFG-02, VOC-01, LOC-01, LOC-02, LOC-03, LOC-04, SCH-01, SCH-02, SCH-03, SCH-04,
-MIG-01, MIG-02, MSG-01, DOC-01, DOC-03, D4, D5, D6, D8.
+MIG-01, MIG-02, MSG-01, DOC-01, DOC-02, DOC-03, D4, D5, D6, D8.
 
-**Open — P2:** DOC-02 (English README/docs, session 7).
+**Open — P2:** none.
 
 **Environment:** ENV-01 (Tesseract `eng`/`deu` packs), ENV-02 (venv state).
 
-**Pending:** sessions 6 (series identity), 7 (English docs + `adding-a-language`), 8
-(DC taxonomy pack).
+**Pending:** session 8 (DC taxonomy pack). Sessions 6 (series identity) and 7 (English
+docs + `adding-a-language`) are done.
 
 ## What the audit verified as working
 
