@@ -240,15 +240,15 @@ for i, it in enumerate(items):
         "folder": folder,
         "skip": False,
         "values": {
-            "serie": str(merged["name"]).strip(),
+            "series": str(merged["name"]).strip(),
             "publisher": str(merged["publisher"]).strip() or "DC Comics",
             "volume": volume,
             "status": status,
             "year_end": year_end if status == "Ended" else "",
             "format": str(merged["booktype"]).strip() or "Print",
             "summary": str(merged["description"] or ""),
-            "personagem": merged["character"],
-            "nucleo": merged["nucleus"],
+            "character": merged["character"],
+            "nucleus": merged["nucleus"],
             "total_issues": merged["total_issues"],
         },
         "publication_run": expected_suffix(volume, year_end, status)[1:-1],
@@ -282,10 +282,10 @@ for pi, p in enumerate(plan, 1):
             continue
     n_created += 1
     out.append(
-        f"[CRIAR]     {p['rel']} | name={v['serie']!r} volume={v['volume']} "
+        f"[CRIAR]     {p['rel']} | name={v['series']!r} volume={v['volume']} "
         f"status={v['status']} run={p['publication_run']} "
         f"issues={v['total_issues']} "
-        f"character={v['personagem']!r} nucleus={v['nucleo']!r}"
+        f"character={v['character']!r} nucleus={v['nucleus']!r}"
     )
 
 for line in out:
