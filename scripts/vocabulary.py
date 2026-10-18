@@ -1,20 +1,30 @@
 """
-vocabulary.py — closed publishing eras and an open story-arc vocabulary.
+vocabulary.py — taxonomy packs: closed eras and an open story-arc vocabulary.
 
-Eras (`series_group`) are publisher taxonomy: a small, closed list in
-`data/vocabulary/series_groups.json`.
+A taxonomy pack is tracked data under `data/taxonomy/<id>/`: a `manifest.json`
+declares the pack identity, its imprints and the small recognition lists, and
+names the two vocabularies that hold the data. The active pack is `dc`
+(`DEFAULT_TAXONOMY`).
 
-Story arcs are open. The only tracked story-arc data is an optional alias
-overlay, `data/vocabulary/story_arc_aliases.json`, used to recognise known
-cross-language names and keep their stable IDs. A new arc does not require an
-edit here: a validated research artifact may introduce it when it carries the
-published name and a source URL. Its stable ID is a slug of that name.
+Eras (`series_group`) are a small, closed work taxonomy in the pack's
+`series_groups.json`.
+
+Story arcs are open. The pack's `story_arc_aliases.json` is an optional alias
+overlay, used to recognise known cross-language names and keep their stable IDs.
+A new arc does not require an edit here: a validated research artifact may
+introduce it when it carries the published name and a source URL. Its stable ID
+is a slug of that name.
+
+Taxonomy belongs to the work, never to the publisher: a locale pack decides
+which publisher an edition markets, the taxonomy pack decides the continuity of
+the work. The loader takes a pack ID, never a publisher.
 
 An index derived from research artifacts and the existing library
 (`DATA_DIR/vocabulary/story_arcs.index.json`) supplies lookup and near-duplicate
 warnings. It is generated, never edited by hand.
 
 CLI:
+    python3 scripts/vocabulary.py packs
     python3 scripts/vocabulary.py lookup "<name>"
     python3 scripts/vocabulary.py eras
     python3 scripts/vocabulary.py index
@@ -40,18 +50,32 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from xml.etree import ElementTree
 
-VOCABULARY_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "vocabulary"
-)
-SERIES_GROUPS_FILE = os.path.join(VOCABULARY_DIR, "series_groups.json")
-STORY_ARC_ALIASES_FILE = os.path.join(VOCABULARY_DIR, "story_arc_aliases.json")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TAXONOMY_DIR = os.path.join(REPO_ROOT, "data", "taxonomy")
+DEFAULT_TAXONOMY = "dc"
 
 INDEX_VERSION = 1
 NEAR_MATCH_RATIO = 0.86
 
 
 class VocabularyError(RuntimeError):
-    """A tracked vocabulary file is missing, unreadable or malformed."""
+    """A taxonomy pack is missing, unreadable or malformed."""
+
+
+@dataclass(frozen=True)
+class TaxonomyPack:
+    """One taxonomy pack: identity, imprints, recognition lists and data files."""
+
+    id: str
+    names: dict
+    imprints: tuple[str, ...]
+    series_groups_file: str
+    story_arc_aliases_file: str
+    story_arc_tag_deny_extra: tuple[str, ...]
+    series_group_tag_deny_extra: tuple[str, ...]
+    nuclei_without_character: frozenset[str]
+    root: str
+    raw: dict
 
 
 @dataclass(frozen=True)
@@ -74,16 +98,16 @@ class Entry:
         return self.id
 
 
-def _read_json(path: str) -> dict:
+def _read_json(path: str, what: str = "vocabulary file") -> dict:
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
     except FileNotFoundError as exc:
-        raise VocabularyError(f"missing vocabulary file: {path}") from exc
+        raise VocabularyError(f"missing {what}: {path}") from exc
     except (OSError, json.JSONDecodeError) as exc:
-        raise VocabularyError(f"unreadable vocabulary file: {path} ({exc})") from exc
+        raise VocabularyError(f"unreadable {what}: {path} ({exc})") from exc
     if not isinstance(data, dict):
-        raise VocabularyError(f"vocabulary file must be a JSON object: {path}")
+        raise VocabularyError(f"{what} must be a JSON object: {path}")
     return data
 
 
@@ -109,16 +133,156 @@ def _entries(path: str, kind: str) -> dict:
     return out
 
 
-@lru_cache(maxsize=1)
-def load_series_groups() -> dict:
+def available_packs() -> tuple[str, ...]:
+    """IDs of the discoverable taxonomy packs, in alphabetical order."""
+    try:
+        entries = sorted(os.scandir(TAXONOMY_DIR), key=lambda entry: entry.name)
+    except OSError:
+        return ()
+    return tuple(
+        entry.name for entry in entries
+        if entry.is_dir()
+        and os.path.isfile(os.path.join(entry.path, "manifest.json"))
+    )
+
+
+def _manifest_names(value: object, path: str) -> dict:
+    if not isinstance(value, dict) or not value:
+        raise VocabularyError(f"{path}: 'names' must be a non-empty object")
+    if "en-US" not in value:
+        raise VocabularyError(f"{path}: 'names' needs an 'en-US' entry")
+    names: dict = {}
+    for tag, name in value.items():
+        if not isinstance(tag, str) or not tag.strip():
+            raise VocabularyError(f"{path}: 'names' has an empty language tag")
+        if name is None:
+            names[tag] = None
+            continue
+        if not isinstance(name, str) or not name.strip():
+            raise VocabularyError(
+                f"{path}: 'names' value for {tag!r} must be a string or null"
+            )
+        names[tag] = name
+    return names
+
+
+def _manifest_strings(value: object, field: str, path: str) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise VocabularyError(f"{path}: {field!r} must be a list of strings")
+    out = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise VocabularyError(f"{path}: {field!r} must be a list of strings")
+        out.append(item)
+    return tuple(out)
+
+
+def _manifest_imprints(value: object, path: str) -> tuple[str, ...]:
+    imprints = _manifest_strings(value, "imprints", path)
+    if not imprints:
+        raise VocabularyError(f"{path}: 'imprints' must not be empty")
+    if len(set(imprints)) != len(imprints):
+        raise VocabularyError(f"{path}: 'imprints' must not repeat a value")
+    return imprints
+
+
+def _manifest_reference(manifest: dict, field: str, root: str,
+                        manifest_path: str) -> str:
+    value = manifest.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise VocabularyError(
+            f"{manifest_path}: {field!r} must name a file inside the pack"
+        )
+    text = value.strip()
+    parts = text.replace("\\", "/").split("/")
+    if os.path.isabs(text) or ".." in parts:
+        raise VocabularyError(
+            f"{manifest_path}: {field!r} must stay inside the pack: {text!r}"
+        )
+    if not os.path.isfile(os.path.join(root, text)):
+        raise VocabularyError(
+            f"{manifest_path}: {field!r} points to a missing file: {text}"
+        )
+    return text
+
+
+@lru_cache(maxsize=8)
+def load_pack(pack_id: str | None = None) -> TaxonomyPack:
+    """Load and validate one taxonomy pack; the default is `dc`."""
+    resolved = str(pack_id or DEFAULT_TAXONOMY)
+    available = available_packs()
+    if resolved not in available:
+        listing = ", ".join(available) or "none"
+        raise VocabularyError(
+            f"unknown taxonomy pack {resolved!r}. Available: {listing}"
+        )
+    root = os.path.join(TAXONOMY_DIR, resolved)
+    manifest_path = os.path.join(root, "manifest.json")
+    raw = _read_json(manifest_path, "taxonomy manifest")
+    version = raw.get("version")
+    if version != 1:
+        raise VocabularyError(
+            f"{manifest_path}: 'version' must be 1, got {version!r}"
+        )
+    manifest_id = raw.get("id")
+    if not isinstance(manifest_id, str) or not manifest_id.strip():
+        raise VocabularyError(f"{manifest_path}: 'id' must be a non-empty string")
+    if manifest_id != resolved:
+        raise VocabularyError(
+            f"{manifest_path}: 'id' {manifest_id!r} does not match the "
+            f"directory {resolved!r}"
+        )
+    return TaxonomyPack(
+        id=manifest_id,
+        names=_manifest_names(raw.get("names"), manifest_path),
+        imprints=_manifest_imprints(raw.get("imprints"), manifest_path),
+        series_groups_file=_manifest_reference(
+            raw, "series_groups", root, manifest_path),
+        story_arc_aliases_file=_manifest_reference(
+            raw, "story_arc_aliases", root, manifest_path),
+        story_arc_tag_deny_extra=_manifest_strings(
+            raw.get("story_arc_tag_deny_extra"),
+            "story_arc_tag_deny_extra", manifest_path),
+        series_group_tag_deny_extra=_manifest_strings(
+            raw.get("series_group_tag_deny_extra"),
+            "series_group_tag_deny_extra", manifest_path),
+        nuclei_without_character=frozenset(_manifest_strings(
+            raw.get("nuclei_without_character"),
+            "nuclei_without_character", manifest_path)),
+        root=root,
+        raw=raw,
+    )
+
+
+def series_groups_path(pack_id: str | None = None) -> str:
+    """Path of the closed era vocabulary in the requested pack."""
+    pack = load_pack(pack_id)
+    return os.path.join(pack.root, pack.series_groups_file)
+
+
+def story_arc_aliases_path(pack_id: str | None = None) -> str:
+    """Path of the story-arc alias overlay in the requested pack."""
+    pack = load_pack(pack_id)
+    return os.path.join(pack.root, pack.story_arc_aliases_file)
+
+
+@lru_cache(maxsize=8)
+def load_series_groups(pack_id: str | None = None) -> dict:
     """Closed era vocabulary, stable ID -> Entry."""
-    return _entries(SERIES_GROUPS_FILE, "series group")
+    return _entries(series_groups_path(pack_id), "series group")
 
 
-@lru_cache(maxsize=1)
-def load_story_arc_aliases() -> dict:
+@lru_cache(maxsize=8)
+def load_story_arc_aliases(pack_id: str | None = None) -> dict:
     """Optional story-arc alias overlay, stable ID -> Entry."""
-    return _entries(STORY_ARC_ALIASES_FILE, "story arc alias")
+    return _entries(story_arc_aliases_path(pack_id), "story arc alias")
+
+
+def clear_caches() -> None:
+    """Drop the pack, era and story-arc caches (tests or a rewritten manifest)."""
+    load_pack.cache_clear()
+    load_series_groups.cache_clear()
+    load_story_arc_aliases.cache_clear()
 
 
 def normalize(value: str) -> str:
@@ -178,9 +342,10 @@ def series_group_name(entry_id: str, language: str) -> str:
     return entry.display(language) if entry else entry_id
 
 
-def story_arc_lookup(value: str, index: dict | None = None) -> Entry | None:
+def story_arc_lookup(value: str, index: dict | None = None,
+                     pack_id: str | None = None) -> Entry | None:
     """Known story arc for an ID, name or alias (overlay first, then index)."""
-    entry = _find(load_story_arc_aliases(), value)
+    entry = _find(load_story_arc_aliases(pack_id), value)
     if entry is not None:
         return entry
     if index:
@@ -188,12 +353,13 @@ def story_arc_lookup(value: str, index: dict | None = None) -> Entry | None:
     return None
 
 
-def story_arc_id(value: str, index: dict | None = None) -> str | None:
+def story_arc_id(value: str, index: dict | None = None,
+                 pack_id: str | None = None) -> str | None:
     """Stable ID for a story arc; unknown names get a slug, empty stays None."""
     text = normalize(value)
     if not text:
         return None
-    entry = story_arc_lookup(text, index)
+    entry = story_arc_lookup(text, index, pack_id)
     return entry.id if entry else slugify(text)
 
 
@@ -351,13 +517,14 @@ def build_index(research_dir: str, library_dir: str = "", warn=None) -> dict:
     return index
 
 
-def near_matches(value: str, index: dict | None = None, limit: int = 3) -> list:
+def near_matches(value: str, index: dict | None = None, limit: int = 3,
+                 pack_id: str | None = None) -> list:
     """Closest known story-arc names for a candidate (ID, name, ratio)."""
     text = normalize(value)
     if not text:
         return []
     candidates: dict = {}
-    for entry in load_story_arc_aliases().values():
+    for entry in load_story_arc_aliases(pack_id).values():
         for name in entry.names.values():
             candidates.setdefault(name, entry.id)
         for alias in entry.aliases:
@@ -380,16 +547,20 @@ def near_matches(value: str, index: dict | None = None, limit: int = 3) -> list:
     return scored[:limit]
 
 
-def validate_data_files(languages: tuple) -> list[str]:
-    """Completeness errors for the tracked vocabulary files.
+def validate_data_files(languages: tuple, pack_id: str | None = None) -> list[str]:
+    """Completeness errors for one taxonomy pack's manifest and vocabularies.
 
     Every entry needs a name (or an explicit `null`) for every supported
     language. `null` means "no localized name verified"; the display falls back
     to English and then to the stable ID, never to another language.
     """
+    pack = load_pack(pack_id)
     errors: list[str] = []
-    for path, entries in ((SERIES_GROUPS_FILE, load_series_groups()),
-                          (STORY_ARC_ALIASES_FILE, load_story_arc_aliases())):
+    for filename, entries in (
+        (pack.series_groups_file, load_series_groups(pack.id)),
+        (pack.story_arc_aliases_file, load_story_arc_aliases(pack.id)),
+    ):
+        path = os.path.join(pack.root, filename)
         raw = _read_json(path)
         for entry_id in entries:
             names = raw.get(entry_id, {}).get("names") or {}
@@ -407,18 +578,20 @@ def _emit(payload) -> None:
 
 
 def cmd_lookup(args) -> int:
-    entry = story_arc_lookup(args.name)
+    entry = story_arc_lookup(args.name, pack_id=args.pack)
     index: dict = {"version": INDEX_VERSION, "entries": {}}
     if entry is None:
         try:
             index = load_index(args.index)
         except Exception:
             index = {"version": INDEX_VERSION, "entries": {}}
-        entry = story_arc_lookup(args.name, index)
+        entry = story_arc_lookup(args.name, index, args.pack)
     if entry is None:
         _emit({"known": False, "id": None, "name": args.name,
                "slug": slugify(args.name),
-               "suggestions": [name for _id, name, _ratio in near_matches(args.name, index)]})
+               "suggestions": [name for _id, name, _ratio in
+                               near_matches(args.name, index,
+                                            pack_id=args.pack)]})
         return 1
     _emit({"known": True, "id": entry.id, "name": entry.display(args.language),
            "names": entry.names, "aliases": list(entry.aliases),
@@ -427,11 +600,11 @@ def cmd_lookup(args) -> int:
 
 
 def cmd_eras(args) -> int:
-    raw = _read_json(SERIES_GROUPS_FILE)
+    raw = _read_json(series_groups_path(args.pack))
     _emit([
         {"id": entry.id, "name": entry.display(args.language), "names": entry.names,
          "aliases": list(entry.aliases), "period": raw.get(entry.id, {}).get("period", "")}
-        for entry in load_series_groups().values()
+        for entry in load_series_groups(args.pack).values()
     ])
     return 0
 
@@ -449,7 +622,7 @@ def cmd_index(args) -> int:
 
 
 def cmd_add(args) -> int:
-    path = args.file or STORY_ARC_ALIASES_FILE
+    path = args.file or story_arc_aliases_path(args.pack)
     data = _read_json(path)
     entry_id = slugify(args.id) if args.id else ""
     if not entry_id:
@@ -474,36 +647,54 @@ def cmd_add(args) -> int:
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2, sort_keys=True)
         fh.write("\n")
-    load_story_arc_aliases.cache_clear()
+    clear_caches()
     print(f"{entry_id} written to {os.path.relpath(path)}")
+    return 0
+
+
+def cmd_packs(args) -> int:
+    _emit([
+        {"id": pack.id, "names": pack.names, "path": pack.root}
+        for pack in (load_pack(pack_id) for pack_id in available_packs())
+    ])
     return 0
 
 
 def cmd_check(args) -> int:
     from scripts import config_compat
 
-    errors = validate_data_files(config_compat.supported_languages())
+    errors = validate_data_files(config_compat.supported_languages(), args.pack)
     for error in errors:
         print(f"[ERROR] {error}", file=sys.stderr)
     if errors:
         return 1
-    print(f"vocabulary OK ({len(load_series_groups())} eras, "
-          f"{len(load_story_arc_aliases())} known story arcs)")
+    pack = load_pack(args.pack)
+    print(f"taxonomy OK ({pack.id}: {len(load_series_groups(pack.id))} eras, "
+          f"{len(load_story_arc_aliases(pack.id))} known story arcs, "
+          f"{len(pack.imprints)} imprints, "
+          f"{len(pack.nuclei_without_character)} nuclei)")
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Closed eras and open story-arc vocabulary.")
+    parser = argparse.ArgumentParser(
+        description="Taxonomy packs: closed eras and an open story-arc vocabulary."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_packs = sub.add_parser("packs", help="List the discoverable taxonomy packs")
+    p_packs.set_defaults(func=cmd_packs)
 
     p_lookup = sub.add_parser("lookup", help="Resolve a story-arc name, alias or ID")
     p_lookup.add_argument("name")
     p_lookup.add_argument("--language", default="", help="Display language (default: LIBRARY_LANGUAGE)")
     p_lookup.add_argument("--index", default="", help="Generated index path")
+    p_lookup.add_argument("--pack", default=DEFAULT_TAXONOMY, help="Taxonomy pack (default: dc)")
     p_lookup.set_defaults(func=cmd_lookup)
 
     p_eras = sub.add_parser("eras", help="Print the closed era vocabulary")
     p_eras.add_argument("--language", default="", help="Display language (default: LIBRARY_LANGUAGE)")
+    p_eras.add_argument("--pack", default=DEFAULT_TAXONOMY, help="Taxonomy pack (default: dc)")
     p_eras.set_defaults(func=cmd_eras)
 
     p_index = sub.add_parser("index", help="Rebuild the derived story-arc index")
@@ -516,9 +707,11 @@ def main() -> int:
     p_add.add_argument("--name", action="append", metavar="LANG=VALUE")
     p_add.add_argument("--alias", action="append")
     p_add.add_argument("--file", default="", help="Overlay path (default: tracked file)")
+    p_add.add_argument("--pack", default=DEFAULT_TAXONOMY, help="Taxonomy pack (default: dc)")
     p_add.set_defaults(func=cmd_add)
 
-    p_check = sub.add_parser("check", help="Validate the tracked vocabulary files")
+    p_check = sub.add_parser("check", help="Validate the taxonomy pack")
+    p_check.add_argument("--pack", default=DEFAULT_TAXONOMY, help="Taxonomy pack (default: dc)")
     p_check.set_defaults(func=cmd_check)
 
     args = parser.parse_args()

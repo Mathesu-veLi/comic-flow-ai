@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "dc",
+  "names": {
+    "en-US": "DC",
+    "pt-BR": "DC",
+    "de-DE": "DC"
+  },
+  "imprints": [
+    "DC Comics",
+    "DC Black Label",
+    "DC Vertigo",
+    "DC Universe"
+  ],
+  "series_groups": "series_groups.json",
+  "story_arc_aliases": "story_arc_aliases.json",
+  "story_arc_tag_deny_extra": [
+    "Emerald Twilight",
+    "Emerald Knights",
+    "Brightest Day",
+    "Blackest Night",
+    "Sinestro Corps War",
+    "War of the Light",
+    "Knightfall",
+    "Knight Terrors",
+    "Dark Crisis",
+    "Dark Nights: Metal",
+    "Dark Nights: Death Metal",
+    "Year of the Villain",
+    "Flashpoint",
+    "Infinite Crisis",
+    "Final Crisis",
+    "The Final Night",
+    "Reign of the Supermen!",
+    "No Man's Land",
+    "Zero Hour",
+    "Dark Web",
+    "Fear State",
+    "Gang War",
+    "Shadow War",
+    "Beast World",
+    "Lazarus Planet"
+  ],
+  "series_group_tag_deny_extra": [
+    "Saga do Batman"
+  ],
+  "nuclei_without_character": [
+    "Lanternas",
+    "Liga da Justiça",
+    "Titãs",
+    "Lobo",
+    "Caçador de Marte",
+    "Katar Hol",
+    "Vigilante",
+    "Slade Wilson",
+    "Vril Dox",
+    "Zatanna"
+  ]
+}

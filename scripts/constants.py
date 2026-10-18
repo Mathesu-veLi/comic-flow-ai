@@ -1,14 +1,15 @@
+"""constants.py — enums and snapshots of the default taxonomy pack.
+
+`SERIESGROUP_*`, `STORYARC_*` and the tag-deny extras are read from
+`data/taxonomy/dc/` at import. A pack edit is visible to a new process; a
+long-running one must call `vocabulary.clear_caches()` and reload, or restart.
+"""
 
 from enum import Enum
 
 from scripts import vocabulary
 
-
-class Publisher(str, Enum):
-    DC_COMICS = "DC Comics"
-    PANINI_COMICS = "Panini Comics"
-    EAGLEMOSS = "Eaglemoss Collections"
-    ABRIL = "Editora Abril"
+_TAXONOMY = vocabulary.load_pack()
 
 
 class Format(str, Enum):
@@ -22,30 +23,11 @@ class Format(str, Enum):
     GRAPHIC_NOVEL = "Graphic Novel"
 
 
-class SeriesGroup(str, Enum):
-    """Legacy pt-BR display values for the DC publishing eras.
-
-    The stable IDs used by the research schema are in SERIESGROUP_REGISTRY; this
-    enum stays for callers that still need the pt-BR display value.
-    """
-
-    PRE_CRISE = "Pré-Crise"
-    POS_CRISE = "Pós-Crise"
-    NOVOS_52 = "Os Novos 52"
-    RENASCIMENTO = "Renascimento"
-    FRONTEIRA_INFINITA = "Fronteira Infinita"
-    DAWN_OF_DC = "Dawn of DC"
-    DC_ALL_IN = "DC All In"
-    DC_ALL_IN_ABSOLUTE = "DC All In, Absolute Universe"
-    ELSEWORLDS = "Elseworlds / Black Label"
-
-
 class Status(str, Enum):
     CONTINUING = "Continuing"
     ENDED = "Ended"
 
 
-VALID_PUBLISHERS = {e.value for e in Publisher}
 VALID_FORMATS = {e.value for e in Format}
 VALID_STATUS = {e.value for e in Status}
 
@@ -106,15 +88,7 @@ def story_arc_id(value: str) -> str | None:
     return vocabulary.story_arc_id(value)
 
 
-STORYARC_TAG_DENY: tuple[str, ...] = (
-    "Emerald Twilight", "Emerald Knights", "Brightest Day", "Blackest Night",
-    "Sinestro Corps War", "War of the Light", "Knightfall", "Knight Terrors",
-    "Dark Crisis", "Dark Nights: Metal", "Dark Nights: Death Metal",
-    "Year of the Villain", "Flashpoint", "Infinite Crisis", "Final Crisis",
-    "The Final Night", "Reign of the Supermen!", "No Man's Land", "Zero Hour",
-    "Dark Web", "Fear State", "Gang War", "Shadow War", "Beast World",
-    "Lazarus Planet",
-)
+STORYARC_TAG_DENY: tuple[str, ...] = tuple(_TAXONOMY.story_arc_tag_deny_extra)
 
 
 def _tag_norm(s: str) -> str:
@@ -145,7 +119,7 @@ SERIESGROUP_TAG_DENY: tuple[str, ...] = (
         for aliases in SERIESGROUP_ALIASES_BY_ID.values()
         for alias in aliases
     )
-    + ("Saga do Batman",)
+    + tuple(_TAXONOMY.series_group_tag_deny_extra)
 )
 SERIESGROUP_TAG_DENY_SET: set[str] = {
     " ".join(x.replace("-", " ").split()).casefold() for x in SERIESGROUP_TAG_DENY

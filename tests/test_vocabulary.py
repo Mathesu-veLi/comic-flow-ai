@@ -13,6 +13,56 @@ def has(errs, fragment):
     return any(fragment in e for e in errs)
 
 
+def _pack_manifest(**overrides):
+    manifest = {
+        "version": 1,
+        "id": "dc",
+        "names": {"en-US": "DC"},
+        "imprints": ["DC Comics"],
+        "series_groups": "series_groups.json",
+        "story_arc_aliases": "story_arc_aliases.json",
+        "story_arc_tag_deny_extra": [],
+        "series_group_tag_deny_extra": [],
+        "nuclei_without_character": [],
+    }
+    manifest.update(overrides)
+    return manifest
+
+
+def write_pack(root, manifest=None, series_groups=None, aliases=None,
+               write_groups=True, write_aliases=True):
+    """Write a minimal taxonomy pack under `root/dc`."""
+    pack_dir = root / "dc"
+    pack_dir.mkdir(parents=True, exist_ok=True)
+    (pack_dir / "manifest.json").write_text(
+        json.dumps(manifest if manifest is not None else _pack_manifest()),
+        encoding="utf-8",
+    )
+    groups = series_groups if series_groups is not None else {
+        "pre_crisis": {"names": {
+            "pt-BR": "Pré-Crise", "en-US": "Pre-Crisis", "de-DE": "Pre-Crisis",
+        }},
+    }
+    arcs = aliases if aliases is not None else {
+        "zero_hour": {"names": {
+            "pt-BR": "Hora Zero", "en-US": "Zero Hour", "de-DE": "Zero Hour",
+        }},
+    }
+    if write_groups:
+        (pack_dir / "series_groups.json").write_text(json.dumps(groups), encoding="utf-8")
+    if write_aliases:
+        (pack_dir / "story_arc_aliases.json").write_text(json.dumps(arcs), encoding="utf-8")
+    return pack_dir
+
+
+@pytest.fixture
+def temp_taxonomy(tmp_path, monkeypatch):
+    monkeypatch.setattr(vocabulary, "TAXONOMY_DIR", str(tmp_path))
+    vocabulary.clear_caches()
+    yield tmp_path
+    vocabulary.clear_caches()
+
+
 def german(valid):
     valid["metadata"].update(language="de-DE", publisher="Panini Verlags GmbH")
     return valid
@@ -83,18 +133,61 @@ def test_vocabulary_files_cover_every_supported_language():
     assert vocabulary.validate_data_files(("pt-BR", "en-US", "de-DE")) == []
 
 
-def test_vocabulary_check_reports_a_missing_language(tmp_path, monkeypatch):
-    path = tmp_path / "story_arcs.json"
-    path.write_text(json.dumps({
+def test_vocabulary_check_reports_a_missing_language(temp_taxonomy):
+    write_pack(temp_taxonomy, aliases={
         "zero_hour": {"names": {"pt-BR": "Hora Zero", "en-US": "Zero Hour"}}
-    }), encoding="utf-8")
-    monkeypatch.setattr(vocabulary, "STORY_ARC_ALIASES_FILE", str(path))
-    vocabulary.load_story_arc_aliases.cache_clear()
-    try:
-        errors = vocabulary.validate_data_files(("pt-BR", "en-US", "de-DE"))
-        assert any("de-DE" in error for error in errors)
-    finally:
-        vocabulary.load_story_arc_aliases.cache_clear()
+    })
+    errors = vocabulary.validate_data_files(("pt-BR", "en-US", "de-DE"))
+    assert any("de-DE" in error for error in errors)
+
+
+def test_taxonomy_pack_is_discoverable():
+    assert "dc" in vocabulary.available_packs()
+    pack = vocabulary.load_pack()
+    assert pack.id == "dc"
+    assert pack.imprints == ("DC Comics", "DC Black Label", "DC Vertigo", "DC Universe")
+    assert "Lanternas" in pack.nuclei_without_character
+
+
+def test_unknown_pack_lists_the_available_packs():
+    with pytest.raises(vocabulary.VocabularyError, match="Available: dc"):
+        vocabulary.load_pack("marvel")
+
+
+def test_a_publisher_is_not_a_taxonomy_pack():
+    with pytest.raises(vocabulary.VocabularyError, match="unknown taxonomy pack"):
+        vocabulary.load_pack("Panini Comics")
+
+
+def test_manifest_rejects_a_reference_outside_the_pack(temp_taxonomy):
+    write_pack(temp_taxonomy, manifest=_pack_manifest(series_groups="../x.json"))
+    with pytest.raises(vocabulary.VocabularyError, match="must stay inside the pack"):
+        vocabulary.load_pack()
+
+
+def test_manifest_rejects_a_missing_referenced_file(temp_taxonomy):
+    write_pack(temp_taxonomy, write_groups=False)
+    with pytest.raises(vocabulary.VocabularyError, match="missing file"):
+        vocabulary.load_pack()
+
+
+def test_manifest_rejects_a_bad_id(temp_taxonomy):
+    write_pack(temp_taxonomy, manifest=_pack_manifest(id="marvel"))
+    with pytest.raises(vocabulary.VocabularyError, match="does not match the directory"):
+        vocabulary.load_pack()
+
+
+def test_manifest_preserves_unknown_keys(temp_taxonomy):
+    write_pack(temp_taxonomy, manifest=_pack_manifest(future={"selection": "work"}))
+    assert vocabulary.load_pack().raw["future"] == {"selection": "work"}
+
+
+def test_tag_deny_extras_come_from_the_pack():
+    pack = vocabulary.load_pack()
+    assert "Dark Web" in constants.STORYARC_TAG_DENY
+    assert "Saga do Batman" in constants.SERIESGROUP_TAG_DENY
+    assert set(constants.STORYARC_TAG_DENY) == set(pack.story_arc_tag_deny_extra)
+    assert set(pack.series_group_tag_deny_extra) <= set(constants.SERIESGROUP_TAG_DENY)
 
 
 def test_legacy_pt_display_values_are_unchanged(valid, errors):
