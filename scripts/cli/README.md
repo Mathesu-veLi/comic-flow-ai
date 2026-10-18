@@ -58,7 +58,7 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 | `research_cache.sh set <series> "series_info"` | Store the stable series fields (JSON on stdin). |
 | `research_cache.sh list` | List all cached keys. |
 | `create_json.sh [--format <fmt>] <raw_file>` | Create research JSON (with optional format preset). Prints JSON path. |
-| `vocabulary.sh lookup "<name>"` · `eras` · `index` | Vocabulary query. `lookup` prints the stable ID and canonical display for a known arc, or the slug and suggestions for a new one; `eras` prints the closed era list; `index` rebuilds `DATA_DIR/vocabulary/story_arcs.index.json` from research artifacts and the library (read-only). |
+| `vocabulary.sh packs` · `lookup "<name>"` · `eras` · `index` · `check` | Taxonomy packs (`data/taxonomy/<id>/`, default `dc`). `packs` lists the discoverable packs; `lookup` prints the stable ID and canonical display for a known arc, or the slug and suggestions for a new one; `eras` prints the closed era list; `check` validates the active pack (`taxonomy OK (dc: 9 eras, …)`); `index` rebuilds `DATA_DIR/vocabulary/story_arcs.index.json` from research artifacts and the library (read-only). `lookup`, `eras`, `add` and `check` accept `--pack <id>`. |
 | `series.sh list` · `show <id-or-name>` · `lookup "<name>" [--volume YYYY]` · `sync [--apply]` · `add-name <id> <lang> "<name>"` | Canonical series registry (`DATA_DIR/series/index.json`): stable ID, published names per language, canonical display name and the folders already on disk. `sync` is read-only by default and never renames or moves a library folder; `add-name` records a verified published name, never a translation. |
 | `validate_json.sh <slug>.json` | Validate one research artifact. Exit 0 = OK. |
 | `validate_json.sh <json1> <json2> …` | Validate this batch's JSONs in one call: per-file OK/ERRO summary **plus the trailing `--- consistência do lote ---` section** — batch assertions a single file cannot see (`file` vs `INPUT_DIR`, empty `metadata.story_arc` inside an event batch, divergent `volume`/`year_end`/`status` for one series, duplicate `filename`). `[ERROR]` ⇒ exit 1, `[WARN]` ⇒ answer before converting. **Use this for the Phase D gate** — not `--batch <cache dir>`, which also validates unrelated legacy JSONs. |
@@ -69,8 +69,9 @@ The per-file scripts below remain available for manual runs and for the `@cover-
 
 Each preset sets `format` and `metadata.one_shot` only. **Publisher is never pre-filled** — it
 depends on the specific edition and must always be researched. Valid publishers come from the
-edition market's locale pack (`locales/<tag>.json`): the pt-BR pack accepts `DC Comics` ·
-`Panini Comics` · `Eaglemoss Collections` · `Editora Abril`.
+edition market's locale pack (`locales/<tag>.json`) plus the active taxonomy pack's imprints
+(`DC Comics` · `DC Black Label` · `DC Vertigo` · `DC Universe`); the pt-BR pack accepts
+`Panini Comics` · `Eaglemoss Collections` · `Editora Abril` as well.
 
 **Pitfalls (learned the hard way — read before the first batch):**
 

@@ -416,8 +416,9 @@ Three independent settings decide the language of an artifact:
 The binding contract is
 [`docs/architecture/language-and-schema.md`](docs/architecture/language-and-schema.md).
 To add a language, follow [`docs/adding-a-language.md`](docs/adding-a-language.md): one
-locale pack plus tests, no Python edit. Adding a publisher means a taxonomy pack in
-`data/vocabulary/`, not a code change.
+locale pack plus tests, no Python edit. A market publisher is added to the edition's
+locale pack; a DC imprint, era or story arc is data in `data/taxonomy/dc/`, not a code
+change. Taxonomy belongs to the work, never to the publisher.
 
 Contributions are welcome: keep the schema keys and code in English, and keep domain data
 (summaries, series names, folder names) in the language it was published in.

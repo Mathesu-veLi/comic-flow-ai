@@ -86,7 +86,8 @@ The mode applies to new conversions only. Changing it never rewrites an existing
 |---|---|
 | `Series`, `AlternateSeries` | Canonical series display name (section 4). Never translated. |
 | `StoryArc`, `StoryArcNumber`, `SeriesGroup` | `LIBRARY_LANGUAGE` canonical display value, in every mode. These are Komga join keys: a translated value would split reading lists and era groups. The research artifact also carries the language-neutral stable ID (`metadata.story_arc_id`, `metadata.series_group_id`). Eras are a closed vocabulary; story arcs are open and may be introduced by a sourced research artifact. |
-| `Publisher`, `Format`, `Status` | Canonical enum value from `scripts/constants.py`. Proper names and English identifiers are never translated. |
+| `Publisher` | Canonical publisher name from the edition market's locale pack (`publishers.canonical`) or the active taxonomy pack's `imprints`. Validated, never translated, and never used to select the taxonomy. |
+| `Format`, `Status` | Canonical enum value from `scripts/constants.py`. English identifiers are never translated. |
 | `Title`, `Summary`, `Characters`, `Tags`, `MainCharacterOrTeam` | The `METADATA_MODE` language. |
 | `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer` | As published. Personal names are never translated. |
 | `Number`, `Volume`, `Year`, `Month`, `GTIN` | Language-neutral. ASCII digits only. |
@@ -301,10 +302,10 @@ and keeps its name.
 | `metadados.personagem` | `metadata.character` | String or `null`. The single folder owner. |
 | `metadados.serie` | `metadata.series` | String or `null`. Canonical series display name (section 4). |
 | `metadados.oneshot` | `metadata.one_shot` | Boolean. |
-| `metadados.seriesgroup` | `metadata.series_group` | Era display value for `LIBRARY_LANGUAGE`, from `data/vocabulary/series_groups.json`. `""` when none. |
-| `metadados.seriesgroupid` | `metadata.series_group_id` | Stable SeriesGroup ID from `data/vocabulary/series_groups.json` (`pre_crisis`, `post_crisis`, `new_52`, `rebirth`, `infinite_frontier`, `dawn_of_dc`, `dc_all_in`, `dc_all_in_absolute`, `elseworlds`). |
+| `metadados.seriesgroup` | `metadata.series_group` | Era display value for `LIBRARY_LANGUAGE`, from `data/taxonomy/dc/series_groups.json`. `""` when none. |
+| `metadados.seriesgroupid` | `metadata.series_group_id` | Stable SeriesGroup ID from `data/taxonomy/dc/series_groups.json` (`pre_crisis`, `post_crisis`, `new_52`, `rebirth`, `infinite_frontier`, `dawn_of_dc`, `dc_all_in`, `dc_all_in_absolute`, `elseworlds`). |
 | `metadados.storyarc` | `metadata.story_arc` | Canonical event display name for `LIBRARY_LANGUAGE`, `""` when none. For a new arc, the published name. |
-| `metadados.storyarcid` | `metadata.story_arc_id` | Stable StoryArc ID: a slug of the display name. Known arcs keep the ID from `data/vocabulary/story_arc_aliases.json`. |
+| `metadados.storyarcid` | `metadata.story_arc_id` | Stable StoryArc ID: a slug of the display name. Known arcs keep the ID from `data/taxonomy/dc/story_arc_aliases.json`. |
 | `metadados.storyarcsource` | `metadata.story_arc_source` | URL that confirms a new story arc. Required when the arc is not known; optional for a known arc. |
 | `metadados.storyarcnumber` | `metadata.story_arc_number` | String. |
 | `metadados.alternateseries` | `metadata.alternate_series` | String. Canonical series name. |
@@ -407,29 +408,53 @@ New local path introduced by this contract: `.data/cache/languages/<slug>.json` 
 cache, section 3) and `.data/series/index.json` (series registry, section 4). Both are
 untracked state and may be deleted and regenerated.
 
-### 5.6 Vocabulary
+### 5.6 Taxonomy pack
 
-Two vocabularies with different lifecycles:
+A taxonomy pack is the tracked data for the continuity of the works. It lives
+under `data/taxonomy/<id>/`; the active pack is `dc` (`DEFAULT_TAXONOMY`).
+`manifest.json` declares the pack identity, its `imprints` and the small
+recognition lists, and names the two vocabularies it owns:
 
-- **Eras (`series_group`)** — closed publisher taxonomy in
-  `data/vocabulary/series_groups.json`. Every entry has `names` per supported
+```
+data/taxonomy/dc/
+  manifest.json
+  series_groups.json
+  story_arc_aliases.json
+```
+
+- **Eras (`series_group`)** — closed work taxonomy in
+  `data/taxonomy/dc/series_groups.json`. Every entry has `names` per supported
   language (or an explicit `null`), recognition `aliases`, and a `period`.
-  Adding an era is a data edit; the list is bounded.
-- **Story arcs (`story_arc`)** — open. `data/vocabulary/story_arc_aliases.json`
+  Adding an era is a data edit; the list is bounded. The stable IDs are
+  `pre_crisis`, `post_crisis`, `new_52`, `rebirth`, `infinite_frontier`,
+  `dawn_of_dc`, `dc_all_in`, `dc_all_in_absolute`, `elseworlds`.
+- **Story arcs (`story_arc`)** — open. `data/taxonomy/dc/story_arc_aliases.json`
   is an optional alias overlay, not a master list. A research artifact may
   introduce an arc when it records `metadata.story_arc` (published name),
   `metadata.story_arc_id` (slug) and `metadata.story_arc_source` (http(s) URL).
   A name close to a known arc is a warning; an unknown arc without a source is
   an error.
+- **Manifest lists** — `imprints`, `story_arc_tag_deny_extra`,
+  `series_group_tag_deny_extra` and `nuclei_without_character` are the pack's
+  small lists. `scripts/vocabulary.py` discovers packs (each directory with a
+  `manifest.json`), validates the manifest and exposes it as a frozen
+  `TaxonomyPack`. Unknown manifest keys are preserved in `pack.raw`.
+- **Work, not publisher** — the pack ID selects the taxonomy; `Publisher` never
+  does. A market publisher is validated by its locale pack; the pack's
+  `imprints` are accepted in every market.
 - **Derived index** — `DATA_DIR/vocabulary/story_arcs.index.json`, built by
   `vocabulary.sh index` from `CACHE_RESEARCH/*.json` and the library's
   `ComicInfo.xml`. It is generated state: delete and rebuild at will; never edit
   it by hand. It feeds lookup and near-duplicate warnings, not membership
-  validation.
+  validation. The path stays under `DATA_DIR`.
 - **Display fallback** — requested language → `LIBRARY_LANGUAGE` → `en-US` →
   stable ID. Never another language.
 - **Tags** — `EVENT_TAG_DENY` and `SERIESGROUP_TAG_DENY_SET` are derived from
-  the vocabulary, never written by hand.
+  the pack; the hand-written extras are explicit in `manifest.json`, never in
+  `scripts/constants.py`. (Session 9 replaces those extras with derived rules.)
+- **Snapshots** — `scripts/constants.py` and `scripts/router.py` read the default
+  pack at import. Restart the process, or call `vocabulary.clear_caches()`, after
+  editing a pack.
 
 ---
 
@@ -477,9 +502,9 @@ Session 7 finalizes the file schema; the contents below are required.
 |---|---|---|
 | Detection codes | The Tesseract code (`tesseract`) used for OCR and the `langid` code used for identification. Both are required; detection builds its maps from the packs. | `{"tesseract": "por", "langid": "pt"}` for `pt-BR`. |
 | Labels | Fixed strings the pipeline and the researcher emit: chapter markers, the collected-edition marker, note prefixes and the missing-vision note. Every key in `locales.REQUIRED_LABELS` is mandatory. | `{"chapter_part": "Parte", "chapter": "Capítulo", "collects": "Coleta:", "title_original": "Título original"}` |
-| Publishers | The closed publisher list accepted for that market. | `["DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"]` |
+| Publishers | The closed publisher list accepted for that market (`publishers.canonical`), plus optional spelling aliases. | `["DC Comics", "Panini Comics", "Eaglemoss Collections", "Editora Abril"]` |
 | GTIN | Accepted code types and their priority for that market. | `{"preferred": "ean13", "accept": ["ean13", "upca"]}` |
-| Vocabulary | Closed eras live in `data/vocabulary/series_groups.json`; open story arcs use the optional alias overlay in `data/vocabulary/story_arc_aliases.json`. Packs do not duplicate either. | `{"pre_crisis": {"names": {"pt-BR": "Pré-Crise"}}}` |
+| Taxonomy | The active pack owns the eras and the story-arc overlay: `data/taxonomy/dc/series_groups.json` and `data/taxonomy/dc/story_arc_aliases.json`. Packs do not duplicate either. Imprints come from the pack's `manifest.json`, not from a Python constant. | `{"pre_crisis": {"names": {"pt-BR": "Pré-Crise"}}}` |
 | Skip-page markers | Strings that identify credits/ads/scan headers during sampling. | `["expediente", "publicidade", "anúncio", "scan"]` |
 | Research sources | Domains that are useful and known to be blocked for that language. | `dc.fandom.com`, `guiadosquadrinhos.com`, `panini.com.br` |
 | Tests | Fixtures per language: OCR text samples, canonical-name cases, locale lookups, one valid research artifact, `LanguageISO` casing. | — |
@@ -488,12 +513,15 @@ Rules:
 
 - A language is supported only when its pack is complete; a missing pack is a configuration
   error, never a silent downgrade.
-- `SeriesGroup` values use the `LIBRARY_LANGUAGE` display from the closed era vocabulary;
-  `StoryArc` values use the canonical display and the stable ID. The research artifact
-  pairs the display value with the ID. Packs supply labels, publishers, GTIN rules, skip
-  markers and research sources, never vocabulary.
-- Enum values (`Publisher`, `Format`, `Status`) are canonical identifiers and are never
-  translated by a locale pack.
+- `SeriesGroup` values use the `LIBRARY_LANGUAGE` display from the active taxonomy
+  pack's closed era vocabulary; `StoryArc` values use the canonical display and the stable
+  ID. The research artifact pairs the display value with the ID. Packs supply labels,
+  market publishers, GTIN rules, skip markers and research sources, never taxonomy.
+- A locale pack lists the publishers of its market (`publishers.canonical` and
+  `publishers.aliases`). The active pack's `imprints` are accepted in every market.
+  Publisher is edition data; it never selects a taxonomy.
+- `Format` and `Status` are canonical enum identifiers and are never translated by a
+  locale pack.
 - **Non-Latin scripts must not be rejected as mojibake.** Mojibake detection is
   script-neutral: it flags only U+FFFD, control characters and obvious UTF-8-as-Latin-1
   sequences, never valid CJK, Cyrillic, Greek or Arabic text. Script-specific

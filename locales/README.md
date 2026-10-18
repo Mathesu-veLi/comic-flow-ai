@@ -38,16 +38,16 @@ file and rejects anything outside `SUPPORTED_LANGUAGES` (`pt`, `de`, `pt_br` and
 | `skip_page_markers` | array | Strings that identify credits/ads/scan headers during sampling. |
 | `research_sources` | array | Domains useful for that market. |
 
-`Publisher`, `Format` and `Status` remain canonical identifiers from
-`scripts/constants.py`; a pack adds market publishers and aliases, it never
-translates an enum value.
+`Format` and `Status` remain canonical identifiers from `scripts/constants.py`; a
+pack adds market publishers and aliases, it never translates an enum value.
+Publisher names are proper names validated against data, not enums.
 
-Vocabulary is **not** duplicated in the packs. The closed era list lives in
-`data/vocabulary/series_groups.json`; `locales.load_locale()` derives the
-`series_groups` display map from it for backward compatibility. Story arcs are
-open (`data/vocabulary/story_arc_aliases.json` is an optional alias overlay, and
-research artifacts introduce new arcs with a source URL). The research artifact
-pairs the display with the ID (`metadata.story_arc_id`,
+Taxonomy is **not** duplicated in the packs. The active taxonomy pack
+(`data/taxonomy/dc/`) owns the closed era list (`series_groups.json`) and the
+story-arc alias overlay (`story_arc_aliases.json`); `locales.load_locale()`
+derives the `series_groups` display map from the pack for backward
+compatibility. Research artifacts introduce new arcs with a source URL. The
+artifact pairs the display with the ID (`metadata.story_arc_id`,
 `metadata.series_group_id`).
 
 ## What validation consumes today
@@ -58,10 +58,12 @@ back to `LIBRARY_LANGUAGE`, and reads:
 - `labels.collected_prefix` and `labels.collected_unconfirmed` for the
   collected-edition summary line. A language whose pack has no prefix is not
   required to use one.
-- `publishers.canonical` and `publishers.aliases`, together with the global DC
-  names (`DC Comics`, `DC Black Label`, `DC Vertigo`, `DC Universe`).
+- `publishers.canonical` and `publishers.aliases`, together with the active pack's
+  `imprints` (`DC Comics`, `DC Black Label`, `DC Vertigo`, `DC Universe`).
+  `locales.known_publisher_any_market()` accepts the union of every shipped
+  market plus the imprints; `scripts/cli/verify_cbz.sh` uses it.
 - `gtin.accept` to decide which code types are valid.
-- `series_groups` (derived from `data/vocabulary/series_groups.json`) for the
+- `series_groups` (derived from `data/taxonomy/dc/series_groups.json`) for the
   closed era display names. Story arcs are resolved by `scripts/vocabulary.py`
   against the alias overlay and the derived index, not by the pack.
 

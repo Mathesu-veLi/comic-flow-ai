@@ -10,7 +10,9 @@ Which language a field uses is fixed by
 - `Series` / `AlternateSeries` — canonical series display name (never translated).
 - `StoryArc` / `SeriesGroup` — the `LIBRARY_LANGUAGE` display value, in every mode; these
   are Komga join keys.
-- `Publisher`, `Format`, `Status` — canonical English enum values, never translated.
+- `Publisher` — canonical publisher name from the edition market's locale pack
+  (`publishers.canonical`) or the active taxonomy pack's `imprints`; never translated.
+- `Format`, `Status` — canonical English enum values, never translated.
 - `Title`, `Summary`, `Characters`, `Tags`, `MainCharacterOrTeam` — the `METADATA_MODE`
   language: `library` (the default) → `LIBRARY_LANGUAGE`; `edition` → `metadata.language`.
 - `LanguageISO` — lowercase edition language, independent of the mode.
@@ -70,10 +72,12 @@ Publication year of **this specific issue or volume**.
 Publication month (1–12). Leave empty if unknown.
 
 ### `Publisher`
-**Closed list for the metadata language — no other values accepted.** The accepted set is
-the locale pack's `publishers.canonical` plus the global DC imprints (`DC Comics`,
-`DC Black Label`, `DC Vertigo`, `DC Universe`). `publishers.aliases` maps accepted
-spellings to the canonical value; the validator rejects anything else.
+**Validated against data, not an enum.** The accepted set is the edition market's
+locale pack `publishers.canonical` plus the active taxonomy pack's `imprints`
+(`DC Comics`, `DC Black Label`, `DC Vertigo`, `DC Universe`).
+`publishers.aliases` maps accepted spellings to the canonical value; the validator rejects
+anything else. `verify_cbz.sh` accepts the union across every shipped market, because a
+CBZ's market need not be the library's.
 
 Values in `locales/pt-br.json` (Brazilian market):
 
@@ -86,6 +90,10 @@ Values in `locales/pt-br.json` (Brazilian market):
 
 Values in `locales/de-de.json`: `DC Comics`, `DC Black Label`, `Panini Deutschland`,
 `Panini Verlags GmbH`. `locales/en-us.json` accepts the four DC imprints.
+
+**Publisher is edition data, never taxonomy.** Panini publishes DC, Marvel and
+Invincible; a DC imprint can publish out-of-continuity work. Do not infer
+`series_group` or `story_arc` from the publisher.
 
 **Important:** If a scan group logo (Darkseid Club, HQsOnline) is detected, resolve the
 **original publisher** via research. Do not infer publisher from the cover of a scanned
@@ -106,7 +114,7 @@ edition.
 
 ### `SeriesGroup`
 **Closed list — use the era that matches the publication date/context.** The value is the
-`LIBRARY_LANGUAGE` display from `data/vocabulary/series_groups.json`; the research artifact
+`LIBRARY_LANGUAGE` display from `data/taxonomy/dc/series_groups.json`; the research artifact
 pairs it with the stable ID in `metadata.series_group_id` (not a ComicInfo field).
 
 | Stable ID | pt-BR | en-US | Approximate era |
@@ -166,7 +174,7 @@ that span several series (authoritative: `docs/research-workflow.md` → Step 7)
   a series, and a reading list mirroring a single series is noise.
 - Record the original/English event name and its source in `notes`. The research artifact
   also stores the stable event ID in `metadata.story_arc_id` (a slug of the published name;
-  known arcs use `data/vocabulary/story_arc_aliases.json`) and the confirming URL in
+  known arcs use `data/taxonomy/dc/story_arc_aliases.json`) and the confirming URL in
   `metadata.story_arc_source`; IDs are not ComicInfo fields.
 
 ### `Summary`

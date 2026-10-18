@@ -80,18 +80,21 @@ pipeline and quoted by the researcher:
 readers still accept it; new writers use `collects`.
 
 Do **not** put era names or story-arc names in the pack. Eras are closed data in
-`data/vocabulary/series_groups.json`; story arcs are open and introduced by a validated
+`data/taxonomy/dc/series_groups.json`; story arcs are open and introduced by a validated
 research artifact with a source URL.
 
 ### 2.2 Publishers
 
 `publishers.canonical` is the closed list for that market. `publishers.aliases` maps
-accepted spellings to the canonical value. The global DC imprints (`DC Comics`,
-`DC Black Label`, `DC Vertigo`, `DC Universe`) are accepted in every language and do not
-need to be repeated in `aliases`.
+accepted spellings to the canonical value. The DC imprints in the active taxonomy pack
+(`DC Comics`, `DC Black Label`, `DC Vertigo`, `DC Universe`) are accepted in every
+language and do not need to be repeated. `locales.known_publisher_any_market()` accepts
+the union of every shipped pack's publishers plus the imprints, which is what
+`verify_cbz.sh` validates against.
 
-Enum values (`Publisher`, `Format`, `Status`) are canonical identifiers from
-`scripts/constants.py`. A pack adds market publishers; it never translates an enum value.
+`Format` and `Status` are canonical identifiers from `scripts/constants.py`. A pack adds
+market publishers; it never translates an enum value. Publisher is edition data; the
+era/arc taxonomy belongs to the work and is never selected by publisher.
 
 ### 2.3 GTIN
 
@@ -221,7 +224,7 @@ guard to make a pack pass.
 - **Do not add a `if language == ...` branch to Python.** If the pack cannot express the
   rule, the pack schema is missing a component — change the schema and the contract
   together.
-- **Do not translate enum values** (`Publisher`, `Format`, `Status`) or stable IDs.
+- **Do not translate enum values** (`Format`, `Status`), publisher names or stable IDs.
 - **Do not duplicate vocabulary** (eras, story arcs) in the pack.
 - **Do not machine-translate** series names, issue titles or event names. Use the published
   localized name; if none exists, keep the original.

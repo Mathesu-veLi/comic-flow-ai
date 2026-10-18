@@ -79,7 +79,7 @@ One character clearly owns the story; others appear as supporting cast. Goes to 
 
 ## Nuclei without a character subfolder
 
-Some nuclei hold their series directly at the root, with no character subfolder. Those nuclei must be listed in `NUCLEI_SEM_PERSONAGEM` in `scripts/router.py`.
+Some nuclei hold their series directly at the root, with no character subfolder. Those nuclei must be listed in `nuclei_without_character` in `data/taxonomy/dc/manifest.json`.
 
 **Common reasons:**
 - The ring/title passes from hand to hand between editorial runs (Lanternas)
@@ -102,7 +102,7 @@ DC Comics/
 
 `metadata.character` in the research JSON must still hold the work's most prominent character — it goes into `characters`, `tags`, `mainchar` and `series.json`. It just does not create a filesystem subfolder.
 
-To add another nucleus with this behaviour, edit `NUCLEI_SEM_PERSONAGEM` in `scripts/router.py`.
+To add another nucleus with this behaviour, edit `nuclei_without_character` in `data/taxonomy/dc/manifest.json`; `router.NUCLEI_WITHOUT_CHARACTER` reads it at import.
 
 ## Routing table
 
@@ -135,7 +135,7 @@ Nuclei are discovered dynamically by `router.py` from disk (not hardcoded). Curr
 - `Mulher Maravilha` — Diana Prince, Donna Troy
 - `Flash` — Barry Allen
 
-**Without a character subfolder (NUCLEI_SEM_PERSONAGEM):**
+**Without a character subfolder (`NUCLEI_WITHOUT_CHARACTER`):**
 - `Lanternas`
 - `Liga da Justiça`
 - `Titãs`
