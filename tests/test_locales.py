@@ -4,7 +4,9 @@ import os
 
 import pytest
 
-from scripts import locales
+from scripts import locales, vocabulary
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def test_load_locale_accepts_canonical_and_lowercase_tags():
@@ -71,6 +73,36 @@ def test_publisher_aliases_resolve_per_market():
     assert locales.canonical_publisher("Abril", "pt-BR") == "Editora Abril"
     assert locales.known_publisher("DC Black Label", "de-DE")
     assert not locales.known_publisher("Marvel", "pt-BR")
+
+
+def test_pack_imprints_are_accepted_in_every_market():
+    for tag in ("pt-BR", "en-US", "de-DE"):
+        for imprint in vocabulary.load_pack().imprints:
+            assert locales.known_publisher(imprint, tag), (tag, imprint)
+
+
+def test_panini_is_accepted_without_changing_the_pack():
+    assert locales.known_publisher("Panini Comics", "pt-BR")
+    assert vocabulary.load_pack().id == "dc"
+
+
+def test_known_publisher_any_market_accepts_every_market_and_imprint():
+    imprints = vocabulary.load_pack().imprints
+    for tag in ("pt-BR", "en-US", "de-DE"):
+        canonical = locales.load_locale(tag)["publishers"]["canonical"]
+        for name in list(canonical) + list(imprints):
+            assert locales.known_publisher_any_market(name), name
+    assert not locales.known_publisher_any_market("Marvel")
+
+
+def test_known_publisher_any_market_resolves_aliases():
+    assert locales.known_publisher_any_market("Panini")
+
+
+def test_verify_cbz_has_no_closed_publisher_list():
+    with open(os.path.join(ROOT, "scripts", "cli", "verify_cbz.sh"),
+              encoding="utf-8") as fh:
+        assert "VALID_PUBLISHERS" not in fh.read()
 
 
 def test_gtin_accepts_ean13_and_upca_only():

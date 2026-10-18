@@ -10,7 +10,7 @@ fi
 CBZ="$1"
 
 if [ ! -f "$CBZ" ]; then
-    echo "ERRO: File not found: $CBZ"
+    echo "ERROR: File not found: $CBZ"
     exit 1
 fi
 
@@ -23,7 +23,10 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.getcwd())
-from scripts.constants import VALID_FORMATS, VALID_PUBLISHERS
+from scripts.constants import VALID_FORMATS
+from scripts.locales import (
+    canonical_publishers_any_market, known_publisher_any_market,
+)
 
 cbz_path = sys.argv[1]
 errors = []
@@ -110,8 +113,9 @@ try:
 
                 if not publisher:
                     errors.append("<Publisher> is empty")
-                elif publisher not in VALID_PUBLISHERS:
-                    errors.append(f"<Publisher> '{publisher}' not in allowed list: {sorted(VALID_PUBLISHERS)}")
+                elif not known_publisher_any_market(publisher):
+                    accepted = sorted(canonical_publishers_any_market())
+                    errors.append(f"<Publisher> '{publisher}' not in allowed list: {accepted}")
 
                 if not fmt:
                     errors.append("<Format> is empty")

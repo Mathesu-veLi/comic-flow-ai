@@ -8,6 +8,7 @@ needs. A configured language without a complete pack is an error, never a silent
 downgrade.
 """
 
+import glob
 import json
 import os
 
@@ -16,13 +17,6 @@ from scripts import config_compat, vocabulary
 LOCALES_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "locales"
 )
-
-GLOBAL_DC_PUBLISHERS = frozenset({
-    "DC Comics",
-    "DC Black Label",
-    "DC Vertigo",
-    "DC Universe",
-})
 
 DEFAULT_GTIN_ACCEPT = ("ean13", "upca")
 
@@ -169,8 +163,8 @@ def load_locale(language: str) -> dict:
         raise LocaleError(
             f"locale pack for {tag} has an invalid 'skip_page_markers' list."
         )
-    # Eras are closed publisher taxonomy: derive the display map from the one
-    # tracked vocabulary file instead of duplicating it in every pack.
+    # Eras are a closed work taxonomy: derive the display map from the one
+    # taxonomy pack instead of duplicating it in every pack.
     pack.setdefault(
         "series_groups",
         {
@@ -202,11 +196,12 @@ def label(key: str, language: str) -> str:
     )
 
 
-def canonical_publishers(language: str) -> frozenset:
-    """Canonical publisher names accepted for `language` (plus global DC names)."""
+def canonical_publishers(language: str, pack_id: str | None = None) -> frozenset:
+    """Market publishers plus the active taxonomy's imprints."""
     pack = load_locale(language)
     values = (pack.get("publishers") or {}).get("canonical") or []
-    return frozenset(str(v) for v in values) | GLOBAL_DC_PUBLISHERS
+    imprints = vocabulary.load_pack(pack_id).imprints
+    return frozenset(str(v) for v in values) | frozenset(imprints)
 
 
 def publisher_aliases(language: str) -> dict:
@@ -235,6 +230,60 @@ def canonical_publisher(name: str, language: str) -> str | None:
 def known_publisher(name: str, language: str) -> bool:
     """True when `name` is a canonical publisher or an accepted alias."""
     return canonical_publisher(name, language) is not None
+
+
+def _shipped_packs() -> tuple[tuple[str, dict], ...]:
+    """(canonical tag, pack) for every readable shipped pack, sorted by file name.
+
+    Read directly from disk: validation of a CBZ must accept a publisher from
+    any market the repository ships, even when the owner enabled one language.
+    """
+    packs = []
+    for path in sorted(glob.glob(os.path.join(LOCALES_DIR, "*.json"))):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                pack = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(pack, dict):
+            continue
+        tag = str(pack.get("language") or "").strip()
+        if tag:
+            packs.append((tag, pack))
+    return tuple(packs)
+
+
+def _shipped_tags() -> tuple[str, ...]:
+    """Canonical tags of the shipped packs, sorted by file name."""
+    return tuple(tag for tag, _pack in _shipped_packs())
+
+
+def canonical_publishers_any_market(pack_id: str | None = None) -> frozenset:
+    """Every publisher accepted by any shipped pack, plus the pack imprints."""
+    names = set(vocabulary.load_pack(pack_id).imprints)
+    for _tag, pack in _shipped_packs():
+        values = (pack.get("publishers") or {}).get("canonical") or []
+        names.update(str(v) for v in values)
+    return frozenset(names)
+
+
+def known_publisher_any_market(name: str, pack_id: str | None = None) -> bool:
+    """True when `name` is a publisher or alias of any shipped pack/imprint."""
+    text = str(name or "").strip()
+    if not text:
+        return False
+    if text in canonical_publishers_any_market(pack_id):
+        return True
+    folded = text.casefold()
+    for _tag, pack in _shipped_packs():
+        publishers = pack.get("publishers") or {}
+        for canonical in publishers.get("canonical") or []:
+            if str(canonical).strip().casefold() == folded:
+                return True
+        for alias in publishers.get("aliases") or {}:
+            if str(alias).strip().casefold() == folded:
+                return True
+    return False
 
 
 def gtin_accept(language: str) -> tuple:
