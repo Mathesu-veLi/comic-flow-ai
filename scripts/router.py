@@ -17,6 +17,7 @@ import config # noqa: E402
 
 from scripts import library as bib# noqa: E402
 from scripts import series_registry # noqa: E402
+from scripts import vocabulary # noqa: E402
 from scripts.schema import normalize_research # noqa: E402
 
 
@@ -107,18 +108,9 @@ def _series_folder_name(
     return f"{serie} ({year_start}-)"
 
 
-NUCLEI_SEM_PERSONAGEM = {
-    "Lanternas",
-    "Liga da Justiça",
-    "Titãs",
-    "Lobo",
-    "Caçador de Marte",
-    "Katar Hol",
-    "Vigilante",
-    "Slade Wilson",
-    "Vril Dox",
-    "Zatanna",
-}
+NUCLEI_WITHOUT_CHARACTER = frozenset(
+    vocabulary.load_pack().nuclei_without_character
+)
 
 
 def _success(destination: str, series_folder: str, new_folder: bool, new_series: bool) -> dict:
@@ -205,7 +197,7 @@ def _resolve_path(meta: dict) -> dict:
         return _success(destination, folder, new_folder, False)
 
     if one_shot:
-        if nucleus and nucleus in NUCLEI_SEM_PERSONAGEM:
+        if nucleus and nucleus in NUCLEI_WITHOUT_CHARACTER:
             folder = os.path.join(config.LIBRARY_DIR, nucleus, "_oneshots")
         elif nucleus:
             folder = os.path.join(config.LIBRARY_DIR, nucleus, character, "_oneshots")
@@ -223,7 +215,7 @@ def _resolve_path(meta: dict) -> dict:
 
     if known_folder:
         series_folder = known_folder
-    elif nucleus and nucleus in NUCLEI_SEM_PERSONAGEM:
+    elif nucleus and nucleus in NUCLEI_WITHOUT_CHARACTER:
         series_folder = os.path.join(
             config.LIBRARY_DIR,
             nucleus,

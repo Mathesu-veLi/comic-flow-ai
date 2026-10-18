@@ -3,7 +3,7 @@
 import os
 import sys
 
-from scripts import router
+from scripts import router, vocabulary
 
 
 def payload(**kw):
@@ -182,3 +182,9 @@ def test_missing_series_error_uses_english_keys():
         "error": "missing_serie",
         "message": "Field 'series' is required for non-oneshot, non-crossover files.",
     }
+
+
+def test_nuclei_without_character_comes_from_the_pack():
+    assert router.NUCLEI_WITHOUT_CHARACTER == frozenset(
+        vocabulary.load_pack().nuclei_without_character
+    )
