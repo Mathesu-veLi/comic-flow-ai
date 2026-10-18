@@ -533,10 +533,10 @@ Adding a language is a data task first and a code task second.
 | `pt-BR` | `pt-br` | `por` | `locales/pt-br.json` | Supported; initial `LIBRARY_LANGUAGE`. |
 | `de-DE` | `de-de` | `deu` | `locales/de-de.json` | Supported. |
 
-`docs/adding-a-language.md`, created in session 7, is the step-by-step contributor guide:
-required pack contents, detection and OCR setup, research sources, fixtures and the
-validation checklist. This contract fixes what a language must provide; that guide fixes
-how to add it.
+`docs/adding-a-language.md` is the step-by-step contributor guide: required pack
+contents, detection and OCR setup, research sources, fixtures and the validation
+checklist. This contract fixes what a language must provide; that guide fixes how to add
+it.
 
 ---
 

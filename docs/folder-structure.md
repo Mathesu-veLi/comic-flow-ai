@@ -77,14 +77,14 @@ One character clearly owns the story; others appear as supporting cast. Goes to 
 
 ---
 
-## Nuclei sem subpasta de personagem
+## Nuclei without a character subfolder
 
-Alguns núcleos têm séries direto na raiz, sem subpasta de personagem. Esses núcleos devem estar em `NUCLEI_SEM_PERSONAGEM` em `scripts/router.py`.
+Some nuclei hold their series directly at the root, with no character subfolder. Those nuclei must be listed in `NUCLEI_SEM_PERSONAGEM` in `scripts/router.py`.
 
-**Motivos comuns:**
-- O anel/título passa de mão em mão entre runs editoriais (Lanternas)
-- Equipe sem personagem principal fixo (Liga da Justiça, Titãs)
-- Personagem solo que é o próprio núcleo (Lobo, Zatanna, Vigilante, etc.)
+**Common reasons:**
+- The ring/title passes from hand to hand between editorial runs (Lanternas)
+- A team with no fixed lead character (Liga da Justiça, Titãs)
+- A solo character that is its own nucleus (Lobo, Zatanna, Vigilante, etc.)
 
 ```
 DC Comics/
@@ -100,9 +100,9 @@ DC Comics/
     Lobo (2026-)/
 ```
 
-`metadata.character` no JSON de pesquisa ainda deve ser preenchido com o personagem mais proeminente da obra — ele vai para `characters`, `tags`, `mainchar` e `series.json`. Só não cria subpasta no filesystem.
+`metadata.character` in the research JSON must still hold the work's most prominent character — it goes into `characters`, `tags`, `mainchar` and `series.json`. It just does not create a filesystem subfolder.
 
-Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGEM` em `scripts/router.py`.
+To add another nucleus with this behaviour, edit `NUCLEI_SEM_PERSONAGEM` in `scripts/router.py`.
 
 ## Routing table
 
@@ -111,17 +111,17 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 | `crossover: true` | `DC Comics/_crossovers/<Series> (<Year>…)/` |
 | `metadata.nucleus: null`, `metadata.character: null`, `metadata.series` + `metadata.one_shot: false`, numbered filename (`#NNN` / `Volume N`) | `DC Comics/_crossovers/<Series> (<Year>…)/` |
 | `metadata.nucleus: null`, `metadata.character: null` — anything else (no `metadata.series`, no number in the filename, or `metadata.one_shot: true`) | `DC Comics/_oneshots/` |
-| `metadata.one_shot: true`, núcleo sem personagem | `DC Comics/<Nucleo>/_oneshots/` |
+| `metadata.one_shot: true`, nucleus without a character | `DC Comics/<Nucleus>/_oneshots/` |
 | `metadata.one_shot: true`, character has nucleus | `DC Comics/<Nucleus>/<Character>/_oneshots/` |
 | `metadata.one_shot: true`, character has no nucleus | `DC Comics/<Character>/_oneshots/` |
-| Regular series, núcleo sem personagem | `DC Comics/<Nucleo>/<Series> (<Year>…)/` |
+| Regular series, nucleus without a character | `DC Comics/<Nucleus>/<Series> (<Year>…)/` |
 | Regular series, character has nucleus | `DC Comics/<Nucleus>/<Character>/<Series> (<Year>…)/` |
 | Regular series, character has no nucleus | `DC Comics/<Character>/<Series> (<Year>…)/` |
 
 `<Year>…` = the year suffix resolved by `_series_folder_name` — see [Year suffix rules](#year-suffix-rules-_series_folder_name) above.
 
 
-**Núcleos sem personagem (atuais):** Lanternas, Liga da Justiça, Titãs, Lobo, Caçador de Marte, Katar Hol, Vigilante, Slade Wilson, Vril Dox, Zatanna.
+**Nuclei without a character (current folder names):** Lanternas, Liga da Justiça, Titãs, Lobo, Caçador de Marte, Katar Hol, Vigilante, Slade Wilson, Vril Dox, Zatanna.
 
 ---
 
@@ -129,13 +129,13 @@ Para adicionar outro núcleo com esse comportamento, edite `NUCLEI_SEM_PERSONAGE
 
 Nuclei are discovered dynamically by `router.py` from disk (not hardcoded). Currently in the library:
 
-**Com subpasta de personagem:**
+**With a character subfolder:**
 - `Batman` — Bruce Wayne, Dick Grayson, Tim Drake, Barbara Gordon, Jean-Paul Valley, Selina Kyle
 - `Superman` — Clark Kent, Kara Zor-El
 - `Mulher Maravilha` — Diana Prince, Donna Troy
 - `Flash` — Barry Allen
 
-**Sem subpasta de personagem (NUCLEI_SEM_PERSONAGEM):**
+**Without a character subfolder (NUCLEI_SEM_PERSONAGEM):**
 - `Lanternas`
 - `Liga da Justiça`
 - `Titãs`
@@ -194,12 +194,12 @@ Batman (2025-)/
 | TPB / Absolute / Omnibus / Graphic Novel | `Full Title (Year).cbz` |
 | One-Shot | `Full Title (Year).cbz` |
 
-**Importante:** Nomes de CBZs não devem conter:
-- Marcadores de grupo de scan: `(ZonaFantasma)`, `(HQsOnline)`, `(DarkseidClub)`, etc.
-- Nomes abreviados: `LntnVrd - AmnhcrEsmrld` em vez de `Lanterna Verde - Amanhecer Esmeralda`
-- Anos entre parênteses quando já estão no nome da série
+**Important:** CBZ names must not contain:
+- Scan-group markers: `(ZonaFantasma)`, `(HQsOnline)`, `(DarkseidClub)`, etc.
+- Abbreviated names: `LntnVrd - AmnhcrEsmrld` instead of `Lanterna Verde - Amanhecer Esmeralda`
+- Years in parentheses when they are already in the series name
 
-Ao processar arquivos existentes com nomes inválidos, renomeie os CBZs para o padrão correto.
+When processing existing files with invalid names, rename the CBZs to the correct pattern.
 
 ---
 
@@ -207,7 +207,7 @@ Ao processar arquivos existentes com nomes inválidos, renomeie os CBZs para o p
 
 Created automatically when a new series folder is created. **Never overwritten** if it already exists.
 
-Formato Mylar (compatível com Komga):
+Mylar format (Komga-compatible):
 
 ```json
 {
@@ -221,8 +221,8 @@ Formato Mylar (compatível com Komga):
     "volume": 2025,
     "booktype": "Print",
     "status": "Continuing",
-    "description_text": "Sinopse da série...",
-    "description_formatted": "Sinopse da série...",
+    "description_text": "Series synopsis...",
+    "description_formatted": "Series synopsis...",
     "total_issues": 11,
     "publication_run": "2025",
     "ComicImage": "",
@@ -233,11 +233,11 @@ Formato Mylar (compatível com Komga):
 }
 ```
 
-**Campos importantes:**
-- `total_issues`: total de edições **publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem. Ex: Batman (1940-2011) tem `total_issues: 715`, mesmo que o usuário tenha apenas 4 CBZs. A conversão grava `null` enquanto o total é desconhecido; `generate_series_json.sh --apply` preenche o campo a partir do manifesto.
-- `status`: `"Continuing"` para séries em publicação, `"Ended"` para séries encerradas. Quando `Ended`, `year_end` deve indicar o ano da última edição (gera o sufixo `(YYYY-YYYY)`); se a série começou e terminou no mesmo ano, `year_end == volume` e a pasta fica `(YYYY)`.
-- `publication_run`: reproduz o sufixo da pasta — `"2025"` para `(2025-)` e para `(YYYY)` de série encerrada, `"1990-2004"` para `(1990-2004)`. `process_cbz.py` grava ele junto do `series.json`.
-- `character` e `nucleus`: campos internos do projeto, não usados pelo Komga.
+**Important fields:**
+- `total_issues`: total number of issues **published for the series** (from ComicVine), not how many the user owns. E.g. Batman (1940-2011) has `total_issues: 715` even if the user owns only 4 CBZs. The conversion writes `null` while the total is unknown; `generate_series_json.sh --apply` fills the field from the manifest.
+- `status`: `"Continuing"` for an ongoing series, `"Ended"` for a finished one. When `Ended`, `year_end` must hold the last issue's year (it produces the `(YYYY-YYYY)` suffix); if the series began and ended in the same year, `year_end == volume` and the folder is `(YYYY)`.
+- `publication_run`: mirrors the folder suffix — `"2025"` for `(2025-)` and for the `(YYYY)` of a finished series, `"1990-2004"` for `(1990-2004)`. `process_cbz.py` writes it with `series.json`.
+- `character` and `nucleus`: project-internal fields, not used by Komga.
 
 For one-shot folders (`_oneshots/`), `series.json` is not created — the router
 returns `new_series: false` there, because those folders are not series
@@ -247,22 +247,22 @@ file in a new crossover folder as a new series.
 Use `./scripts/cli/generate_series_json.sh --audit` to find series folders that
 are missing theirs.
 
-### Corrigindo uma pasta retroativamente
+### Fixing a folder retroactively
 
-Quando a pesquisa muda `year_end`, `status` ou `volume` de uma série que já
-existe no disco, o nome da pasta e o `series.json` precisam ser corrigidos
-juntos. Não faça isso na mão — use:
+When research changes `year_end`, `status` or `volume` of a series that already
+exists on disk, the folder name and `series.json` must be fixed together. Do not
+do it by hand — use:
 
 ```bash
-./scripts/cli/migrate_folders.sh --audit                          # o que está divergente
-./scripts/cli/migrate_folders.sh --dry-run manifest.json          # planejar
-./scripts/cli/migrate_folders.sh --apply   manifest.json          # executar
-./scripts/cli/migrate_folders.sh --audit                          # precisa sair limpo
+./scripts/cli/migrate_folders.sh --audit                          # what is divergent
+./scripts/cli/migrate_folders.sh --dry-run manifest.json          # plan
+./scripts/cli/migrate_folders.sh --apply   manifest.json          # execute
+./scripts/cli/migrate_folders.sh --audit                          # must come out clean
 ./scripts/cli/komga_scan.sh                                     # rescan
 ```
 
-O formato do `manifest.json` está em `scripts/cli/README.md`. **Renomear custa
-caro:** o progresso de leitura / marcadores do Komga daquela pasta se perde.
+The `manifest.json` format is in `scripts/cli/README.md`. **Renaming is
+expensive:** Komga's reading progress / bookmarks for that folder are lost.
 
 ---
 
@@ -275,7 +275,7 @@ The orchestrator skips files with these extensions when scanning for work:
 - Any file without an extension recognized as an archive (`.cbz`, `.cbr`, `.zip`, `.rar`, `.pdf`)
 
 A `.zip` is not always a single raw: if **every** non-junk member is a convertible
-raw (`.cbr/.cbz/.rar/.pdf/.zip`), it is a *zip-lote* — `extract_batch.sh`
+raw (`.cbr/.cbz/.rar/.pdf/.zip`), it is a *zip-batch* — `extract_batch.sh`
 (also run automatically at the head of `prepare_batch.sh`) extracts it into
 `input/<stem>/` and deletes the zip after a verified extraction. A zip of images
 is **not** expanded: it stays one raw that `process_cbz.py` opens at conversion.

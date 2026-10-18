@@ -22,14 +22,14 @@ download.sh <source> [--series "Name"] [--volume YYYY] [--dry-run] [--redo] [--i
 
 | User says | Command |
 |-----------|---------|
-| `processe as hqs desse link: <source>` | `download.sh` → every queue call with `--download-only <id>` |
-| `processe a pasta de input e as hqs desse link: <source>` | `download.sh` → normal queue (everything in `input/`) |
-| `processe a pasta de input` | normal queue |
+| `process the comics from this link: <source>` | `download.sh` → every queue call with `--download-only <id>` |
+| `process the input folder and the comics from this link: <source>` | `download.sh` → normal queue (everything in `input/`) |
+| `process the input folder` | normal queue |
 
 ## Getting the forum page (Method A — recommended)
 
 1. Open the topic in the browser (e.g. `https://site.ds-club.net/foruns/topico/asa-noturna-2016/`).
-2. Right click → **"Salvar página como…"** → complete HTML. Result: ~170 KB with real tags.
+2. Right click → **"Save page as…"** → complete HTML. Result: ~170 KB with real tags.
 3. Pass the `.html` path to `download.sh`.
 
 Method B (`view-source:` save, ~530 KB, escaped `&lt;a href`) still parses (the script unescapes it and drops the `view-source:` prefix) but is not recommended. If a URL cannot be fetched, the script prints `PERGUNTA:` asking for the saved page.

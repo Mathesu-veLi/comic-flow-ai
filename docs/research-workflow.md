@@ -1,6 +1,9 @@
 # Research Workflow
 
-This document defines the step-by-step research protocol the `@issue-researcher` agent follows for every file (cover reading is done by `@cover-reader`; field rules live in `.opencode/skills/issue-research/SKILL.md`). Each file is researched individually — never copy fields from one file to another in the same batch.
+This document defines the step-by-step research protocol the `@issue-researcher` agent
+follows for every file (cover reading is done by `@cover-reader`; field rules live in
+`.opencode/skills/issue-research/SKILL.md`). Each file is researched individually — never
+copy fields from one file to another in the same batch.
 
 ---
 
@@ -9,24 +12,53 @@ This document defines the step-by-step research protocol the `@issue-researcher`
 Before any web research, the agent has these inputs:
 
 1. **The raw filename** — often contains series name, issue number, and year.
-2. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json`), when present — written by @cover-reader via `write_sidecars.sh` after its cover `read`. Fields: `badge`, `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use it — researchers never read images** (no image `read`, no OCR); the sidecar is the only cover input.
-3. **Cover lookup** (`cover_lookup.py`) — last resort only, never a default input (see *Using cover lookup results*): its JSON carries `source_urls`, `confidence` and `scan_group_logo`; the `raw_ocr` field it may contain is unusable — OCR is banned for every agent.
+2. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json`), when present — written
+   by @cover-reader via `write_sidecars.sh` after its cover `read`. Fields: `badge`,
+   `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use
+   it — researchers never read images** (no image `read`, no OCR); the sidecar is the only
+   cover input.
+3. **Cover lookup** (`cover_lookup.py`) — last resort only, never a default input (see
+   *Using cover lookup results*): its JSON carries `source_urls`, `confidence` and
+   `scan_group_logo`; the `raw_ocr` field it may contain is unusable — OCR is banned for
+   every agent.
 
 ### Badge ↔ filename check
 
-Enforced by @cover-reader + `write_sidecars.sh`: badge ≠ the issue number in the filename → `MISMATCH` (wrong-issue cover, no sidecar) or `REEXTRACT` (ad/splash as first page), with a single fix retry; still wrong → the file leaves the batch with an ERROR. If you received a BRIEF for a file, its badge check already passed — never research or fill a JSON from a wrong-issue cover.
+Enforced by @cover-reader + `write_sidecars.sh`: badge ≠ the issue number in the filename →
+`MISMATCH` (wrong-issue cover, no sidecar) or `REEXTRACT` (ad/splash as first page), with a
+single fix retry; still wrong → the file leaves the batch with an ERROR. If you received a
+BRIEF for a file, its badge check already passed — never research or fill a JSON from a
+wrong-issue cover.
 
 ### Reading a whole batch of covers (2–3 reads — @cover-reader, not you)
 
-`prepare_batch.sh` already extracted every cover, cut the top/bottom bands and stacked them into `montagem_top.jpg` / `montagem_bottom.jpg` (plus `montagem_barcode.jpg` for legitimate editions). @cover-reader does **2–3 `read`s for the batch** (one image per message, labels verified against `MONTAGE_LABELS`) and writes the sidecars — the full procedure lives in `.opencode/skills/cover-reading/SKILL.md`, which is authoritative. Researchers never touch this step.
+`prepare_batch.sh` already extracted every cover, cut the top/bottom bands and stacked them
+into `montagem_top.jpg` / `montagem_bottom.jpg` (plus `montagem_barcode.jpg` for legitimate
+editions). @cover-reader does **2–3 `read`s for the batch** (one image per message, labels
+verified against `MONTAGE_LABELS`) and writes the sidecars — the full procedure lives in
+`.opencode/skills/cover-reading/SKILL.md`, which is authoritative. Researchers never touch
+this step.
 
-**Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):** a `read` can return an *earlier* image instead of the requested one — wrong content, wrong dimensions; detection = label/border mismatch. Filename rotation alone does **not** fix it. @cover-reader's recipe, **max 2 retries**: re-run `prepare_batch.sh <same files> --id <new-id>` (fresh directory, fresh pixels) → `read` once; still stale → stop and report the gap. Never burn more reads on the same montage.
+**Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):**
+a `read` can return an *earlier* image instead of the requested one — wrong content, wrong
+dimensions; detection = label/border mismatch. Filename rotation alone does **not** fix it.
+@cover-reader's recipe, **max 2 retries**: re-run `prepare_batch.sh <same files> --id
+<new-id>` (fresh directory, fresh pixels) → `read` once; still stale → stop and report the
+gap. Never burn more reads on the same montage.
 
-**Interior pages carry no story title.** Darkseid Club scans of *Asa Noturna* print only the scanlation header (`EDIÇÃO #NNN` + credits) inside — no story-title card (confirmed on #087, #088, #106). Do not spend reads hunting for a printed title: page 1 is a re-print of the cover (Asa Noturna #079–088) and page 2 is often a scan-group ad byte-identical across consecutive issues. Translate fandom `StoryTitle1` instead.
+**Interior pages carry no story title.** Darkseid Club scans of *Asa Noturna* print only
+the scanlation header (`EDIÇÃO #NNN` + credits) inside — no story-title card (confirmed on
+#087, #088, #106). Do not spend reads hunting for a printed title: page 1 is a re-print of
+the cover (Asa Noturna #079–088) and page 2 is often a scan-group ad byte-identical across
+consecutive issues. Render fandom's `StoryTitle1` faithfully in the metadata language
+instead.
 
 ### Using cover lookup results
 
-Last resort only — the `issue-research` skill owns the full rule: run `cover_lookup.sh preflight` once; if `"any": false`, never call it. Never use the `raw_ocr` field — OCR is banned for every agent (`tesseract`, `raw_ocr`, CLI text extraction); covers are seen natively by @cover-reader, never by you.
+Last resort only — the `issue-research` skill owns the full rule: run
+`cover_lookup.sh preflight` once; if `"any": false`, never call it. Never use the `raw_ocr`
+field — OCR is banned for every agent (`tesseract`, `raw_ocr`, CLI text extraction); covers
+are seen natively by @cover-reader, never by you.
 
 | `confidence` | Action |
 |---|---|
@@ -37,31 +69,60 @@ Last resort only — the `issue-research` skill owns the full rule: run `cover_l
 ### Scan group logo detected (`scan_group_logo: true`)
 
 - The cover may be watermarked by a scan group (Darkseid Club, HQsOnline, etc.).
-- **Do NOT infer `publisher` from the cover.** Always look up the original American edition via Step 1 to determine the publisher.
-- The translator (scan group) is irrelevant to the metadata — use the original publisher only.
-- **Invariant: every scan ends up as `publisher: "DC Comics"`** — the original US publisher of the ripped edition, never a Brazilian one. Triage signal: Panini/Eaglemoss/Abril ⇒ provably **not** a scan; `DC Comics` ⇒ *suspected* scan (confirm on the cover — a legitimate US edition is also DC Comics). Scans are also exempt from the `Coleta:` summary line (Step 3).
-- **The visual cover research is still mandatory for a scan** — the cover `read` done by @cover-reader (badge, printed series logo, banner/title, credits, into the sidecar) is what identifies the correct series and issue title. Being a scan only means Step 5 (GTIN/barcode) is skipped.
+- **Do NOT infer `publisher` from the cover.** Always look up the original edition via
+  Step 1 to determine the publisher.
+- The translator (scan group) is irrelevant to the metadata — use the original publisher
+  only.
+- **Invariant: every scan ends up as `publisher: "DC Comics"`** — the original US
+  publisher of the ripped edition, never a local-market one. Triage signal: a local
+  publisher (Panini, Eaglemoss, Abril, Panini Deutschland) ⇒ provably **not** a scan;
+  `DC Comics` ⇒ *suspected* scan (confirm on the cover — a legitimate US edition is also
+  DC Comics). Scans are also exempt from the collection line in `summary` (Step 3).
+- **The visual cover research is still mandatory for a scan** — the cover `read` done by
+  @cover-reader (badge, printed series logo, banner/title, credits, into the sidecar) is
+  what identifies the correct series and issue title. Being a scan only means Step 5
+  (GTIN/barcode) is skipped.
 
 ---
 
 ## Step 1 — Identify the work
 
-Goal: determine `series`, `number`, `volume` (year of issue #1), `year_end` (year the series ended — required when `status` is `Ended`), `year` (this issue), `format`, `publisher`, `status`, `metadata.nucleus`, `metadata.character`, `metadata.one_shot`, `crossover`.
+Goal: determine `series`, `number`, `volume` (year of issue #1), `year_end` (year the
+series ended — required when `status` is `Ended`), `year` (this issue), `format`,
+`publisher`, `status`, `metadata.nucleus`, `metadata.character`, `metadata.one_shot`,
+`crossover`.
 
 Sources to check (see *Research sources per language* for the full list per market):
 
-1. **dc.fandom.com/wiki** — search for the series name. Confirm series existence, issue number, publication year, and whether it's an ongoing or one-shot.
-2. **The edition market's database** — guiadosquadrinhos.com for pt-BR, comicguide.de / deutschercomicguide.de for de-DE, comics.org for en-US. Confirm the localized edition, publisher and publication year.
+1. **dc.fandom.com/wiki** — search for the series name. Confirm series existence, issue
+   number, publication year, and whether it's an ongoing or one-shot.
+2. **The edition market's database** — guiadosquadrinhos.com for pt-BR, comicguide.de /
+   deutschercomicguide.de for de-DE, comics.org for en-US. Confirm the localized edition,
+   publisher and publication year.
 3. **dc.com** — for publisher confirmation of American originals.
-4. **panini.de / panini.com.br** — the licensed publisher's own page for de-DE and pt-BR editions.
+4. **The licensed publisher's own site** — panini.de for de-DE, panini.com.br for pt-BR,
+   dc.com for en-US.
 
 Key decisions at this step:
 
-> **Fandom dates are cover dates, not on-sale dates.** The `Day`/`Month`/`Year` fields in the dc.fandom issue wikitext are the **cover date** (e.g. *Nightwing* #111: cover 20/04/2024, on-sale 20/02/2024; #118: cover 16/12/2024, on-sale 16/10/2024). Existing research JSONs in this library use the fandom value for `year`/`month`, so **keep using it** for a series mid-run, but note the real release date in `notes` when it differs (VerseDB, dc.com previews and review dates give the on-sale date). Two consecutive issues may legitimately share the same cover month (#118 and #119 both 12/2024) — that is a real DC double-ship, not a data error.
+> **Fandom dates are cover dates, not on-sale dates.** The `Day`/`Month`/`Year` fields in
+> the dc.fandom issue wikitext are the **cover date** (e.g. *Nightwing* #111: cover
+> 20/04/2024, on-sale 20/02/2024; #118: cover 16/12/2024, on-sale 16/10/2024). Existing
+> research JSONs in this library use the fandom value for `year`/`month`, so **keep using
+> it** for a series mid-run, but note the real release date in `notes` when it differs
+> (VerseDB, dc.com previews and review dates give the on-sale date). Two consecutive
+> issues may legitimately share the same cover month (#118 and #119 both 12/2024) — that
+> is a real DC double-ship, not a data error.
 
-- **Is it a series or a one-shot?** If the publisher released (or plans) multiple numbered volumes, it is a series. Otherwise, one-shot.
-- **Who is the nucleus and character?** See `folder-structure.md`. For `Lanternas`, `metadata.character` is still required (it goes into `characters`, `tags`, `mainchar`, and `series.json`), but it does **not** create a character subfolder — series go directly under `Lanternas/`. For other Lanternas multi-character works, pick the character with the most narrative focus.
-- **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an independent series? → `crossover: true`.
+- **Is it a series or a one-shot?** If the publisher released (or plans) multiple numbered
+  volumes, it is a series. Otherwise, one-shot.
+- **Who is the nucleus and character?** See `folder-structure.md`. For `Lanternas`,
+  `metadata.character` is still required (it goes into `characters`, `tags`, `mainchar`,
+  and `series.json`), but it does **not** create a character subfolder — series go directly
+  under `Lanternas/`. For other Lanternas multi-character works, pick the character with
+  the most narrative focus.
+- **Is it a crossover?** Two or more co-protagonists from different nuclei, published as an
+  independent series? → `crossover: true`.
 - **Is the series ongoing or ended?** Set `status` accordingly.
 
 ### `status`
@@ -72,26 +133,42 @@ Key decisions at this step:
 | `"Ended"` | Series completed, no new issues planned |
 
 **How to determine:**
-- Check the publication dates on dc.fandom.com or guiadosquadrinhos.com
+- Check the publication dates on dc.fandom.com or the market's edition database
 - If the last issue was published more than 2 years ago, it's likely `"Ended"`
 - If the series has a recent issue (within the last year), it's `"Continuing"`
-- For collected editions (Sagas, DC Deluxe): use the status of the **original American series**, not the Brazilian collection
+- For collected editions (Sagas, DC Deluxe): use the status of the **original series**, not
+  the local collection
 
 ### `year_end` — year the series ended
 
-**Required whenever `status` is `"Ended"`** (unless `metadata.one_shot: true`). It is what generates the `(YYYY-YYYY)` suffix in the series folder name.
+**Required whenever `status` is `"Ended"`** (unless `metadata.one_shot: true`). It is what
+generates the `(YYYY-YYYY)` suffix in the series folder name.
 
-- Value = year of the **last issue** of the series (publisher date, same basis as `volume`).
+- Value = year of the **last issue** of the series (publisher date, same basis as
+  `volume`).
 - Must be 4 digits and **not earlier than `volume`**.
-- If the series began and ended in the same year, `year_end == volume` → folder becomes `(YYYY)`.
+- If the series began and ended in the same year, `year_end == volume` → folder becomes
+  `(YYYY)`.
 - Leave `year_end` **empty** when `status` is `"Continuing"` (validator rejects it there).
-- **Never bend `year_end` to fit an existing folder.** If the library already holds the series under a suffix that disagrees with the run you just researched (e.g. `Superman (1987-2002)` while fandom has Superman Vol 2 running 1987–2006), the **folder** is what is wrong: keep the researched `year_end` and fix the folder with `migrate_folders.sh` (see `docs/folder-structure.md` → "Corrigindo uma pasta retroativamente"). Conforming the JSON to a stale folder stores wrong data permanently and re-splits the series on the next issue that arrives.
+- **Never bend `year_end` to fit an existing folder.** If the library already holds the
+  series under a suffix that disagrees with the run you just researched (e.g.
+  `Superman (1987-2002)` while fandom has Superman Vol 2 running 1987–2006), the **folder**
+  is what is wrong: keep the researched `year_end` and fix the folder with
+  `migrate_folders.sh` (see `docs/folder-structure.md` → "Fixing a folder retroactively").
+  Conforming the JSON to a stale folder stores wrong data permanently and re-splits the
+  series on the next issue that arrives.
 
-Where to look: the "Publication Dates" line on comics.org / dc.fandom.com series page, or the last issue's entry on Comic Vine.
+Where to look: the "Publication Dates" line on comics.org / dc.fandom.com series page, or
+the last issue's entry on Comic Vine.
 
 ### `metadata.series` — canonical series name
 
-`metadata.series` is the canonical series display name: the published localized name when one exists, otherwise the original published name. In a pt-BR library that means the Brazilian title (the table below shows the current library's cases); in an en-US or de-DE library it means the published English or German name. **Never machine-translate a series name.**
+`metadata.series` is the canonical series display name: the published localized name when
+one exists, otherwise the original published name. For an existing series, get it from the
+registry (`./scripts/cli/series.sh lookup "<name>" --volume YYYY`) and use it verbatim. In
+a pt-BR library that means the Brazilian title (the table below shows the current library's
+cases); in an en-US or de-DE library it means the published English or German name.
+**Never machine-translate a series name.**
 
 | Wrong | Correct (pt-BR library) |
 |-------|-------------------------|
@@ -99,19 +176,21 @@ Where to look: the "Publication Dates" line on comics.org / dc.fandom.com series
 | `"Green Lantern: Emerald Dawn II"` | `"Lanterna Verde - Amanhecer Esmeralda II"` |
 | `"Nightwing"` | `"Asa Noturna"` |
 
-If the work has no official release in the library language and was only distributed as a fan scan, use the original published title.
+If the work has no official release in the library language and was only distributed as a
+fan scan, use the original published title.
 
 ### `filename` — standardized output name
 
-`filename` is **not** derived from the raw input filename. It is constructed from the researched metadata and defines how the CBZ will be named in the library.
+`filename` is **not** derived from the raw input filename. It is constructed from the
+researched metadata and defines how the CBZ will be named in the library.
 
 **Format rules:**
 
 | Format | Pattern | Example |
 |--------|---------|---------|
-| Single Issue | `<Serie> #<NNN>` | `Lanterna Verde - Amanhecer Esmeralda #004` |
-| Annual | `<Serie> Annual #<NN>` | `Batman Annual #02` |
-| TPB / Absolute / Omnibus / Graphic Novel | `<Serie> #<NNN>` or `<Full Title> (<Year>)` | `Lanterna Verde - DC Deluxe #001` |
+| Single Issue | `<Series> #<NNN>` | `Lanterna Verde - Amanhecer Esmeralda #004` |
+| Annual | `<Series> Annual #<NN>` | `Batman Annual #02` |
+| TPB / Absolute / Omnibus / Graphic Novel | `<Series> #<NNN>` or `<Full Title> (<Year>)` | `Lanterna Verde - DC Deluxe #001` |
 | One-shot | `<Full Title> (<Year>)` | `Batman - Ano Um (2005)` |
 
 Rules:
@@ -125,9 +204,13 @@ Rules:
 
 ### `number` for TPBs without explicit volume numbers in the title
 
-Some series (e.g. *Lanterna Verde - DC Deluxe*) publish TPBs without a volume number in the title. In these cases `number` must reflect **the position of the volume ordered by the first American issue it adapts**, not the release date of the Brazilian volume.
+Some series (e.g. *Lanterna Verde - DC Deluxe*) publish TPBs without a volume number in the
+title. In these cases `number` must reflect **the position of the volume ordered by the
+first original issue it adapts**, not the release date of the local volume.
 
-**Rule:** look up which American issues each volume collects. Sort all volumes in the series by their lowest collected issue number. Assign `number` = ordinal position in that sorted order.
+**Rule:** look up which original issues each volume collects. Sort all volumes in the series
+by their lowest collected issue number. Assign `number` = ordinal position in that sorted
+order.
 
 Example for *Lanterna Verde - DC Deluxe*:
 - *Sem Medo* adapts Green Lantern (2005) #1–6 → first issue #1 → `number: "1"`
@@ -135,9 +218,15 @@ Example for *Lanterna Verde - DC Deluxe*:
 - *Agente Laranja* adapts #36–42 → first issue #36 → `number: "3"`
 - … and so on
 
-**How to determine the order:** check the existing research JSONs in `CACHE_RESEARCH` for other volumes of the same series. Each JSON has `summary` ending with `Coleta: Serie #N1-#N2`. Sort by N1 across all volumes, then assign sequential numbers. If this is the first volume being processed, assign `number: "1"` and note in `notes` that the full series ordering must be verified when other volumes are processed.
+**How to determine the order:** check the existing research JSONs in `CACHE_RESEARCH` for
+other volumes of the same series. Each JSON's `summary` ends with the locale pack's
+collection line (`Collects: Series #N1-#N2` in en-US, `Coleta:` in pt-BR). Sort by N1 across
+all volumes, then assign sequential numbers. If this is the first volume being processed,
+assign `number: "1"` and note in `notes` that the full series ordering must be verified when
+other volumes are processed.
 
-**Never use release order.** The *DC Deluxe* line did not publish volumes in story order; release date is irrelevant to `number`.
+**Never use release order.** The *DC Deluxe* line did not publish volumes in story order;
+release date is irrelevant to `number`.
 
 ---
 
@@ -145,19 +234,43 @@ Example for *Lanterna Verde - DC Deluxe*:
 
 Goal: fill `title`, `writer`, `penciller`, `inker`, `colorist`, `letterer`.
 
-**`title` must be the individual story title in the metadata language (`LIBRARY_LANGUAGE`, or `metadata.language` when `METADATA_MODE=edition`), not `"Series #N"` and not a machine translation.**
+**`title` must be the individual story title in the metadata language (`LIBRARY_LANGUAGE`,
+or `metadata.language` when `METADATA_MODE=edition`), not `"Series #N"` and not a machine
+translation.**
 
 Sources for `title` (in order of preference):
-1. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json` → `title`), written by @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`; advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it. You never re-read the image: researchers do not look at covers.
-2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — translate it faithfully to the metadata language and record the original in `notes` as `Título original: '…'` (pt-BR), `Original title: '…'` (en-US) or `Originaltitel: '…'` (de-DE). Interior pages carry no printed story title — never open the raw hunting for one.
-3. **The market's edition page** (guiadosquadrinhos.com for pt-BR, panini.de for de-DE, dc.com for en-US) — the published localized title for Brazilian/German/English editions.
-4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of Comic Geeks shows no story title for that issue **and** the cover prints no story title): **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches 109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notes`: `Título oficial inexistente (StoryTitle1 vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave `metadata.story_arc` empty unless a named arc really exists — never invent one to fill `title`.
+1. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json` → `title`), written by
+   @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover
+   *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part
+   (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually
+   read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`;
+   advertising copy is a blurb — treat a blurb as absent (fall through to 2) and note it.
+   You never re-read the image: researchers do not look at covers.
+2. **`StoryTitle1` from your wikitext sheet** (already in your BRIEF) — render it faithfully
+   in the metadata language and record the original in `notes` with the locale pack's
+   `title_original` prefix: `Título original: '…'` (pt-BR), `Original title: '…'` (en-US) or
+   `Originaltitel: '…'` (de-DE). Interior pages carry no printed story title — never open
+   the raw hunting for one.
+3. **The market's edition page** (guiadosquadrinhos.com for pt-BR, panini.de for de-DE,
+   dc.com for en-US) — the published localized title of that edition.
+4. **Issue genuinely has no individual title** (fandom `StoryTitle1` empty **and** League of
+   Comic Geeks shows no story title for that issue **and** the cover prints no story title):
+   **stop searching** — do not walk reviews, previews and dcuguide pages for one (batches
+   109-119 burned ~10 min doing that on *Asa Noturna* #111-113). Fill `title` with a faithful
+   rendering of the issue's **official DC solicitation headline** (e.g. `WHAT'S WRONG WITH
+   NIGHTWING?!` → `O Que Está Errado com o Asa Noturna?`) and record in `notes` the pack's
+   `official_solicitation_title` prefix, e.g. `Título oficial inexistente (StoryTitle1
+   vazio; LOCG sem título; capa sem título) — derivado da solicitação da DC: '…'`. Leave
+   `metadata.story_arc` empty unless a named arc really exists — never invent one to fill
+   `title`.
 
 Rules:
-- Never machine-translate a title. Use the published localized title when one exists; otherwise a faithful translation made by the researcher from the issue's own sources.
+- Never machine-translate a title. Use the published localized title when one exists;
+  otherwise a faithful translation made by the researcher from the issue's own sources.
 - Keep chapter markers in the metadata language (`Parte 1` / `Part 1` / `Teil 1`).
 - `writer` contains only writers. Never mix with pencillers.
-- If credits are not found after checking both sources, leave fields empty. Never invent credits.
+- If credits are not found after checking both sources, leave fields empty. Never invent
+  credits.
 
 ---
 
@@ -166,15 +279,28 @@ Rules:
 Goal: fill `summary` (≥ 30 characters, in the metadata language, from a real source).
 
 Sources (in order of preference):
-1. **The edition market's site** — guiadosquadrinhos.com (pt-BR), panini.de (de-DE), dc.com (en-US): localized synopses for that market's editions. Direct fetch of guiadosquadrinhos/amazon returns HTTP 403 → read it through `websearch` snippets.
+1. **The edition market's site** — guiadosquadrinhos.com (pt-BR), panini.de (de-DE), dc.com
+   (en-US): localized synopses for that market's editions. Direct fetch of
+   guiadosquadrinhos/amazon returns HTTP 403 → read it through `websearch` snippets.
 2. **dc.fandom.com/pt** — Portuguese-language DC wiki.
-3. **dc.fandom.com/wiki** — English `Synopsis1`; translate to Portuguese and label it as translated in `notes`. When `Synopsis1` is empty (pages marked "Summary Needed" — common), go to 4.
-   **Parsing trap:** `Synopsis1` is a wiki template parameter — its value often starts on the line *after* `| Synopsis1 =` and runs to the next `|`. Always parse with a multi-line match (until the next `|` key); a one-line `grep` returns empty and would wrongly send you to source 4.
-4. **A `websearch` recap/review of that exact issue** (comicbookrevolution.com, thebatmanuniverse.net, batman-on-film.com, darkknightnews.com …) — synthesize the Portuguese summary from it and say in `notes` that it was built from reviews.
+3. **dc.fandom.com/wiki** — the `Synopsis1` field; render it in the metadata language and
+   label it as translated in `notes`. When `Synopsis1` is empty (pages marked "Summary
+   Needed" — common), go to 4.
+   **Parsing trap:** `Synopsis1` is a wiki template parameter — its value often starts on
+   the line *after* `| Synopsis1 =` and runs to the next `|`. Always parse with a multi-line
+   match (until the next `|` key); a one-line `grep` returns empty and would wrongly send
+   you to source 4.
+4. **A `websearch` recap/review of that exact issue** (comicbookrevolution.com,
+   thebatmanuniverse.net, batman-on-film.com, darkknightnews.com …) — synthesize the summary
+   from it and say in `notes` that it was built from reviews.
 
-**Not a synopsis source: dcuguide.com** — it carries `Synopsis Needed` for most issues. Its `Solicitation` is a teaser, usable only as a last resort and must be marked as solicitation in `notes`.
+**Not a synopsis source: dcuguide.com** — it carries `Synopsis Needed` for most issues. Its
+`Solicitation` is a teaser, usable only as a last resort and must be marked as solicitation
+in `notes`.
 
-For collected formats (**TPB, Hardcover, Omnibus, Absolute, Graphic Novel**): after the synopsis, add a **blank line** and then the **last line** of `summary`, using the active locale pack's collected prefix:
+For collected formats (**TPB, Hardcover, Omnibus, Absolute, Graphic Novel**): after the
+synopsis, add a **blank line** and then the **last line** of `summary`, using the active
+locale pack's `collects` label:
 
 ```
 Coleta: <Série original> (ano) #N1-#N2        (pt-BR)
@@ -182,9 +308,22 @@ Collects: <Series> (year) #N1-#N2             (en-US)
 Enthält: <Serie> (Jahr) #N1-#N2               (de-DE)
 ```
 
-Multiple series comma-separated (`Coleta: Green Lantern (1960) #76-#80, The Flash (1959) #217-#219`); the first entry carries `#N1` when issues are involved — the TPB `number` ordering (Step 1) parses it. **Research the collected content first, never invent it**: (1) the market's edition site (guiadosquadrinhos.com / panini.de / dc.com; 403 → `websearch` snippets), (2) the volume's editorial page (Panini/Eaglemoss/DC), (3) the Amazon/product synopsis of that exact volume (`websearch`), (4) fandom/League of Comic Geeks contents list. If the exact content still cannot be confirmed, register in `notes` the pack's unconfirmed label: `Coleta não confirmada: <motivo>`, `Collects not confirmed: <reason>` or `Enthält nicht bestätigt: <Grund>`.
+Multiple series comma-separated (`Collects: Green Lantern (1960) #76-#80, The Flash (1959)
+#217-#219`); the first entry carries `#N1` when issues are involved — the TPB `number`
+ordering (Step 1) parses it. **Research the collected content first, never invent it**: (1)
+the market's edition site (guiadosquadrinhos.com / panini.de / dc.com; 403 → `websearch`
+snippets), (2) the volume's editorial page (Panini/Eaglemoss/DC), (3) the Amazon/product
+synopsis of that exact volume (`websearch`), (4) fandom/League of Comic Geeks contents
+list. If the exact content still cannot be confirmed, register in `notes` the pack's
+unconfirmed label: `Coleta não confirmada: <motivo>`, `Collects not confirmed: <reason>` or
+`Enthält nicht bestätigt: <Grund>`.
 
-**Scans are exempt** — a scan is a rip of a foreign edition; detection is the cover sidecar `scan_group` or a scan-group marker between parentheses in the raw filename (invariant: every scan carries `publisher: "DC Comics"`, the original US publisher — a Brazilian publisher proves non-scan, `DC Comics` alone proves nothing). **`validate_json.sh` enforces the line for the active locale**: a collected, non-scan summary without the locale prefix (and without the escape note) blocks validation and conversion.
+**Scans are exempt** — a scan is a rip of a foreign edition; detection is the cover sidecar
+`scan_group` or a scan-group marker between parentheses in the raw filename (invariant:
+every scan carries `publisher: "DC Comics"`, the original publisher — a local publisher
+proves non-scan, `DC Comics` alone proves nothing). **`validate_json.sh` enforces the line
+for the active locale**: a collected, non-scan summary without the locale prefix (and
+without the escape note) blocks validation and conversion.
 
 Never leave `summary` empty. Never use a summary shorter than 30 characters.
 
@@ -199,12 +338,30 @@ Sources:
 2. Cover lookup URLs already fetched.
 
 Rules:
-- `characters`: major characters with speaking roles or plot relevance. **Always use real names** (e.g., `"Bruce Wayne, Selina Kyle"`). No codenames, no parenthetical format. **Never mix codename + real name** for the same character — if `Bruce Wayne` is listed, do NOT also list `Batman`.
-- `tags`: **all characters from `characters` (real names)** + supporting characters, locations, organizations, key concepts. Tags CAN repeat characters from Characters — Komga does not index the `Characters` field, so every searchable character must appear in Tags too. Use consistent Portuguese accentuation (e.g., `Caçador de Marte`, not `Cacador de Marte`).
-  **Never put a title in `tags`** — neither the issue's own `title` nor its story-arc name (`A Noite dos Homens-Monstro`, `O Intocável`, `Tecnologia de Ponta` …). Tags are for bulk-searchable *entities* (people, teams, places, organizations, concepts); titles live in `title` (+ `Título original` in `notes`). `validate_json.sh` rejects a tag that is (or contains) the issue title.
-  **Never put an EVENT name in `tags` either** — not the PT canonical, not the English original, not an alias (`Hora Zero`, `Zero Hour`, `Brightest Day`, `Year of the Villain: Doom Rising`, `Green Lantern: Emerald Twilight` …). Events go in `metadata.story_arc` (or nowhere); `research.py::_validate` rejects them against `EVENT_TAG_DENY` (`scripts/constants.py`).
-  **Never put an ERA name in `tags`** — the era already lives in `metadata.series_group`; a tag like `Renascimento`, `Dawn of DC`, `Alvorecer DC`, `Infinite Frontier` or `Pós-Crise` is redundant. Rejected against `SERIESGROUP_TAG_DENY` (`scripts/constants.py`).
-- `mainchar`: the single most prominent character or team. **Use codename** (e.g., `"Batman"`, not `"Bruce Wayne"`).
+- `characters`: major characters with speaking roles or plot relevance. **Always use real
+  names** (e.g., `"Bruce Wayne, Selina Kyle"`). No codenames, no parenthetical format.
+  **Never mix codename + real name** for the same character — if `Bruce Wayne` is listed, do
+  NOT also list `Batman`.
+- `tags`: **all characters from `characters` (real names)** + supporting characters,
+  locations, organizations, key concepts. Tags CAN repeat characters from Characters —
+  Komga does not index the `Characters` field, so every searchable character must appear in
+  Tags too. Use consistent spelling and diacritics for the metadata language (e.g., in a
+  pt-BR library `Caçador de Marte`, not `Cacador de Marte`).
+  **Never put a title in `tags`** — neither the issue's own `title` nor its story-arc name
+  (`A Noite dos Homens-Monstro`, `O Intocável`, `Tecnologia de Ponta` …). Tags are for
+  bulk-searchable *entities* (people, teams, places, organizations, concepts); titles live
+  in `title` (+ the original-title note in `notes`). `validate_json.sh` rejects a tag that
+  is (or contains) the issue title.
+  **Never put an EVENT name in `tags` either** — not the library-language display, not the
+  English original, not an alias (`Hora Zero`, `Zero Hour`, `Brightest Day`, `Year of the
+  Villain: Doom Rising`, `Green Lantern: Emerald Twilight` …). Events go in
+  `metadata.story_arc` (or nowhere); `research.py::_validate` rejects them against
+  `EVENT_TAG_DENY` (`scripts/constants.py`).
+  **Never put an ERA name in `tags`** — the era already lives in `metadata.series_group`; a
+  tag like `Renascimento`, `Dawn of DC`, `Alvorecer DC`, `Infinite Frontier` or `Pós-Crise`
+  is redundant. Rejected against `SERIESGROUP_TAG_DENY` (`scripts/constants.py`).
+- `mainchar`: the single most prominent character or team. **Use codename** (e.g.,
+  `"Batman"`, not `"Bruce Wayne"`).
 
 **Examples:**
 
@@ -222,26 +379,45 @@ Rules:
 
 Goal: fill `gtin` if found.
 
-**Scans skip this step entirely.** If the file comes from a scan group (Darkseid Club, HQsOnline, GibiHQ, Zona Fantasma, Os Impossíveis…) it is a rip of a foreign edition, not a product you can identify by barcode: **no barcode page reads, no ISBN/ASIN/GTIN web lookups** — write `gtin: ""` plus a one-line `notes` ("scan sem contracapa/código de barras") and move on. Only a **legitimate Brazilian edition** (Panini, Eaglemoss, Editora Abril, or any other licensed BR printing) is worth researching, because there the EAN/ISBN identifies your actual product.
+**Scans skip this step entirely.** If the file comes from a scan group (Darkseid Club,
+HQsOnline, GibiHQ, Zona Fantasma, Os Impossíveis…) it is a rip of a foreign edition, not a
+product you can identify by barcode: **no barcode page reads, no ISBN/ASIN/GTIN web
+lookups** — write `gtin: ""` plus a one-line `notes` ("scan sem contracapa/código de
+barras") and move on. Only a **legitimate retail edition** (a publisher accepted by the
+locale pack for that market) is worth researching, because there the EAN/ISBN identifies
+your actual product.
 
-**Barcode reads belong to @cover-reader:** `prepare_batch.sh` builds one `montagem_barcode.jpg` per batch (legitimate editions only), @cover-reader reads it once and the digits land in each file's cover sidecar. Researchers never read images. When a sidecar barcode is missing or fails the check digit: try one web source, then leave `""`. Do not spend more effort chasing digits.
+**Barcode reads belong to @cover-reader:** `prepare_batch.sh` builds one
+`montagem_barcode.jpg` per batch (legitimate editions only), @cover-reader reads it once and
+the digits land in each file's cover sidecar. Researchers never read images. When a sidecar
+barcode is missing or fails the check digit: try one web source, then leave `""`. Do not
+spend more effort chasing digits.
 
 **Accepted value** (enforced by `validate_json.sh` → `research.py::_validate`):
 
-- **13 digits** — EAN-13 / ISBN-13 (Brazilian editions, books, Panini/Eaglemoss)
+- **13 digits** — EAN-13 / ISBN-13 (books and collected editions)
 - **12 digits** — UPC-A (American single issues)
-- Check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989…`) and any other length are **rejected with an error**.
+- Check digit is verified; ISBN-10, 14-digit codes with leading zeros (`070989…`) and any
+  other length are **rejected with an error**.
 
 **Where to get it, in order:**
 
-1. **The cover sidecar (preferred, no web needed).** @cover-reader read the barcode off this edition's own back cover — those digits identify **this exact edition**, no web confirmation required. A 10-digit ISBN-10 in the sidecar converts to ISBN-13 before filling.
+1. **The cover sidecar (preferred, no web needed).** @cover-reader read the barcode off
+   this edition's own back cover — those digits identify **this exact edition**, no web
+   confirmation required. A 10-digit ISBN-10 in the sidecar converts to ISBN-13 before
+   filling.
 2. **Web source**, when the file has no readable barcode or the digits fail the check digit:
-   - BR editions: **panini.com.br**, or a `websearch` result snippet for `<title> ISBN`.
-   - US editions: **leagueofcomicgeeks.com**, **comicvine.gamespot.com**, or a `websearch` result snippet for `<title> barcode`.
-   - `guiadosquadrinhos.com` and `amazon.com.br` currently return **HTTP 403** — do not fetch them directly; rely on search snippets instead.
+   - Local editions: the licensed publisher's site (e.g. **panini.com.br**, **panini.de**),
+     or a `websearch` result snippet for `<title> ISBN`.
+   - US editions: **leagueofcomicgeeks.com**, **comicvine.gamespot.com**, or a `websearch`
+     result snippet for `<title> barcode`.
+   - `guiadosquadrinhos.com` and `amazon.com.br` currently return **HTTP 403** — do not
+     fetch them directly; rely on search snippets instead.
 3. Still uncertain → `gtin: ""` and note it in `notes`.
 
-The sidecar barcode digits may also be used to locate the issue during research, but the filled value must always be a valid 12/13-digit code that matches **this exact edition** (series + number + year).
+The sidecar barcode digits may also be used to locate the issue during research, but the
+filled value must always be a valid 12/13-digit code that matches **this exact edition**
+(series + number + year).
 
 ---
 
@@ -251,7 +427,7 @@ Map the publication date and context to the correct `metadata.series_group` valu
 era has a stable ID: write the display name for `LIBRARY_LANGUAGE` into
 `metadata.series_group` and the ID into `metadata.series_group_id`.
 
-**Closed list (era of the original American content):**
+**Closed list (era of the original content):**
 
 | Stable ID | pt-BR | en-US | de-DE | Era |
 |-----------|-------|-------|-------|-----|
@@ -266,14 +442,13 @@ era has a stable ID: write the display name for `LIBRARY_LANGUAGE` into
 | `elseworlds` | `Elseworlds / Black Label` | `Elseworlds / Black Label` | `Elseworlds / Black Label` | Out-of-continuity stories |
 | `""` (empty) | `""` | `""` | `""` | Only when the work genuinely fits no era (very rare) |
 
-- The localized name is a display value; the stable ID is the cross-language key. A
-  pt-BR artifact keeps writing `Pré-Crise` (never `Pre-Crisis`), a de-DE artifact writes
+- The localized name is a display value; the stable ID is the cross-language key. A pt-BR
+  artifact keeps writing `Pré-Crise` (never `Pre-Crisis`), a de-DE artifact writes
   `Pre-Crisis`; both carry `series_group_id: "pre_crisis"`.
-- Validation accepts the stable ID, the library-language display, and the display of
-  the artifact's own edition language; any other locale name is reported with the value
-  to use.
-- Brazilian collected editions (Sagas, DC Deluxe, Lendas): use the era of the **original
-  content**, not the Brazilian publication date.
+- Validation accepts the stable ID, the library-language display, and the display of the
+  artifact's own edition language; any other locale name is reported with the value to use.
+- Collected editions (Sagas, DC Deluxe, Lendas): use the era of the **original content**,
+  not the local publication date.
 
 Authoritative copy: `docs/comicinfo.md` → `SeriesGroup` (keep the two tables in sync);
 `data/vocabulary/series_groups.json` holds the display for each supported language, and
@@ -283,34 +458,63 @@ Authoritative copy: `docs/comicinfo.md` → `SeriesGroup` (keep the two tables i
 
 ## Step 7 — StoryArc
 
-`metadata.story_arc` = the canonical name of the **multi-series event / crossover** this issue is a verified part of. Every event also has a stable ID: write the display name for `LIBRARY_LANGUAGE` into `metadata.story_arc` and the ID into `metadata.story_arc_id`.
+`metadata.story_arc` = the canonical name of the **multi-series event / crossover** this
+issue is a verified part of. Every event also has a stable ID: write the display name for
+`LIBRARY_LANGUAGE` into `metadata.story_arc` and the ID into `metadata.story_arc_id`.
 
-**Vocabulário aberto.** Os arcos conhecidos vivem num overlay de aliases; as eras
-continuam fechadas. Para um arco candidato, corre
-`./scripts/cli/vocabulary.sh lookup "<nome>"`:
+**Open vocabulary.** Known arcs live in an alias overlay; eras stay closed. For a candidate
+arc, run `./scripts/cli/vocabulary.sh lookup "<name>"`:
 
-- se devolver um `id`, usa o `name` para `LIBRARY_LANGUAGE` em `metadata.story_arc` e o
-  `id` em `metadata.story_arc_id`;
-- se não devolver, o arco é novo: escreve o nome publicado em `metadata.story_arc`, o
-  `slug` devolvido em `metadata.story_arc_id` e a URL da fonte em
-  `metadata.story_arc_source`. Sem fonte, deixa os três vazios e registe o nome em
-  `notes`;
-- um nome próximo de um arco conhecido gera `[WARN]`; usa o par existente se for o mesmo
-  evento.
+- if it returns an `id`, use its `name` for `LIBRARY_LANGUAGE` in `metadata.story_arc` and
+  the `id` in `metadata.story_arc_id`;
+- if it does not, the arc is new: write the published name in `metadata.story_arc`, the
+  returned `slug` in `metadata.story_arc_id` and the source URL in
+  `metadata.story_arc_source`. Without a source, leave all three empty and record the name
+  in `notes`;
+- a name close to a known arc raises `[WARN]`; use the existing pair if it is the same
+  event.
 
-Nunca inventes um ID. O overlay opcional vive em
-`data/vocabulary/story_arc_aliases.json`; o índice derivado
-(`DATA_DIR/vocabulary/story_arcs.index.json`) é gerado por `vocabulary.sh index` a partir
-dos artefactos de pesquisa e da biblioteca, e nunca é editado à mão.
+Never invent an ID. The optional overlay lives in `data/vocabulary/story_arc_aliases.json`;
+the derived index (`DATA_DIR/vocabulary/story_arcs.index.json`) is generated by
+`vocabulary.sh index` from the research artifacts and the library, and is never edited by
+hand.
 
-- **Only events that span ≥2 series get a value.** The value is what generates a Komga reading list, and reading lists only pay off for events spread across several titles. An "event" contained inside a single series (e.g. a storyline running *Asa Noturna* #5–9) is read sequentially — filling it would just be visual noise in the reading-list tab. For those, leave `metadata.story_arc` empty; the arc name may still live in `title` and `notes`.
-- **Fill it even when this batch (or this series) is the only part of the event you have downloaded.** Example: the event spans *Novos Titãs* #5–6, *Asa Noturna* #10 and *Batman* #3, and only the Asa Noturna issue is in the input → it still gets `metadata.story_arc` filled. That string is what lets the missing issues be downloaded later and tagged with the exact same value.
-- **One canonical spelling per language.** The display value must be byte-identical across every series involved (same case, accents and wording) and the stable ID must match it, so `metadata.story_arc` acts as a join key. Record the original/English name and the source in `notes`.
-- **Verify before filling — never assume.** Confirm from a reading order, the fandom `Event` field or an official event table that the issue is a genuine part/tie-in of a multi-series event (not merely published while the event ran) and that the story really leaves its own series. If the evidence is only "published during the event", leave it empty.
-- **Do not confuse with Case 1** (`docs/folder-structure.md`): titles with two co-protagonists (e.g. *Batman e Superman*) get their own folder under `_crossovers/` and `"crossover": true` — that is a series, not a `metadata.story_arc`.
-- **Standalone issues and single-series arcs** → `metadata.story_arc` empty. Never invent an event name just to fill the field.
-- **A tie-in that is its own series** (its `Series` name already contains the event name, e.g. `Terrores dos Cavaleiros: Asa Noturna`, `Batman: Contagio` as a solo mini) → `metadata.story_arc` empty: the folder/series already groups it, and a reading list mirroring one single series is noise. This overrides "fill it even when only one series is downloaded" — that rule is for tie-ins **inside regular series** (e.g. an `Asa Noturna` issue of Knight Terrors).
-- **Collected editions qualify too when they are the event's content on disk.** A TPB/Omnibus/Graphic Novel that compiles the event (or foundational issues readers need for it) keeps `metadata.story_arc` filled — the reading list must stay complete even when the event only exists in the library as a compiled volume (e.g. the *Zero Hora* TPB, *Flash de Dois Mundos* #123 and *Lanterna Verde* #040 inside the *Crise nas Infinitas Terras* list). All other rules (canonical name, byte-identical, no `Tags`) apply unchanged.
+- **Only events that span ≥2 series get a value.** The value is what generates a Komga
+  reading list, and reading lists only pay off for events spread across several titles. An
+  "event" contained inside a single series (e.g. a storyline running *Asa Noturna* #5–9) is
+  read sequentially — filling it would just be visual noise in the reading-list tab. For
+  those, leave `metadata.story_arc` empty; the arc name may still live in `title` and
+  `notes`.
+- **Fill it even when this batch (or this series) is the only part of the event you have
+  downloaded.** Example: the event spans *Novos Titãs* #5–6, *Asa Noturna* #10 and *Batman*
+  #3, and only the Asa Noturna issue is in the input → it still gets `metadata.story_arc`
+  filled. That string is what lets the missing issues be downloaded later and tagged with
+  the exact same value.
+- **One canonical spelling per language.** The display value must be byte-identical across
+  every series involved (same case, accents and wording) and the stable ID must match it, so
+  `metadata.story_arc` acts as a join key. Record the original/English name and the source
+  in `notes`.
+- **Verify before filling — never assume.** Confirm from a reading order, the fandom `Event`
+  field or an official event table that the issue is a genuine part/tie-in of a multi-series
+  event (not merely published while the event ran) and that the story really leaves its own
+  series. If the evidence is only "published during the event", leave it empty.
+- **Do not confuse with Case 1** (`docs/folder-structure.md`): titles with two
+  co-protagonists (e.g. *Batman e Superman*) get their own folder under `_crossovers/` and
+  `"crossover": true` — that is a series, not a `metadata.story_arc`.
+- **Standalone issues and single-series arcs** → `metadata.story_arc` empty. Never invent an
+  event name just to fill the field.
+- **A tie-in that is its own series** (its `Series` name already contains the event name,
+  e.g. `Terrores dos Cavaleiros: Asa Noturna`, `Batman: Contagio` as a solo mini) →
+  `metadata.story_arc` empty: the folder/series already groups it, and a reading list
+  mirroring one single series is noise. This overrides "fill it even when only one series is
+  downloaded" — that rule is for tie-ins **inside regular series** (e.g. an `Asa Noturna`
+  issue of Knight Terrors).
+- **Collected editions qualify too when they are the event's content on disk.** A
+  TPB/Omnibus/Graphic Novel that compiles the event (or foundational issues readers need for
+  it) keeps `metadata.story_arc` filled — the reading list must stay complete even when the
+  event only exists in the library as a compiled volume (e.g. the *Zero Hora* TPB, *Flash de
+  Dois Mundos* #123 and *Lanterna Verde* #040 inside the *Crise nas Infinitas Terras* list).
+  All other rules (canonical name, byte-identical, no `Tags`) apply unchanged.
 
 ---
 
@@ -318,7 +522,7 @@ dos artefactos de pesquisa e da biblioteca, e nunca é editado à mão.
 
 Before calling `research.py validate`, verify:
 
-- [ ] `filename` follows the standardized pattern (`Serie #NNN`, zero-padded, no scan group names, no original filename fragments)
+- [ ] `filename` follows the standardized pattern (`Series #NNN`, zero-padded, no scan group names, no original filename fragments)
 - [ ] `metadata.series` is the canonical series name (published localized name, otherwise the original published name)
 - [ ] `title` is the real story title in the metadata language (not `"Series #N"`, not a machine translation)
 - [ ] `summary` is in the metadata language, ≥ 30 characters, from a real source
@@ -335,52 +539,66 @@ Before calling `research.py validate`, verify:
 - [ ] At least one URL in `sources`
 - [ ] `metadata.nucleus` and `metadata.character` match the folder structure rules
 
-After batch validation passes, the **orchestrator** converts the batch with `convert_batch.sh` (which runs, per file, the equivalent of):
+After batch validation passes, the **orchestrator** converts the batch with
+`convert_batch.sh` (which runs, per file, the equivalent of):
 
 ```bash
 ./scripts/cli/convert_cbz.sh "<raw_file>" "<slug>.json"
 ```
 
-`ERRO: Já processado` means the CBZ already exists — skip and continue. Any other converter failure is a batch error to report; do not leave a validated JSON unconverted unless conversion itself failed. The orchestrator only verifies CBZs, deletes raws, and triggers `komga_scan.sh` after all batches return.
+`ERRO: Já processado` means the CBZ already exists — skip and continue. Any other converter
+failure is a batch error to report; do not leave a validated JSON unconverted unless
+conversion itself failed. The orchestrator only verifies CBZs, deletes raws, and triggers
+`komga_scan.sh` after all batches return.
 
 ---
 
 ## Series.json rules
 
-O `series.json` criado automaticamente pelo pipeline usa o formato Mylar (compatível com Komga).
+The `series.json` created automatically by the pipeline uses the Mylar format
+(Komga-compatible).
 
 ### `total_issues`
 
-**Deve ser o total de edições publicadas da série** (vinda do ComicVine), não a quantidade que o usuário tem na coleção.
+**Must be the total number of issues published for the series** (from ComicVine), not how
+many the user owns.
 
-| Exemplo | total_issues correto | Motivo |
-|---------|---------------------|--------|
-| Batman (1940-2011) | 715 | Série teve 715 edições |
-| Detective Comics (1937-2011) | 881 | Série teve 881 edições |
-| Action Comics (1938-) | 1050+ | Série continua publicando |
-| Batman - Asilo do Coringa I (2008) | 5 | Minisserie de 5 edições |
+| Example | correct `total_issues` | Why |
+|---------|------------------------|-----|
+| Batman (1940-2011) | 715 | The series had 715 issues |
+| Detective Comics (1937-2011) | 881 | The series had 881 issues |
+| Action Comics (1938-) | 1050+ | The series is still publishing |
+| Batman - Asilo do Coringa I (2008) | 5 | 5-issue miniseries |
 
-**Errado:** `total_issues` com a quantidade de CBZs que o usuário tem.
-**Correto:** `total_issues` com o total de edições já publicadas da série. A conversão grava `null` quando o total é desconhecido; use `generate_series_json.sh --apply` (campo `total_issues` do manifesto) para completá-lo.
+**Wrong:** `total_issues` holding the number of CBZs the user owns.
+**Correct:** `total_issues` holding the total number of issues already published for the
+series. The conversion writes `null` while the total is unknown; use
+`generate_series_json.sh --apply` (manifest `total_issues` field) to fill it.
 
 ### `status`
 
-- `"Continuing"` — série em publicação
-- `"Ended"` — série encerrada
+- `"Continuing"` — series being published
+- `"Ended"` — series finished
 
-`year_end` acompanha o `status`: preenchido quando `Ended`, vazio quando `Continuing`. É ele que decide se a pasta vira `Nome (YYYY-YYYY)` ou `Nome (YYYY)` (quando início e fim são o mesmo ano).
+`year_end` follows `status`: filled when `Ended`, empty when `Continuing`. It decides
+whether the folder becomes `Name (YYYY-YYYY)` or `Name (YYYY)` (when start and end are the
+same year).
 
-Se uma pasta existente discordar do período pesquisado no fandom, **a errada é a pasta** — mantenha o `year_end` pesquisado e corrija a pasta com `migrate_folders.sh` (nunca o contrário).
+If an existing folder disagrees with the period researched on fandom, **the folder is the
+wrong one** — keep the researched `year_end` and fix the folder with `migrate_folders.sh`
+(never the other way round).
 
-### Nomes em português
+### Names in the library language
 
-Tanto o `name` no `series.json` quanto o nome da pasta devem estar em português quando existe título brasileiro oficial.
+Both the `name` in `series.json` and the folder name must use the canonical series name:
+the published localized title when one exists, otherwise the original published name. In a
+pt-BR library that means the Brazilian title when there is one.
 
-| Errado | Correto |
-|--------|---------|
+| Wrong | Correct (pt-BR library) |
+|-------|-------------------------|
 | `Green Lantern: Emerald Dawn` | `Lanterna Verde - Amanhecer Esmeralda` |
 | `Nightwing` | `Asa Noturna` |
-| `Justice League America` | `Liga da Justiça` (se o título brasileiro for esse) |
+| `Justice League America` | `Liga da Justiça` (if that is the Brazilian title) |
 
 ---
 
