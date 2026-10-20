@@ -362,3 +362,36 @@ def test_index_keeps_new_arcs_open(tmp_path):
     assert index["entries"]["dark_web"]["count"] == 1
     assert vocabulary.story_arc_lookup("Dark Web", index).id == "dark_web"
     assert vocabulary.story_arc_lookup("dark web", index).id == "dark_web"
+
+
+def test_tags_index_collects_artifact_and_library_tags(tmp_path):
+    research_dir = tmp_path / "research"
+    research_dir.mkdir()
+    (research_dir / "nightwing-079.json").write_text(json.dumps({
+        "sources": {"tags": [{"tag": "Bludhaven",
+                              "url": "https://dc.fandom.com/wiki/Bludhaven"}]},
+        "metadata": {"title": "Um Dia Ruim", "tags": "Gotham City, Bludhaven"},
+    }), encoding="utf-8")
+
+    library_dir = tmp_path / "library"
+    library_dir.mkdir()
+    cbz = library_dir / "Green Lantern 001.cbz"
+    with zipfile.ZipFile(cbz, "w") as archive:
+        archive.writestr("ComicInfo.xml",
+                         "<ComicInfo><Tags>Gotham City, Dick Grayson</Tags></ComicInfo>")
+
+    index = vocabulary.build_tags_index(str(research_dir), str(library_dir))
+    assert index["entries"]["gotham city"]["count"] == 2
+    assert index["entries"]["gotham city"]["origins"] == ["research", "library"]
+    assert index["entries"]["bludhaven"]["sources"] == [
+        "https://dc.fandom.com/wiki/Bludhaven"
+    ]
+    assert index["entries"]["dick grayson"]["origins"] == ["library"]
+    assert index["titles"]["um dia ruim"]["title"] == "Um Dia Ruim"
+
+
+def test_tags_index_ignores_a_missing_file(tmp_path):
+    missing = tmp_path / "missing" / "tags.index.json"
+    assert vocabulary.load_tags_index(str(missing)) == {
+        "version": 1, "entries": {}, "titles": {},
+    }

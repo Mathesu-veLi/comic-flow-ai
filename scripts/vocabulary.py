@@ -21,7 +21,9 @@ the work. The loader takes a pack ID, never a publisher.
 
 An index derived from research artifacts and the existing library
 (`DATA_DIR/vocabulary/story_arcs.index.json`) supplies lookup and near-duplicate
-warnings. It is generated, never edited by hand.
+warnings. `DATA_DIR/vocabulary/tags.index.json` records the accepted tags and
+issue titles and is the baseline for tag provenance. Both are generated, never
+edited by hand.
 
 CLI:
     python3 scripts/vocabulary.py packs
@@ -49,6 +51,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from xml.etree import ElementTree
+
+from scripts.tag_rules import normalize_tag
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAXONOMY_DIR = os.path.join(REPO_ROOT, "data", "taxonomy")
@@ -517,6 +521,137 @@ def build_index(research_dir: str, library_dir: str = "", warn=None) -> dict:
     return index
 
 
+def default_tags_index_path() -> str:
+    """Generated tags index path under the configured DATA_DIR."""
+    import config
+
+    return os.path.join(getattr(config, "DATA_DIR", ""), "vocabulary",
+                        "tags.index.json")
+
+
+def load_tags_index(path: str = "") -> dict:
+    """Load the generated tags index; a missing or unreadable file is empty."""
+    empty = {"version": INDEX_VERSION, "entries": {}, "titles": {}}
+    target = path or default_tags_index_path()
+    try:
+        with open(target, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return empty
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), dict):
+        return empty
+    if not isinstance(data.get("titles"), dict):
+        data["titles"] = {}
+    return data
+
+
+def _http_url(value) -> bool:
+    from urllib.parse import urlparse
+
+    parsed = urlparse(str(value or "").strip())
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+def _add_tag_to_index(index: dict, tag: str, origin: str,
+                      source: str = "") -> None:
+    key = normalize_tag(tag)
+    if not key:
+        return
+    entries = index.setdefault("entries", {})
+    spec = entries.setdefault(
+        key, {"tag": str(tag).strip(), "count": 0, "origins": [], "sources": []}
+    )
+    spec["count"] = int(spec.get("count") or 0) + 1
+    if origin and origin not in spec["origins"]:
+        spec["origins"].append(origin)
+    if source and source not in spec["sources"]:
+        spec["sources"].append(source)
+
+
+def _add_title_to_index(index: dict, title: str) -> None:
+    key = normalize_tag(title)
+    if not key:
+        return
+    titles = index.setdefault("titles", {})
+    spec = titles.setdefault(key, {"title": str(title).strip(), "count": 0})
+    spec["count"] = int(spec.get("count") or 0) + 1
+
+
+def _comicinfo_tags(path: str) -> str:
+    """`Tags` from a CBZ's ComicInfo.xml, or "" when absent/unreadable."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            raw = archive.read("ComicInfo.xml")
+    except (KeyError, OSError, zipfile.BadZipFile):
+        return ""
+    try:
+        root = ElementTree.fromstring(raw)
+    except ElementTree.ParseError:
+        return ""
+    node = root.find("Tags")
+    return (node.text or "").strip() if node is not None else ""
+
+
+def build_tags_index(research_dir: str, library_dir: str = "",
+                     warn=None) -> dict:
+    """Derive the tags index from research artifacts and the library.
+
+    `entries` collects every accepted tag (normalized key) with its display
+    value, count, origins and declared `sources.tags` URLs; `titles` collects
+    the issue titles. The library is read-only.
+    """
+    from scripts.schema import normalize_research
+
+    index = {"version": INDEX_VERSION,
+             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "entries": {}, "titles": {}}
+
+    for path in sorted(glob.glob(os.path.join(research_dir or "", "*.json"))):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            if warn:
+                warn(f"{os.path.basename(path)}: unreadable research artifact ({exc})")
+            continue
+        if not isinstance(data, dict):
+            continue
+        data = normalize_research(data, warn=None)
+        meta = data.get("metadata") or {}
+        if not isinstance(meta, dict):
+            continue
+        sources = data.get("sources") or {}
+        declared: dict = {}
+        if isinstance(sources, dict) and isinstance(sources.get("tags"), list):
+            for item in sources["tags"]:
+                if not isinstance(item, dict):
+                    continue
+                tag = item.get("tag")
+                url = item.get("url")
+                if isinstance(tag, str) and tag.strip() and _http_url(url):
+                    declared.setdefault(normalize_tag(tag), str(url).strip())
+        title = str(meta.get("title") or "").strip()
+        _add_title_to_index(index, title)
+        for tag in str(meta.get("tags") or "").split(","):
+            tag = tag.strip()
+            if tag:
+                _add_tag_to_index(index, tag, "research",
+                                  declared.get(normalize_tag(tag), ""))
+
+    if library_dir and os.path.isdir(library_dir):
+        for root, _dirs, files in os.walk(library_dir):
+            for filename in sorted(files):
+                if not filename.lower().endswith(".cbz"):
+                    continue
+                tags = _comicinfo_tags(os.path.join(root, filename))
+                for tag in tags.split(","):
+                    tag = tag.strip()
+                    if tag:
+                        _add_tag_to_index(index, tag, "library")
+
+    return index
+
+
 def near_matches(value: str, index: dict | None = None, limit: int = 3,
                  pack_id: str | None = None) -> list:
     """Closest known story-arc names for a candidate (ID, name, ratio)."""
@@ -613,11 +748,16 @@ def cmd_index(args) -> int:
     import config
     from scripts import config_compat
 
-    index = build_index(config_compat.cache_research(),
-                        getattr(config, "LIBRARY_DIR", ""),
-                        warn=lambda message: print(f"[WARN] {message}", file=sys.stderr))
+    research_dir = config_compat.cache_research()
+    library_dir = getattr(config, "LIBRARY_DIR", "")
+    warn = lambda message: print(f"[WARN] {message}", file=sys.stderr)
+    index = build_index(research_dir, library_dir, warn=warn)
     path = save_index(index, args.index)
+    tags_index = build_tags_index(research_dir, library_dir, warn=warn)
+    tags_path = save_index(tags_index,
+                           getattr(args, "tags_index", "") or default_tags_index_path())
     print(f"{len(index['entries'])} story arc(s) indexed in {path}")
+    print(f"{len(tags_index['entries'])} tag(s) indexed in {tags_path}")
     return 0
 
 
@@ -697,8 +837,9 @@ def main() -> int:
     p_eras.add_argument("--pack", default=DEFAULT_TAXONOMY, help="Taxonomy pack (default: dc)")
     p_eras.set_defaults(func=cmd_eras)
 
-    p_index = sub.add_parser("index", help="Rebuild the derived story-arc index")
-    p_index.add_argument("--index", default="", help="Output path (default: DATA_DIR/vocabulary)")
+    p_index = sub.add_parser("index", help="Rebuild the derived story-arc and tags indexes")
+    p_index.add_argument("--index", default="", help="Story-arc index path (default: DATA_DIR/vocabulary)")
+    p_index.add_argument("--tags-index", default="", help="Tags index path (default: DATA_DIR/vocabulary)")
     p_index.set_defaults(func=cmd_index)
 
     p_add = sub.add_parser("add", help="Add or extend an entry in the alias overlay")
