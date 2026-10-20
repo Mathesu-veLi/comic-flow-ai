@@ -103,10 +103,21 @@ router and `series.json` integration and tests.
 
 ### Session 8 — DC taxonomy pack
 
-- The initial publisher/era/event taxonomy as **data**, not code.
-- This is where VOC-01 pays off: the pack should be a data file that the loader reads, not
-  another edit to `constants.py` plus three locale packs.
-- Must keep the stable IDs already written in research artifacts.
+**Status:** implemented in `data/taxonomy/dc/` (manifest + `series_groups.json` +
+`story_arc_aliases.json`), loaded by `scripts/vocabulary.py`; `scripts/constants.py`,
+`scripts/locales.py` and `scripts/router.py` consume the pack, and
+`scripts/cli/verify_cbz.sh` validates publishers through
+`locales.known_publisher_any_market()`.
+
+- The publisher/era/event taxonomy is **data**, not code. `GLOBAL_DC_PUBLISHERS`,
+  `VALID_PUBLISHERS`, `Publisher` and `SeriesGroup` no longer exist.
+- `STORYARC_TAG_DENY`, `SERIESGROUP_TAG_DENY` and `router.NUCLEI_WITHOUT_CHARACTER`
+  are snapshots of the default pack at import.
+- Stable IDs were preserved; no library file, `config.py` or `order/` was touched.
+- Commands: `vocabulary.sh packs`, `vocabulary.sh check`, `vocabulary.sh eras --pack dc`.
+
+- The pack is a data directory that the loader reads, not another edit to
+  `constants.py` plus three locale packs (VOC-01 pays off here).
 
 ---
 
@@ -152,5 +163,5 @@ No command in this audit wrote to `config.py`, the library, `ordem/` or `.data/`
 | D4 | `worlds_finest_children` EN/DE name | Verify a source; otherwise one canonical name + aliases | LOC-01 |
 | D5 | `de-DE` `annual` and `pt-BR` `one_shot` labels | Verify publisher usage | LOC-02 |
 | D6 | `ordem/` → `order/` | Keep deferred | — |
-| D7 | Vocabulary storage (VOC-01) | One JSON per vocabulary, loaded by code | VOC-01, session 8 |
+| D7 | Vocabulary storage (VOC-01) | **Resolved:** one taxonomy pack per work family under `data/taxonomy/<id>/` (`manifest.json` + closed eras + open arc overlay); the default pack is `dc`. Publisher never selects the pack. | VOC-01, session 8 |
 | D8 | `[ERRO]`/`[AVISO]` prefixes | Rename to `[ERROR]`/`[WARN]` in one change with the skills | MSG-01 |

@@ -84,14 +84,18 @@ proposed fix and acceptance criteria. Severity means:
 
 **Fixed:** LANG-01, LANG-02, LANG-03, LANG-04, LANG-05, LANG-06, LANG-07, CFG-01,
 CFG-02, VOC-01, LOC-01, LOC-02, LOC-03, LOC-04, SCH-01, SCH-02, SCH-03, SCH-04,
-MIG-01, MIG-02, MSG-01, DOC-01, DOC-02, DOC-03, D4, D5, D6, D8.
+MIG-01, MIG-02, MSG-01, DOC-01, DOC-02, DOC-03, D4, D5, D6, D8. Session 8 (DC
+taxonomy pack) is implemented: the taxonomy is data under `data/taxonomy/dc/`,
+loaded by `scripts/vocabulary.py`.
 
 **Open — P2:** none.
 
 **Environment:** ENV-01 (Tesseract `eng`/`deu` packs), ENV-02 (venv state).
 
-**Pending:** session 8 (DC taxonomy pack). Sessions 6 (series identity) and 7 (English
-docs + `adding-a-language`) are done.
+**Pending:** none. Sessions 6 (series identity), 7 (English docs +
+`adding-a-language`) and 8 (DC taxonomy pack) are done.
+
+The suite passes with **321 tests**.
 
 ## What the audit verified as working
 

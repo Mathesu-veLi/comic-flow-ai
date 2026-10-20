@@ -74,7 +74,7 @@ The raw list is therefore not "100+ issues"; it is ~125 observations that collap
 | `ISSUE-48` | Keep | `docs/migrations/*` are historical records; they stay Portuguese. |
 | `ISSUE-59` | Out of contract | A direct `process_cbz.py` call bypasses validation; the supported path is `convert`, which validates first. |
 | `ISSUE-62` | Verified consistent | `batch._slug()` delegates to `research.slug_for()`, so the probe and the artifact share the slug. |
-| `ISSUE-82` | Cleanup | `VALID_PUBLISHERS` is dead code; remove it with SCH-04, not a defect on its own. |
+| `ISSUE-82` | Cleanup | `VALID_PUBLISHERS` was not dead code — `verify_cbz.sh` imported it. Session 8 replaced it with `locales.known_publisher_any_market()`. |
 | `ISSUE-117`, `118` | Agent-level | The vision-consent rule is enforced by the orchestrator, not by Python. |
 | `ISSUE-119`, `120` | Session 6 | `series.json` and `.data/series/index.json` are the series-identity work. |
 

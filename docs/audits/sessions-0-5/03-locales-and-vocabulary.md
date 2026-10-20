@@ -1,5 +1,9 @@
 # 03 — Locales and vocabulary
 
+> The paths below are the state at audit time. Session 8 moved the data to
+> `data/taxonomy/dc/`, which now also owns the imprints, the tag-deny extras and
+> the nuclei without a character; the historical evidence is otherwise unchanged.
+
 Files: `scripts/constants.py`, `locales/*.json`, `scripts/locales.py`,
 `.opencode/skills/issue-research/SKILL.md`, `.opencode/agents/issue-researcher.md`,
 `docs/research-workflow.md`.
