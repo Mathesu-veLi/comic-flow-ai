@@ -68,15 +68,13 @@ class VocabularyError(RuntimeError):
 
 @dataclass(frozen=True)
 class TaxonomyPack:
-    """One taxonomy pack: identity, imprints, recognition lists and data files."""
+    """One taxonomy pack: identity, imprints, pack lists and data files."""
 
     id: str
     names: dict
     imprints: tuple[str, ...]
     series_groups_file: str
     story_arc_aliases_file: str
-    story_arc_tag_deny_extra: tuple[str, ...]
-    series_group_tag_deny_extra: tuple[str, ...]
     nuclei_without_character: frozenset[str]
     root: str
     raw: dict
@@ -244,12 +242,6 @@ def load_pack(pack_id: str | None = None) -> TaxonomyPack:
             raw, "series_groups", root, manifest_path),
         story_arc_aliases_file=_manifest_reference(
             raw, "story_arc_aliases", root, manifest_path),
-        story_arc_tag_deny_extra=_manifest_strings(
-            raw.get("story_arc_tag_deny_extra"),
-            "story_arc_tag_deny_extra", manifest_path),
-        series_group_tag_deny_extra=_manifest_strings(
-            raw.get("series_group_tag_deny_extra"),
-            "series_group_tag_deny_extra", manifest_path),
         nuclei_without_character=frozenset(_manifest_strings(
             raw.get("nuclei_without_character"),
             "nuclei_without_character", manifest_path)),

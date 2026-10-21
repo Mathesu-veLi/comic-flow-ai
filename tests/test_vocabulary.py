@@ -21,8 +21,6 @@ def _pack_manifest(**overrides):
         "imprints": ["DC Comics"],
         "series_groups": "series_groups.json",
         "story_arc_aliases": "story_arc_aliases.json",
-        "story_arc_tag_deny_extra": [],
-        "series_group_tag_deny_extra": [],
         "nuclei_without_character": [],
     }
     manifest.update(overrides)
@@ -180,14 +178,6 @@ def test_manifest_rejects_a_bad_id(temp_taxonomy):
 def test_manifest_preserves_unknown_keys(temp_taxonomy):
     write_pack(temp_taxonomy, manifest=_pack_manifest(future={"selection": "work"}))
     assert vocabulary.load_pack().raw["future"] == {"selection": "work"}
-
-
-def test_tag_deny_extras_come_from_the_pack():
-    pack = vocabulary.load_pack()
-    assert "Dark Web" in constants.STORYARC_TAG_DENY
-    assert "Saga do Batman" in constants.SERIESGROUP_TAG_DENY
-    assert set(constants.STORYARC_TAG_DENY) == set(pack.story_arc_tag_deny_extra)
-    assert set(pack.series_group_tag_deny_extra) <= set(constants.SERIESGROUP_TAG_DENY)
 
 
 def test_legacy_pt_display_values_are_unchanged(valid, errors):

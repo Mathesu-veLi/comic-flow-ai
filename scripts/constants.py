@@ -1,15 +1,13 @@
 """constants.py — enums and snapshots of the default taxonomy pack.
 
-`SERIESGROUP_*`, `STORYARC_*` and the tag-deny extras are read from
-`data/taxonomy/dc/` at import. A pack edit is visible to a new process; a
-long-running one must call `vocabulary.clear_caches()` and reload, or restart.
+`SERIESGROUP_*` and `STORYARC_*` are read from `data/taxonomy/dc/` at import. A
+pack edit is visible to a new process; a long-running one must call
+`vocabulary.clear_caches()` and reload, or restart.
 """
 
 from enum import Enum
 
 from scripts import vocabulary
-
-_TAXONOMY = vocabulary.load_pack()
 
 
 class Format(str, Enum):
@@ -87,44 +85,6 @@ def story_arc_id(value: str) -> str | None:
     """Stable StoryArc ID for a known name/alias, or a slug for an open arc."""
     return vocabulary.story_arc_id(value)
 
-
-STORYARC_TAG_DENY: tuple[str, ...] = tuple(_TAXONOMY.story_arc_tag_deny_extra)
-
-
-def _tag_norm(s: str) -> str:
-    return " ".join(str(s).replace("&", "and").split()).casefold()
-
-
-EVENT_TAG_DENY: set[str] = (
-    {_tag_norm(name) for names in STORYARC_NAMES.values() for name in names.values()}
-    | {
-        _tag_norm(alias)
-        for aliases in STORYARC_ALIASES_BY_ID.values()
-        for alias in aliases
-    }
-    | {
-        _tag_norm("Evento DC: " + names["pt-BR"])
-        for names in STORYARC_NAMES.values()
-        if names.get("pt-BR")
-    }
-    | {_tag_norm(x) for x in STORYARC_TAG_DENY}
-)
-
-SERIESGROUP_TAG_DENY: tuple[str, ...] = (
-    tuple(
-        name for names in SERIESGROUP_NAMES.values() for name in names.values()
-    )
-    + tuple(
-        alias
-        for aliases in SERIESGROUP_ALIASES_BY_ID.values()
-        for alias in aliases
-    )
-    + tuple(_TAXONOMY.series_group_tag_deny_extra)
-)
-SERIESGROUP_TAG_DENY_SET: set[str] = {
-    " ".join(x.replace("-", " ").split()).casefold() for x in SERIESGROUP_TAG_DENY
-}
-del _tag_norm
 
 DOWNLOAD_HOSTS = {
     "mediafire.com": "mediafire",

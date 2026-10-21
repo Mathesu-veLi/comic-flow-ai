@@ -1,6 +1,6 @@
 """Tests for derived tag validation (`scripts/tag_rules.py`)."""
 
-from scripts import tag_rules
+from scripts import constants, research, tag_rules, vocabulary
 
 
 def has(errs, fragment):
@@ -121,3 +121,12 @@ def test_validate_reports_the_finding_code(valid, errors):
     valid["metadata"].update(story_arc="Hora Zero", story_arc_id="zero_hour")
     valid["metadata"]["tags"] += ", Hora Zero"
     assert any(error.startswith("[TAG_") for error in errors(valid))
+
+
+def test_no_manual_tag_lists_remain():
+    for name in ("STORYARC_TAG_DENY", "EVENT_TAG_DENY",
+                 "SERIESGROUP_TAG_DENY", "SERIESGROUP_TAG_DENY_SET"):
+        assert not hasattr(constants, name)
+    manifest = vocabulary.load_pack().raw
+    assert "story_arc_tag_deny_extra" not in manifest
+    assert "series_group_tag_deny_extra" not in manifest
