@@ -55,7 +55,9 @@ def valid():
     return copy.deepcopy({
         "file": "Asa Noturna #079 (2021).cbz",
         "sources": {"credits": ["https://dc.fandom.com/wiki/Nightwing_Vol_4_79"],
-                    "synopsis": [], "characters": []},
+                    "synopsis": [], "characters": [],
+                    "tags": [{"tag": "Bludhaven",
+                              "url": "https://dc.fandom.com/wiki/Bludhaven"}]},
         "metadata": {
             "nucleus": "Batman", "character": "Dick Grayson", "series": "Asa Noturna",
             "one_shot": False, "crossover": False, "filename": "Asa Noturna #079",
@@ -87,6 +89,7 @@ def legacy(valid):
             "creditos": list(valid["sources"]["credits"]),
             "sinopse": [],
             "personagens": [],
+            "tags": [dict(item) for item in valid["sources"]["tags"]],
         },
         "metadados": {
             "nucleo": "Batman", "personagem": "Dick Grayson", "serie": "Asa Noturna",

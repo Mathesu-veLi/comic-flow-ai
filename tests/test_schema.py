@@ -156,6 +156,15 @@ def test_create_normalizes_a_legacy_file_without_overwriting_it(fake_config, leg
     assert not set(all_keys(data)) & set(schema.RESEARCH_ALIASES)
 
 
+def test_pristine_template_with_sources_tags():
+    data = json.loads(json.dumps(research.TEMPLATE))
+    assert data["sources"]["tags"] == []
+    assert research._is_pristine_template(data)
+    data["sources"]["tags"].append(
+        {"tag": "Bludhaven", "url": "https://dc.fandom.com/wiki/Bludhaven"})
+    assert not research._is_pristine_template(data)
+
+
 def test_model_applies_a_format_preset_from_the_cli(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["research.py", "model", "--format", "tpb"])
     with pytest.raises(SystemExit):

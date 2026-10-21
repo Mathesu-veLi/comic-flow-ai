@@ -20,15 +20,14 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 import scripts.router as router
-from scripts import config_compat, locales, schema, vocabulary
+from scripts import config_compat, locales, schema, tag_rules, vocabulary
 from scripts.schema import normalize_research
 from scripts.constants import (
     VALID_FORMATS, VALID_STATUS,
     COLLECTED_FORMATS,
     Status,
-    SERIESGROUP_IDS, SERIESGROUP_NAMES, SERIESGROUP_ALIASES_BY_ID,
+    SERIESGROUP_REGISTRY, SERIESGROUP_IDS, SERIESGROUP_NAMES, SERIESGROUP_ALIASES_BY_ID,
     story_arc_id,
-    EVENT_TAG_DENY, SERIESGROUP_TAG_DENY_SET,
 )
 
 
@@ -237,6 +236,7 @@ TEMPLATE = {
         "credits": [],
         "synopsis": [],
         "characters": [],
+        "tags": [],
     },
     "metadata": {
         "nucleus":     None,
@@ -421,7 +421,7 @@ def _is_pristine_template(data) -> bool:
         return False
     sources = data.get("sources") or {}
     if not isinstance(sources, dict) or any(
-        sources.get(k) for k in ("credits", "synopsis", "characters")
+        sources.get(k) for k in ("credits", "synopsis", "characters", "tags")
     ):
         return False
     meta = data.get("metadata")
@@ -1237,6 +1237,56 @@ def _story_arc_errors(meta: dict, languages: tuple) -> list[str]:
     return errors
 
 
+def _arc_index_with_overlay() -> dict:
+    """Generated story-arc index plus the pack's alias overlay.
+
+    The overlay is the tracked vocabulary of known arcs (open, stable IDs); the
+    generated index adds the names seen in artifacts and the library. Tag
+    validation needs both: a tag matching any known name, alias or ID is an
+    event name, not a searchable entity.
+    """
+    index = vocabulary.load_index()
+    entries = index.setdefault("entries", {})
+    for entry_id, entry in vocabulary.load_story_arc_aliases().items():
+        spec = entries.setdefault(
+            entry_id, {"names": {}, "sources": [], "origins": [], "count": 0})
+        names = spec.setdefault("names", {})
+        for language, name in entry.names.items():
+            values = names.setdefault(language, [])
+            if name not in values:
+                values.append(name)
+        aliases = spec.setdefault("aliases", [])
+        for alias in entry.aliases:
+            if alias not in aliases:
+                aliases.append(alias)
+    return index
+
+
+def _sources_tags_errors(sources: dict) -> list[str]:
+    """Shape and URL errors for the optional `sources.tags` provenance list."""
+    errors: list[str] = []
+    items = sources.get("tags")
+    if items is None:
+        return errors
+    if not isinstance(items, list):
+        return ["sources.tags must be a list of {'tag', 'url'} objects."]
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append(
+                f"sources.tags[{index}] must be an object with 'tag' and 'url'."
+            )
+            continue
+        tag = item.get("tag")
+        url = item.get("url")
+        if not isinstance(tag, str) or not tag.strip():
+            errors.append(f"sources.tags[{index}] needs a non-empty 'tag'.")
+        if not isinstance(url, str) or not _is_http_url(url):
+            errors.append(
+                f"sources.tags[{index}].url is not an http(s) URL: {url!r}."
+            )
+    return errors
+
+
 def _validate(data: dict, language: str | None = None) -> list[str]:
     data = normalize_research(data, warn=_schema_warning)
     errors = []
@@ -1441,32 +1491,15 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             )
 
     if tags:
-        def _tnorm(s: str) -> str:
-            return " ".join(str(s).replace("&", "and").split()).casefold()
-        bad_event_tags = [
-            t.strip() for t in tags.split(",")
-            if t.strip() and _tnorm(t.strip()) in EVENT_TAG_DENY
-        ]
-        if bad_event_tags:
-            errors.append(
-                f"metadata.tags contains an event/story name: "
-                f"{bad_event_tags}. Events belong in metadata.story_arc (arc "
-                "vocabulary) and stories in metadata.title — tags are searchable "
-                "entities only (characters, teams, locations, organizations, "
-                "concepts; never eras: an era is series_group)."
-            )
-        def _eranorm(s: str) -> str:
-            return " ".join(str(s).replace("-", " ").split()).casefold()
-        bad_era_tags = [
-            t.strip() for t in tags.split(",")
-            if t.strip() and _eranorm(t.strip()) in SERIESGROUP_TAG_DENY_SET
-        ]
-        if bad_era_tags:
-            errors.append(
-                f"metadata.tags contains an era name (SeriesGroup): "
-                f"{bad_era_tags}. The era already lives in metadata.series_group — "
-                "remove the tag(s); eras are not search entities in Tags."
-            )
+        findings = tag_rules.validate_tags(
+            meta, sources, _arc_index_with_overlay(),
+            vocabulary.load_tags_index(), SERIESGROUP_REGISTRY,
+        )
+        for finding in findings:
+            if finding.severity == "error":
+                errors.append(f"[{finding.code}] {finding.message}")
+            else:
+                _schema_warning(f"[{finding.code}] {finding.message}")
 
     _KNOWN_CODENAMES = {
         "batman", "superman", "super-boy", "superboy", "supergirl",
@@ -1526,7 +1559,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             )
             if is_title:
                 errors.append(
-                    f"metadata.tags contains the issue/arc title: '{ent}'. "
+                    f"[TAG_TITLE_ECHO] metadata.tags contains the issue/arc title: '{ent}'. "
                     "Tags are searchable entities (characters, locations, "
                     "organizations, concepts) — never titles or eras (an era is "
                     "series_group). The title belongs in metadata.title "
@@ -1541,6 +1574,8 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
     ]
     if not any(u.strip() for u in all_urls):
         errors.append("sources: at least one URL is required.")
+
+    errors.extend(_sources_tags_errors(sources))
 
     nucleus = meta.get("nucleus")
     if nucleus is not None:

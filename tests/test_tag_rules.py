@@ -3,6 +3,10 @@
 from scripts import tag_rules
 
 
+def has(errs, fragment):
+    return any(fragment in e for e in errs)
+
+
 def codes(findings):
     return [finding.code for finding in findings]
 
@@ -92,3 +96,28 @@ def test_arc_introduced_by_another_artifact_is_caught():
         "names": {"pt-BR": ["Hard-Traveling Heroes"]}}}}
     findings = validate("Hard-Traveling Heroes", arc_index=arc_index)
     assert codes(findings) in (["TAG_ARC_KNOWN"], ["TAG_ARC_FUZZY"])
+
+
+def test_sources_tags_requires_an_http_url(valid, errors):
+    valid["sources"]["tags"].append(
+        {"tag": "Time Travel", "url": "ftp://example.test/time"})
+    assert has(errors(valid), "sources.tags[1].url is not an http(s) URL")
+
+
+def test_sources_tags_requires_tag_and_url(valid, errors):
+    valid["sources"]["tags"].append({})
+    assert has(errors(valid), "needs a non-empty 'tag'")
+    assert has(errors(valid), "url is not an http(s) URL")
+
+
+def test_sources_tags_does_not_satisfy_the_general_source_rule(valid, errors):
+    valid["sources"] = {"credits": [], "synopsis": [], "characters": [],
+                        "tags": [{"tag": "Bludhaven",
+                                  "url": "https://dc.fandom.com/wiki/Bludhaven"}]}
+    assert has(errors(valid), "at least one URL")
+
+
+def test_validate_reports_the_finding_code(valid, errors):
+    valid["metadata"].update(story_arc="Hora Zero", story_arc_id="zero_hour")
+    valid["metadata"]["tags"] += ", Hora Zero"
+    assert any(error.startswith("[TAG_") for error in errors(valid))
