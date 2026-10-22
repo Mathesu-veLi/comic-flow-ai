@@ -513,6 +513,91 @@ def build_index(research_dir: str, library_dir: str = "", warn=None) -> dict:
     return index
 
 
+def _comicinfo_mainchar(path: str) -> str:
+    """`MainCharacterOrTeam` from a CBZ's ComicInfo.xml, or "" when absent."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            raw = archive.read("ComicInfo.xml")
+    except (KeyError, OSError, zipfile.BadZipFile):
+        return ""
+    try:
+        root = ElementTree.fromstring(raw)
+    except ElementTree.ParseError:
+        return ""
+    node = root.find("MainCharacterOrTeam")
+    return (node.text or "").strip() if node is not None else ""
+
+
+def default_codenames_index_path() -> str:
+    """Generated codenames index path under the configured DATA_DIR."""
+    import config
+
+    return os.path.join(getattr(config, "DATA_DIR", ""), "vocabulary",
+                        "codenames.index.json")
+
+
+def load_codenames_index(path: str = "") -> dict:
+    """Load the generated codenames index; missing/unreadable is empty."""
+    target = path or default_codenames_index_path()
+    try:
+        with open(target, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {"version": INDEX_VERSION, "entries": {}}
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), dict):
+        return {"version": INDEX_VERSION, "entries": {}}
+    return data
+
+
+def save_codenames_index(index: dict, path: str = "") -> str:
+    """Write the generated codenames index, creating its directory."""
+    target = path or default_codenames_index_path()
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as fh:
+        json.dump(index, fh, ensure_ascii=False, indent=2, sort_keys=True)
+        fh.write("\n")
+    return target
+
+
+def build_codenames_index(library_dir: str = "") -> dict:
+    """Derive the codenames index from `MainCharacterOrTeam` of library CBZs.
+
+    The library is read-only: CBZs are opened, never written. Each value found
+    in `MainCharacterOrTeam` is treated as a known codename candidate. The
+    index is additive: entries already present are kept, new ones are added.
+    """
+    from scripts.schema import normalize_research
+
+    index = {"version": INDEX_VERSION,
+             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "entries": {}}
+
+    if not library_dir or not os.path.isdir(library_dir):
+        return index
+
+    for root, _dirs, files in os.walk(library_dir):
+        for filename in sorted(files):
+            if not filename.lower().endswith(".cbz"):
+                continue
+            raw = _comicinfo_mainchar(os.path.join(root, filename))
+            if not raw:
+                continue
+            for part in raw.split(","):
+                name = part.strip()
+                if not name:
+                    continue
+                entry_id = fold(name)
+                if not entry_id:
+                    continue
+                spec = index.setdefault("entries", {}).setdefault(
+                    entry_id, {"name": name, "count": 0, "origins": ["library"]})
+                spec["count"] = int(spec.get("count") or 0) + 1
+                if name != spec.get("name"):
+                    spec["name"] = name
+
+    return index
+
+
 def default_tags_index_path() -> str:
     """Generated tags index path under the configured DATA_DIR."""
     import config
@@ -748,8 +833,13 @@ def cmd_index(args) -> int:
     tags_index = build_tags_index(research_dir, library_dir, warn=warn)
     tags_path = save_index(tags_index,
                            getattr(args, "tags_index", "") or default_tags_index_path())
+    codenames_index = build_codenames_index(library_dir)
+    codenames_path = save_codenames_index(codenames_index,
+                                          getattr(args, "codenames_index", "")
+                                          or default_codenames_index_path())
     print(f"{len(index['entries'])} story arc(s) indexed in {path}")
     print(f"{len(tags_index['entries'])} tag(s) indexed in {tags_path}")
+    print(f"{len(codenames_index['entries'])} codename(s) indexed in {codenames_path}")
     return 0
 
 

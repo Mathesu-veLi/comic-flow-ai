@@ -385,3 +385,35 @@ def test_tags_index_ignores_a_missing_file(tmp_path):
     assert vocabulary.load_tags_index(str(missing)) == {
         "version": 1, "entries": {}, "titles": {},
     }
+
+
+def test_codenames_index_collects_from_library_cbzs(tmp_path):
+    library_dir = tmp_path / "library"
+    library_dir.mkdir()
+    cbz = library_dir / "Batman 001.cbz"
+    with zipfile.ZipFile(cbz, "w") as archive:
+        archive.writestr("ComicInfo.xml",
+                         "<ComicInfo><MainCharacterOrTeam>Batman, Robin</MainCharacterOrTeam></ComicInfo>")
+    cbz2 = library_dir / "Superman 001.cbz"
+    with zipfile.ZipFile(cbz2, "w") as archive:
+        archive.writestr("ComicInfo.xml",
+                         "<ComicInfo><MainCharacterOrTeam>Superman</MainCharacterOrTeam></ComicInfo>")
+
+    index = vocabulary.build_codenames_index(str(library_dir))
+    entries = index["entries"]
+    assert entries["batman"]["count"] == 1
+    assert entries["robin"]["count"] == 1
+    assert entries["superman"]["count"] == 1
+
+
+def test_codenames_index_ignores_a_missing_library(tmp_path):
+    index = vocabulary.build_codenames_index(str(tmp_path / "nonexistent"))
+    assert index["version"] == 1
+    assert index["entries"] == {}
+
+
+def test_load_codenames_index_ignores_a_missing_file(tmp_path):
+    missing = tmp_path / "missing" / "codenames.index.json"
+    assert vocabulary.load_codenames_index(str(missing)) == {
+        "version": 1, "entries": {},
+    }
