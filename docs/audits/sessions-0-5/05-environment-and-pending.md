@@ -111,13 +111,32 @@ router and `series.json` integration and tests.
 
 - The publisher/era/event taxonomy is **data**, not code. `GLOBAL_DC_PUBLISHERS`,
   `VALID_PUBLISHERS`, `Publisher` and `SeriesGroup` no longer exist.
-- `STORYARC_TAG_DENY`, `SERIESGROUP_TAG_DENY` and `router.NUCLEI_WITHOUT_CHARACTER`
-  are snapshots of the default pack at import.
+- `router.NUCLEI_WITHOUT_CHARACTER` is a snapshot of the default pack at import;
+  session 9 removed the `STORYARC_TAG_DENY`/`SERIESGROUP_TAG_DENY` snapshots and
+  replaced them with derived tag rules.
 - Stable IDs were preserved; no library file, `config.py` or `order/` was touched.
 - Commands: `vocabulary.sh packs`, `vocabulary.sh check`, `vocabulary.sh eras --pack dc`.
 
 - The pack is a data directory that the loader reads, not another edit to
   `constants.py` plus three locale packs (VOC-01 pays off here).
+
+### Session 9 — tag validation without hand-written lists
+
+**Status:** implemented in `scripts/tag_rules.py`, integrated in
+`research.py::_validate`; `vocabulary.sh index` now also builds
+`DATA_DIR/vocabulary/tags.index.json`.
+
+- Removed `STORYARC_TAG_DENY`, `EVENT_TAG_DENY`, `SERIESGROUP_TAG_DENY` and
+  `SERIESGROUP_TAG_DENY_SET` from `scripts/constants.py`; removed
+  `story_arc_tag_deny_extra` and `series_group_tag_deny_extra` from the manifest.
+- Rules: own `story_arc` echo (`TAG_ARC_ECHO`), arc index name/alias/ID
+  (`TAG_ARC_KNOWN`), fuzzy arc variant (`TAG_ARC_FUZZY`), era (`TAG_ERA`),
+  another issue's title as a warning (`TAG_TITLE_ECHO`), and missing provenance
+  (`TAG_UNSOURCED`, an error).
+- `sources.tags` (`[{"tag", "url"}]`) is optional provenance; it does not
+  satisfy the "at least one URL" rule.
+- `_KNOWN_CODENAMES` stays in `research.py`; it is a rule about `characters`,
+  deferred to session 10.
 
 ---
 

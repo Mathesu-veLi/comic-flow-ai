@@ -86,16 +86,19 @@ proposed fix and acceptance criteria. Severity means:
 CFG-02, VOC-01, LOC-01, LOC-02, LOC-03, LOC-04, SCH-01, SCH-02, SCH-03, SCH-04,
 MIG-01, MIG-02, MSG-01, DOC-01, DOC-02, DOC-03, D4, D5, D6, D8. Session 8 (DC
 taxonomy pack) is implemented: the taxonomy is data under `data/taxonomy/dc/`,
-loaded by `scripts/vocabulary.py`.
+loaded by `scripts/vocabulary.py`. Session 9 (tag validation without hand-written
+lists) is implemented: the deny lists are gone and `scripts/tag_rules.py` derives
+the rules from the artifact, the arc/tags indexes, the closed eras and
+`sources.tags`.
 
 **Open — P2:** none.
 
 **Environment:** ENV-01 (Tesseract `eng`/`deu` packs), ENV-02 (venv state).
 
 **Pending:** none. Sessions 6 (series identity), 7 (English docs +
-`adding-a-language`) and 8 (DC taxonomy pack) are done.
+`adding-a-language`), 8 (DC taxonomy pack) and 9 (derived tag rules) are done.
 
-The suite passes with **321 tests**.
+The suite passes with **340 tests**.
 
 ## What the audit verified as working
 
@@ -125,7 +128,7 @@ The suite passes with **321 tests**.
 4. **VOC-01**, before session 6 (series names) and session 8 (DC taxonomy pack), because
    both consume the same registry.
 5. The remaining P1 data/doc fixes (LOC-01, LOC-02, LOC-04, SCH-01..04, MIG-01, MSG-01, DOC-01).
-6. Sessions 6–8.
+6. Sessions 6–9.
 
 ## Decisions needed before fixes
 
