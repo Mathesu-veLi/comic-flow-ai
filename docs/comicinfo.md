@@ -267,16 +267,21 @@ Format: `"Bruce Wayne, Selina Kyle, Barbara Gordon, Gotham City, Asilo Arkham"`
 - **No redundant entries.** If `Dick Grayson` is in Tags, do not also add
   `Robin (Dick Grayson)` — they are the same person.
 - **No event or story names.** Tags never contain the name of an event (library-language
-  display, English original, alias or `Evento DC: …`) nor of a story/arc
-  (`A Guy and His G'nort`, `Year of the Villain: Doom Rising`, `Emerald Twilight` …).
-  Events go in `StoryArc`, stories in `Title`; tags are only searchable entities (people,
-  teams, places, organizations, concepts). Enforced by `research.py::_validate` against
-  `EVENT_TAG_DENY` (`scripts/constants.py`).
+  display, English original, alias or `Evento DC: …`), a story/arc
+  (`A Guy and His G'nort`, `Year of the Villain: Doom Rising`, `Emerald Twilight` …) or a
+  stable arc ID. Events go in `StoryArc`, stories in `Title`; tags are only searchable
+  entities (people, teams, places, organizations, concepts). `scripts/tag_rules.py`
+  rejects a tag equal to (or a close variant of) any known arc name, alias or ID.
 - **No era names.** The era is already the `SeriesGroup` — a tag repeating it is redundant.
   Never in `Tags`: `Renascimento`, `Dawn of DC`/`Alvorecer DC`, `Fronteira Infinita`/
   `Infinite Frontier`, `Os Novos 52`, `Pré-Crise`, `Pós-Crise`, `DC All In`,
-  `Absolute Universe`, `Elseworlds / Black Label` … Enforced against
-  `SERIESGROUP_TAG_DENY` (`scripts/constants.py`).
+  `Absolute Universe`, `Elseworlds / Black Label` … Rejected against the closed
+  `series_groups.json`.
+- **Every tag needs provenance.** A tag is accepted when it is a character listed in
+  `Characters`, an entity already in `DATA_DIR/vocabulary/tags.index.json`, or a tag
+  declared in the research artifact's `sources.tags` with an http(s) URL. A tag with none
+  of these is `TAG_UNSOURCED`. `Series` and `MainCharacterOrTeam` names may repeat in
+  `Tags`; they are legitimate entity names.
 
 ### `MainCharacterOrTeam`
 The single most prominent character or team of this issue. **Use the codename** (not real

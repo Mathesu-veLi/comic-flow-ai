@@ -22,7 +22,7 @@ Everything below applies to **your single file only**. Never copy issue fields (
 ```json
 {
   "file": "<basename do RAW_FILE>",
-  "sources": { "credits": ["<url>", "…"], "synopsis": ["<url>", "…"], "characters": ["<url>", "…"] },
+  "sources": { "credits": ["<url>", "…"], "synopsis": ["<url>", "…"], "characters": ["<url>", "…"], "tags": [{ "tag": "<entity>", "url": "<url>" }] },
   "metadata": {
     "nucleus": null, "character": null, "series": null,
     "one_shot": false, "crossover": false,
@@ -39,7 +39,7 @@ Everything below applies to **your single file only**. Never copy issue fields (
 }
 ```
 
-- **`sources` is mandatory and is a dict of URL lists — exactly three keys**: `credits`, `synopsis`, `characters`. Each value is a list of source URLs (strings). **At least one URL in total** or the validator errors with `sources: at least one URL is required.` Put the fandom page under `credits` and `synopsis`, plus whichever page you actually used for characters.
+- **`sources` is mandatory**: `credits`, `synopsis` and `characters` are lists of source URLs (strings), and `tags` is an optional list of `{"tag": "<entity>", "url": "<url>"}` objects that gives provenance to a tag which is not a character or an indexed entity. **At least one URL in `credits`/`synopsis`/`characters`** or the validator errors with `sources: at least one URL is required.` `sources.tags` does not count for that rule. Put the fandom page under `credits` and `synopsis`, plus whichever page you actually used for characters.
 - **`language` / `language_confidence` / `language_pages` / `language_source`** — the edition language block. Copy it verbatim from `LANGUAGE` or from the packet's `## Detected language` block. It selects the locale pack during validation and becomes `LanguageISO` at conversion.
 - **`year_end`** — required, 4 digits and ≥ `volume`, when `status` is `Ended` **and** `one_shot` is false; `""` when `status` is `Continuing`. It comes from `series_info`; if the block omits it, research the series' last issue year once and record the source in `notes`.
 - **`status`** — only `Continuing` or `Ended`; from `series_info`, never guessed.
@@ -65,8 +65,10 @@ No sidecar exists because the model cannot see images. Take the title from `Stor
   - `validate_json.sh` blocks a collected non-scan summary without the line for the active locale.
 - `characters` — real names only from `Appearing1` (strip codenames like Green Lantern / Lanterna Verde / Arsenal — those go to `tags`/`mainchar`).
 - `tags` — must include every character (case-insensitive) plus codenames, locations, items.
-  - **Never put in `tags`:** the issue's own title, a story-arc name, an event name (any spelling), or an era name. Tags are bulk-searchable entities (people, teams, places, concepts); titles belong in `title` (original in `notes`), events in `story_arc`, eras in `series_group`.
-  - The validator rejects known event and era names, including aliases, case-insensitively and treating `&`/`and`/hyphens as equal. When in doubt, leave it out: a missing tag is free, a denied one is a validation error.
+  - **Never put in `tags`:** the issue's own title, a story-arc name, an event name (any spelling, alias or stable ID), or an era name. Tags are bulk-searchable entities (people, teams, places, concepts); titles belong in `title` (original in `notes`), events in `story_arc`, eras in `series_group`.
+  - The validator derives the rules from data, not from a hand-written list: a tag equal to (or a close variant of) any name/alias/ID in the arc index and the open overlay is `TAG_ARC_*`; an era is `TAG_ERA`; another issue's title is a `[WARN] TAG_TITLE_ECHO`.
+  - **Every tag needs provenance.** It passes when it is a character in `metadata.characters`, an entity already in `DATA_DIR/vocabulary/tags.index.json`, or declared in `sources.tags` with an http(s) URL; otherwise it is `TAG_UNSOURCED` (error). `series`, `alternate_series` and `mainchar` may repeat in tags — they are legitimate entity names, never a reason to reject one.
+  - Run `./scripts/cli/vocabulary.sh index` only **after** the batch is converted, never right after writing an artifact to silence `TAG_UNSOURCED`. When in doubt, leave a questionable tag out: a missing tag is free, a denied one is a validation error.
 - `story_arc` — **only multi-series events** (must span ≥2 series — the Komga reading-list use case):
   1. single-series arcs and solo character arcs → always `""` (note them in `notes` instead);
   2. fill even if only our series is downloaded, but only when you have the real event name + source;

@@ -297,6 +297,7 @@ and keeps its name.
 | `fontes.creditos` | `sources.credits` | List of URLs. |
 | `fontes.sinopse` | `sources.synopsis` | List of URLs. |
 | `fontes.personagens` | `sources.characters` | List of URLs. |
+| `fontes.tags` | `sources.tags` | Optional list of `{"tag", "url"}` objects: provenance for a tag that is not a character or an indexed entity. It does not satisfy the "at least one URL" rule. |
 | `metadados` | `metadata` | Object. |
 | `metadados.nucleo` | `metadata.nucleus` | String or `null`. Folder nucleus. |
 | `metadados.personagem` | `metadata.character` | String or `null`. The single folder owner. |
@@ -405,8 +406,9 @@ normalizes these legacy spellings for hand-written or third-party sidecars.
 | `ordem/` | `order/` | Renamed (D6). The JSON contents stay Portuguese and local; reading-order schema translation is still out of scope. |
 
 New local path introduced by this contract: `.data/cache/languages/<slug>.json` (probe
-cache, section 3) and `.data/series/index.json` (series registry, section 4). Both are
-untracked state and may be deleted and regenerated.
+cache, section 3), `.data/series/index.json` (series registry, section 4) and
+`.data/vocabulary/tags.index.json` (tag baseline, section 5.6). All are untracked
+state and may be deleted and regenerated.
 
 ### 5.6 Taxonomy pack
 
@@ -434,24 +436,32 @@ data/taxonomy/dc/
   `metadata.story_arc_id` (slug) and `metadata.story_arc_source` (http(s) URL).
   A name close to a known arc is a warning; an unknown arc without a source is
   an error.
-- **Manifest lists** — `imprints`, `story_arc_tag_deny_extra`,
-  `series_group_tag_deny_extra` and `nuclei_without_character` are the pack's
-  small lists. `scripts/vocabulary.py` discovers packs (each directory with a
-  `manifest.json`), validates the manifest and exposes it as a frozen
+- **Manifest lists** — `imprints` and `nuclei_without_character` are the
+  pack's small lists. `scripts/vocabulary.py` discovers packs (each directory
+  with a `manifest.json`), validates the manifest and exposes it as a frozen
   `TaxonomyPack`. Unknown manifest keys are preserved in `pack.raw`.
 - **Work, not publisher** — the pack ID selects the taxonomy; `Publisher` never
   does. A market publisher is validated by its locale pack; the pack's
   `imprints` are accepted in every market.
-- **Derived index** — `DATA_DIR/vocabulary/story_arcs.index.json`, built by
-  `vocabulary.sh index` from `CACHE_RESEARCH/*.json` and the library's
-  `ComicInfo.xml`. It is generated state: delete and rebuild at will; never edit
-  it by hand. It feeds lookup and near-duplicate warnings, not membership
-  validation. The path stays under `DATA_DIR`.
+- **Derived indexes** — `DATA_DIR/vocabulary/story_arcs.index.json` and
+  `DATA_DIR/vocabulary/tags.index.json`, both built by `vocabulary.sh index`
+  from `CACHE_RESEARCH/*.json` and the library's `ComicInfo.xml` (`StoryArc`,
+  `Tags`). They are generated state: delete and rebuild at will; never edit
+  them by hand. The arc index feeds lookup and near-duplicate warnings; the
+  tags index is the baseline of already accepted tags and issue titles. Both
+  stay under `DATA_DIR`.
 - **Display fallback** — requested language → `LIBRARY_LANGUAGE` → `en-US` →
   stable ID. Never another language.
-- **Tags** — `EVENT_TAG_DENY` and `SERIESGROUP_TAG_DENY_SET` are derived from
-  the pack; the hand-written extras are explicit in `manifest.json`, never in
-  `scripts/constants.py`. (Session 9 replaces those extras with derived rules.)
+- **Tags** — validated without a hand-written deny list
+  (`scripts/tag_rules.py`). A tag is an error when it equals the artifact's own
+  `story_arc` (`TAG_ARC_ECHO`), a name/alias/ID in the arc index
+  (`TAG_ARC_KNOWN`), a close variant of one (`TAG_ARC_FUZZY`), an era
+  (`TAG_ERA`), or when it has no provenance (`TAG_UNSOURCED`: it is not in
+  `metadata.characters`, nor in the tags index, nor in `sources.tags` with an
+  http(s) URL). A tag equal to another issue's title is a warning
+  (`TAG_TITLE_ECHO`); the artifact's own title stays a hard error. `series`,
+  `alternate_series` and `mainchar` are never used to block a tag — they are
+  legitimate entity names.
 - **Snapshots** — `scripts/constants.py` and `scripts/router.py` read the default
   pack at import. Restart the process, or call `vocabulary.clear_caches()`, after
   editing a pack.
