@@ -44,7 +44,15 @@ def test_tag_known_only_in_the_arc_index_is_an_error():
 
 def test_tag_typo_of_an_arc_is_an_error():
     arc_index = {"entries": {"zero_hour": {"names": {"pt-BR": ["Hora Zero"]}}}}
+    # R3 threshold is 0.90: "Hora Zera" vs "Hora Zero" scores 0.889, below it.
     findings = validate("Hora Zera", arc_index=arc_index)
+    assert codes(findings) == ["TAG_UNSOURCED"]
+
+
+def test_tag_typo_above_threshold_is_fuzzy():
+    arc_index = {"entries": {"zero_hour": {"names": {"pt-BR": ["Hora Zero"]}}}}
+    # 0.95 >= 0.90: fuzzy match to the known arc.
+    findings = validate("Hora Zeroo", arc_index=arc_index)
     assert codes(findings) == ["TAG_ARC_FUZZY"]
 
 

@@ -20,9 +20,11 @@ import re
 import unicodedata
 
 
-# A one-character typo in a short name ("Hora Zera" vs "Hora Zero") scores
-# 0.889 with SequenceMatcher; the closed test in the plan requires catching it.
-FUZZY_RATIO = 0.88
+# R3 (seção 14.3 do plano): similaridade >= 0.90 contra o arco ou o indice.
+# "Hora Zera" vs "Hora Zero" score 0.889, abaixo de 0.90, portanto nao pego
+# por fuzzy (e entao caia em R6 TAG_UNSOURCED, a menos que seja personagem
+# ou esteja no indice de tags). A guard >= 8 caracteres / >= 2 palavras se aplica.
+FUZZY_RATIO = 0.90
 FUZZY_MIN_CHARS = 8
 FUZZY_MIN_WORDS = 2
 
