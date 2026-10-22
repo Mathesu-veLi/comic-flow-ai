@@ -181,8 +181,9 @@ def test_tags_must_include_all_characters(valid, errors):
 
 def test_characters_must_not_be_codenames(valid, errors):
     valid["metadata"]["characters"] = "Batman, Barbara Gordon"
+    valid["metadata"]["mainchar"] = "Batman"
     valid["metadata"]["tags"] = "Batman, Barbara Gordon, Bludhaven"
-    assert has(errors(valid), "contains codenames")
+    assert has(errors(valid), "contains the main character codename")
 
 
 def test_tags_must_not_hold_event_names(valid, errors):

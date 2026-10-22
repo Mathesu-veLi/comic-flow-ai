@@ -1501,37 +1501,13 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             else:
                 _schema_warning(f"[{finding.code}] {finding.message}")
 
-    _KNOWN_CODENAMES = {
-        "batman", "superman", "super-boy", "superboy", "supergirl",
-        "flash", "kid flash", "reverse-flash", "reverse flash",
-        "green lantern", "lanterna verde", "lanterna verde alfa",
-        "wonder woman", "mulher-maravilha", "mulher maravilha",
-        "green arrow", "arqueiro verde", "black canary", "canario negro",
-        "aquaman", "aquaman", "martian manhunter", "caçador de marte",
-        "cyborg", "martian manhunter", "hawkman", "gavião negro",
-        "hawkgirl", "hawkwoman", "zatanna", "firestorm",
-        "nightwing", "asa noturna", "red hood", "capuz vermelho",
-        "robin", "batgirl", "batwoman", "green arrow", "arqueiro verde",
-        "black lightning", "black fire", "fire", "ice",
-        "captain atom", "capitão átomo", "deadman", "homem morto",
-        "dr. fate", "doutor destino", "spectre", "espectro",
-        "question", "a pergunta", "hawk", "dove",
-        "catwoman", "mulher-gato", "penguin", "pinguim",
-        "riddler", "charada", "scarecrow", "espantalho",
-        "poison ivy", "hera venenosa", "mr. freeze", "senhor frio",
-        "killer croc", "crocodilo", "bane", "deathstroke", "exterminador",
-        "ra's al ghul", "ras al ghul", "harley quinn", "arlequina",
-        "joker", "coringa", "two-face", "duas-caras",
-        "sinestro", "larfleeze", "atrocitus", "dex-starr",
-    }
+    mainchar_cf = _s(meta, "mainchar").strip().casefold()
     if characters:
         char_list = [c.strip().lower() for c in characters.split(",") if c.strip()]
-        found_codenames = [c for c in char_list if c in _KNOWN_CODENAMES]
-        if found_codenames:
+        if mainchar_cf and mainchar_cf in char_list:
             errors.append(
-                f"metadata.characters contains codenames: {found_codenames}. "
-                "Use real names (for example 'Bruce Wayne', not 'Batman'). "
-                "Codenames belong in MainCharacterOrTeam."
+                f"metadata.characters contains the main character codename '{mainchar_cf}'. "
+                "Use real names in characters; codenames belong in MainCharacterOrTeam."
             )
 
     if title and tags:
@@ -1539,7 +1515,6 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         title_root = re.split(r"\s+-\s+", title.strip(), maxsplit=1)[0]
         title_root = re.sub(r"[!.:…]+$", "", title_root).strip().casefold()
         series_cf = _s(meta, "series").strip().casefold()
-        mainchar_cf = _s(meta, "mainchar").strip().casefold()
         part_re = re.compile(
             r"(?i)\b(parte|cap[ií]tulo|chapter|part)\s+"
             r"(\d+|[ivx]+|um|dois|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|"
