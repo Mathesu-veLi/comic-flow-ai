@@ -1501,13 +1501,16 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
             else:
                 _schema_warning(f"[{finding.code}] {finding.message}")
 
-    mainchar_cf = _s(meta, "mainchar").strip().casefold()
+    codenames_index = vocabulary.load_codenames_index()
+    codenames = set((codenames_index.get("entries") or {}).keys())
     if characters:
-        char_list = [c.strip().lower() for c in characters.split(",") if c.strip()]
-        if mainchar_cf and mainchar_cf in char_list:
+        char_list = [vocabulary.fold(c.strip()) for c in characters.split(",") if c.strip()]
+        found_codenames = [c for c in char_list if c in codenames]
+        if found_codenames:
             errors.append(
-                f"metadata.characters contains the main character codename '{mainchar_cf}'. "
-                "Use real names in characters; codenames belong in MainCharacterOrTeam."
+                f"metadata.characters contains codenames: {found_codenames}. "
+                "Use real names (for example 'Bruce Wayne', not 'Batman'). "
+                "Codenames belong in MainCharacterOrTeam."
             )
 
     if title and tags:
@@ -1515,6 +1518,7 @@ def _validate(data: dict, language: str | None = None) -> list[str]:
         title_root = re.split(r"\s+-\s+", title.strip(), maxsplit=1)[0]
         title_root = re.sub(r"[!.:…]+$", "", title_root).strip().casefold()
         series_cf = _s(meta, "series").strip().casefold()
+        mainchar_cf = _s(meta, "mainchar").strip().casefold()
         part_re = re.compile(
             r"(?i)\b(parte|cap[ií]tulo|chapter|part)\s+"
             r"(\d+|[ivx]+|um|dois|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|"

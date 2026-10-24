@@ -179,11 +179,16 @@ def test_tags_must_include_all_characters(valid, errors):
     assert has(errors(valid), "tags does not include every character")
 
 
-def test_characters_must_not_be_codenames(valid, errors):
+def test_characters_must_not_be_codenames(valid, errors, monkeypatch):
+    monkeypatch.setattr(
+        "scripts.vocabulary.load_codenames_index",
+        lambda: {"entries": {"batman": {"name": "Batman", "count": 1,
+                                   "origins": ["library"]}}},
+    )
     valid["metadata"]["characters"] = "Batman, Barbara Gordon"
     valid["metadata"]["mainchar"] = "Batman"
     valid["metadata"]["tags"] = "Batman, Barbara Gordon, Bludhaven"
-    assert has(errors(valid), "contains the main character codename")
+    assert has(errors(valid), "contains codenames")
 
 
 def test_tags_must_not_hold_event_names(valid, errors):
