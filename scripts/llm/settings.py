@@ -1,0 +1,108 @@
+"""
+settings.py — LLM settings, read from the environment (`.env` at the project root).
+
+Why `.env` and not `config.py`: the gateway key is a secret, `config.py` is never
+committed, and the two concerns (library paths vs. model credentials) belong to
+different files. `config.py` stays untouched — a value there would still win if
+the owner prefers to set `LLM_*` attributes in it.
+
+Precedence: real environment variable > `.env` file > default below.
+
+Stdout contract of `settings()`: a plain object; nothing is printed, so the
+callers keep their own output format.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ENV_PATH = os.path.join(ROOT, ".env")
+
+DEFAULT_BASE_URL = "https://ai-gateway.kilo.ai/api/v1"
+DEFAULT_AUTH_HEADER = "x-api-key"
+DEFAULT_MODEL = "kilo-auto/free"
+DEFAULT_VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free"
+
+_loaded = False
+
+
+def load_env(path: str = ENV_PATH) -> None:
+    """Parse a `KEY=VALUE` file into os.environ without overwriting real vars."""
+    global _loaded
+    if _loaded:
+        return
+    _loaded = True
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key:
+            os.environ.setdefault(key, value)
+
+
+def get(name: str, default: str = "") -> str:
+    load_env()
+    return os.environ.get(name) or default
+
+
+def _int(name: str, default: int) -> int:
+    raw = get(name)
+    try:
+        return int(raw) if raw else default
+    except ValueError:
+        return default
+
+
+@dataclass(frozen=True)
+class Settings:
+    base_url: str
+    api_key: str
+    auth_header: str
+    model: str
+    vision_model: str
+    timeout: int
+    retries: int
+    max_tokens: int
+
+    @property
+    def auth_value(self) -> str:
+        """The header value: `Bearer <key>` for `authorization`, raw key otherwise."""
+        if self.auth_header.lower() == "authorization":
+            return f"Bearer {self.api_key}"
+        return self.api_key
+
+    @property
+    def headers(self) -> dict:
+        name = ("Authorization" if self.auth_header.lower() == "authorization"
+                else self.auth_header)
+        return {"Content-Type": "application/json", name: self.auth_value}
+
+
+def settings() -> Settings:
+    return Settings(
+        base_url=get("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/"),
+        api_key=get("LLM_API_KEY"),
+        auth_header=get("LLM_AUTH_HEADER", DEFAULT_AUTH_HEADER),
+        model=get("LLM_MODEL", DEFAULT_MODEL),
+        vision_model=get("LLM_VISION_MODEL", DEFAULT_VISION_MODEL),
+        timeout=_int("LLM_TIMEOUT", 120),
+        retries=_int("LLM_MAX_RETRIES", 4),
+        max_tokens=_int("LLM_MAX_TOKENS", 8192),
+    )
+
+
+def configured() -> bool:
+    """True when a key is available (`.env` or environment)."""
+    return bool(settings().api_key)
