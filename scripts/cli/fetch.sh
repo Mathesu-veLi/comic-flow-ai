@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# webfetch for the LLM scripts: fetch a URL and print readable text.
+# Exit 0 = ok, 2 = fetch failed (reason on stderr).
+
+set -uo pipefail
+
+source .venv/bin/activate 2>/dev/null || true
+
+if [ $# -lt 1 ]; then
+    echo "Usage: $0 <url> [--max-bytes N] [--raw]" >&2
+    exit 1
+fi
+
+python3 scripts/web.py "$@"
