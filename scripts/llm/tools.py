@@ -83,6 +83,22 @@ SCHEMAS = [
     {
         "type": "function",
         "function": {
+            "name": "edit",
+            "description": "Replace one exact snippet in a text file.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Absolute path."},
+                    "old": {"type": "string", "description": "Exact text to replace."},
+                    "new": {"type": "string", "description": "Replacement text."},
+                },
+                "required": ["path", "old", "new"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "websearch",
             "description": "Web search (Brave/Bing). Returns numbered results.",
             "parameters": {
@@ -175,6 +191,22 @@ def _write(path: str, content: str) -> str:
     return f"wrote {len(content)} chars to {path}"
 
 
+def _edit(path: str, old: str, new: str) -> str:
+    _deny(path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError as exc:
+        raise ToolError(f"{path}: {exc}") from None
+    if old not in text:
+        raise ToolError(f"{path}: snippet not found (read the file and copy it exactly)")
+    if text.count(old) > 1:
+        raise ToolError(f"{path}: snippet appears {text.count(old)} times — add context")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text.replace(old, new, 1))
+    return f"edited {path}"
+
+
 def _websearch(query: str, limit: int = 8) -> str:
     script = os.path.join(ROOT, "scripts", "cli", "search.sh")
     try:
@@ -222,6 +254,8 @@ def execute(name: str, arguments: dict | str) -> str:
             )
         if name == "write":
             return _write(arguments["path"], arguments["content"])
+        if name == "edit":
+            return _edit(arguments["path"], arguments["old"], arguments["new"])
         if name == "websearch":
             return _websearch(
                 arguments["query"], int(arguments.get("limit") or 8)
