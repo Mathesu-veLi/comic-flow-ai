@@ -1,0 +1,264 @@
+"""Regression tests for scripts/llm — settings, client retries, tool loop.
+
+Every test is offline: `urllib.request.urlopen` is faked and the tool executor
+is scripted, so the suite never touches the gateway.
+"""
+
+import io
+import json
+import sys
+import urllib.error
+import urllib.request
+
+import pytest
+
+from scripts.llm import agent, client, settings as settings_mod
+from scripts.llm import tools as tools_mod
+
+
+class FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    @property
+    def headers(self):
+        return {}
+
+
+def _http_error(code, body="boom", headers=None):
+    return urllib.error.HTTPError(
+        "https://example.invalid", code, body, headers or {}, io.BytesIO(body.encode())
+    )
+
+
+# ---------------------------------------------------------------- settings ----
+
+def test_load_env_parses_file_without_overwriting_real_vars(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        '# comment\nLLM_MODEL="quoted/model"\nLLM_BASE_URL=https://x.y/v1\n'
+        "EMPTY=\nBAD LINE WITHOUT EQUALS\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("LLM_MODEL", "real/model")
+    settings_mod._loaded = False
+    try:
+        settings_mod.load_env(str(env_file))
+        assert settings_mod.get("LLM_MODEL") == "real/model"      # real var wins
+        assert settings_mod.get("LLM_BASE_URL") == "https://x.y/v1"
+        assert settings_mod.get("MISSING_KEY", "fallback") == "fallback"
+    finally:
+        settings_mod._loaded = True
+        monkeypatch.delenv("LLM_MODEL", raising=False)
+
+
+def test_settings_auth_header_styles(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "secret")
+    monkeypatch.setenv("LLM_AUTH_HEADER", "authorization")
+    cfg = settings_mod.settings()
+    assert cfg.auth_value == "Bearer secret"
+    assert cfg.headers["Authorization"] == "Bearer secret"
+
+    monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
+    cfg = settings_mod.settings()
+    assert cfg.auth_value == "secret"
+    assert cfg.headers["x-api-key"] == "secret"
+
+
+def test_configured_is_false_without_key(monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    settings_mod._loaded = True   # do not read the repo .env in this test
+    assert settings_mod.configured() is False
+
+
+# ------------------------------------------------------------------ client ----
+
+def test_chat_retries_503_then_succeeds(monkeypatch):
+    calls = []
+
+    def fake_urlopen(req, timeout=None):
+        calls.append(req)
+        if len(calls) < 3:
+            raise _http_error(503, "content safety screening is temporarily unavailable")
+        return FakeResponse(json.dumps(
+            {"choices": [{"message": {"content": "PONG"}, "finish_reason": "stop"}]}
+        ).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
+    monkeypatch.setenv("LLM_MAX_RETRIES", "3")
+    monkeypatch.setattr(client.time, "sleep", lambda *_: None)
+
+    resp = client.chat([{"role": "user", "content": "hi"}])
+    assert client.content_of(resp) == "PONG"
+    assert len(calls) == 3
+
+
+def test_chat_does_not_retry_client_errors(monkeypatch):
+    calls = []
+
+    def fake_urlopen(req, timeout=None):
+        calls.append(req)
+        raise _http_error(400, "bad request")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("LLM_API_KEY", "k")
+
+    with pytest.raises(client.LLMError) as excinfo:
+        client.chat([{"role": "user", "content": "hi"}])
+    assert excinfo.value.status == 400
+    assert len(calls) == 1
+
+
+def test_chat_posts_auth_header_model_and_tools(monkeypatch):
+    seen_headers = {}
+    captured = []
+
+    def fake_urlopen(req, timeout=None):
+        seen_headers.update(req.headers)
+        captured.append(req.data)
+        return FakeResponse(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("LLM_API_KEY", "secret-123")
+    monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
+
+    client.chat([{"role": "user", "content": "hi"}], model="some/model",
+                tools=[{"type": "function"}])
+    assert any(v == "secret-123" for v in seen_headers.values())
+    body = json.loads(captured[0])
+    assert body["model"] == "some/model"
+    assert body["messages"][0]["role"] == "user"
+    assert body["tools"] == [{"type": "function"}]
+
+
+def test_chat_without_key_raises_before_any_request(monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    settings_mod._loaded = True
+    with pytest.raises(client.LLMError, match="LLM_API_KEY"):
+        client.chat([{"role": "user", "content": "hi"}])
+
+
+# ------------------------------------------------------------- extract_json ----
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ('{"a": 1}', {"a": 1}),
+        ('```json\n{"a": [1, 2]}\n```', {"a": [1, 2]}),
+        ('prefix prose {"nested": {"b": 2}} suffix', {"nested": {"b": 2}}),
+        ("[1, 2, 3]", [1, 2, 3]),
+        ('text before [{"x": 1}] after', [{"x": 1}]),
+    ],
+)
+def test_extract_json(text, expected):
+    assert client.extract_json(text) == expected
+
+
+def test_extract_json_raises_on_garbage():
+    with pytest.raises(ValueError):
+        client.extract_json("no json here")
+
+
+# -------------------------------------------------------------------- tools ----
+
+def test_tools_refuse_config_py(tmp_path):
+    with pytest.raises(tools_mod.ToolError, match="denied"):
+        tools_mod.execute("read", {"path": str(tmp_path / "config.py")})
+    with pytest.raises(tools_mod.ToolError, match="denied"):
+        tools_mod.execute("bash", {"command": "cat config.py"})
+    with pytest.raises(tools_mod.ToolError, match="denied"):
+        tools_mod.execute("write", {"path": "/tmp/x/config.py", "content": "x"})
+
+
+def test_tools_write_then_read(tmp_path):
+    path = str(tmp_path / "sub" / "artifact.json")
+    out = tools_mod.execute("write", {"path": path, "content": '{"ok": true}'})
+    assert "wrote" in out
+    assert tools_mod.execute("read", {"path": path}) == '{"ok": true}'
+
+
+def test_tools_unknown_and_missing_args():
+    with pytest.raises(tools_mod.ToolError, match="unknown tool"):
+        tools_mod.execute("nope", {})
+    with pytest.raises(tools_mod.ToolError, match="missing argument"):
+        tools_mod.execute("read", {})
+
+
+def test_tools_bash_reports_exit_code():
+    out = tools_mod.execute("bash", {"command": "echo out; echo err >&2; exit 3"})
+    assert "out" in out and "err" in out and "exit code 3" in out
+
+
+# -------------------------------------------------------------------- agent ----
+
+def test_agent_loop_calls_tool_then_answers(monkeypatch):
+    turns = [
+        {"choices": [{
+            "message": {"content": None, "tool_calls": [{
+                "id": "call_1", "type": "function",
+                "function": {"name": "bash", "arguments": '{"command": "echo hi"}'},
+            }]},
+            "finish_reason": "tool_calls",
+        }]},
+        {"choices": [{"message": {"content": "RESULT ok"}, "finish_reason": "stop"}]},
+    ]
+    seen = []
+
+    def fake_chat(messages, **kwargs):
+        seen.append([dict(m) for m in messages])
+        return turns.pop(0)
+
+    executed = []
+
+    def fake_exec(name, args):
+        executed.append((name, args))
+        return "hi"
+
+    monkeypatch.setattr(client, "chat", fake_chat)
+    final = agent.run(system="sys", prompt="do it", executor=fake_exec,
+                       schemas=[])
+    assert final == "RESULT ok"
+    assert executed == [("bash", {"command": "echo hi"})]
+    # the tool output went back as a role=tool message
+    assert seen[-1][-1]["role"] == "tool"
+    assert seen[-1][-1]["content"] == "hi"
+
+
+def test_agent_loop_writes_transcript(tmp_path, monkeypatch):
+    path = str(tmp_path / "t.jsonl")
+    monkeypatch.setattr(client, "chat", lambda *a, **k: {
+        "choices": [{"message": {"content": "done"}, "finish_reason": "stop"}]
+    })
+    agent.run(system="s", prompt="p", executor=lambda n, a: "", schemas=[],
+              transcript=path)
+    lines = [json.loads(l) for l in open(path, encoding="utf-8")]
+    assert lines[0]["event"] == "start"
+    assert lines[-1]["event"] == "end"
+
+
+def test_agent_loop_raises_on_step_limit(monkeypatch):
+    monkeypatch.setattr(client, "chat", lambda *a, **k: {
+        "choices": [{
+            "message": {"content": None, "tool_calls": [{
+                "id": "c", "type": "function",
+                "function": {"name": "bash", "arguments": "{}"},
+            }]},
+            "finish_reason": "tool_calls",
+        }]
+    })
+    with pytest.raises(agent.AgentError, match="step limit"):
+        agent.run(system="s", prompt="p", executor=lambda n, a: "ok",
+                  schemas=[], max_steps=3)
+
+
+def test_agent_loop_raises_on_empty_turn(monkeypatch):
+    monkeypatch.setattr(client, "chat", lambda *a, **k: {
+        "choices": [{"message": {"content": "  "}, "finish_reason": "length"}]
+    })
+    with pytest.raises(agent.AgentError, match="neither content nor tool calls"):
+        agent.run(system="s", prompt="p", executor=lambda n, a: "", schemas=[])
