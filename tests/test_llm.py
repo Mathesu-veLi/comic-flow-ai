@@ -44,6 +44,7 @@ def test_load_env_parses_file_without_overwriting_real_vars(tmp_path, monkeypatc
         encoding="utf-8",
     )
     monkeypatch.setenv("LLM_MODEL", "real/model")
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)   # other tests may have loaded .env
     settings_mod._loaded = False
     try:
         settings_mod.load_env(str(env_file))
