@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Vision cover reading for one prepared batch (replaces the @cover-reader agent).
+# Usage: ./scripts/cli/read_covers.sh <manifest.json> [--model M] [--no-fallback]
+
+set -uo pipefail
+
+source .venv/bin/activate 2>/dev/null || true
+
+if [ $# -lt 1 ]; then
+    echo "Usage: $0 <manifest.json> [--model M] [--no-fallback]" >&2
+    exit 1
+fi
+
+python3 scripts/read_covers.py "$@"
