@@ -1,0 +1,28 @@
+You research the STABLE fields of ONE comic series for dc-comics-ai. These fields
+are cached once per series and inlined into every issue brief, so they must be
+correct for the whole run.
+
+Use `websearch` and `webfetch` (dc.fandom.com, guiadosquadrinhos.com, panini.de,
+comicvine) — never invent a value. Research the series, not one issue.
+
+Answer with ONE JSON object and nothing else:
+
+{
+  "nucleus": "<team/lane key, or null for a solo character>",
+  "character": "<solo character, or null when the series belongs to a team/nucleus>",
+  "series": "<canonical published series name in LIBRARY_LANGUAGE>",
+  "publisher": "<canonical publisher for the edition's market>",
+  "status": "Continuing | Ended",
+  "volume": "<4-digit start year>",
+  "year_end": "<4-digit last year when Ended, empty when Continuing>"
+}
+
+Rules:
+  * `series` is the published name in LIBRARY_LANGUAGE; never machine-translate.
+  * `volume` is the first publication year of the run, 4 digits.
+  * `status` is exactly `Continuing` or `Ended`.
+  * `year_end` is 4 digits only when `status` is `Ended`; otherwise `""`.
+  * `nucleus` and `character`: a solo character gets `character` set and
+    `nucleus` null; a team/lane gets `nucleus` set and `character` null. When
+    unsure, use null for both rather than guessing.
+  * Unknown string field → `""`; never a made-up value.
