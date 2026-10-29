@@ -1,0 +1,437 @@
+"""
+pipeline.py — the whole queue, without an agent in the loop.
+
+Replaces the `orchestrator` agent: scans `INPUT_DIR`, runs each batch
+(series_info → prepare → covers → research → convert), then the post-conversion
+cleanup and the exit checklist. Every heavy step is still a `scripts/cli/*.sh`
+call — this module only sequences them, parses their stdout and applies the
+automatic corrections (retry the researcher with the validator text, log the
+failure after two tries).
+
+Usage:
+    python3 scripts/pipeline.py status
+    python3 scripts/pipeline.py process [--source URL] [--max-batches N]
+                                        [--jobs 3] [--no-vision] [--no-komga]
+                                        [--order] [--wiki-prefix P] [--dry-run]
+
+Exit codes: 0 finished · 1 setup error · 2 finished with items needing attention.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as futures
+import os
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from scripts.cli.progress import log  # noqa: E402
+
+MAX_BATCH = 10
+MAX_TRIES = 2
+
+
+# ------------------------------------------------------------------ helpers ----
+
+def cli(name: str, *args: str, timeout: int = 3600) -> tuple[int, str]:
+    """Run one `scripts/cli/<name>.sh` call; returns (exit code, combined output)."""
+    cmd = ["bash", os.path.join(ROOT, "scripts", "cli", name), *args]
+    try:
+        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                              timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, f"[ERROR] {name} timed out after {timeout}s"
+    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+
+
+def field(text: str, key: str) -> str:
+    """Value of a `KEY: value` or `KEY=value` line (the CLIs use both)."""
+    match = re.search(rf"^{re.escape(key)}[:=]\s*(.*)$", text, flags=re.M)
+    return match.group(1).strip() if match else ""
+
+
+def fields(text: str, key: str) -> list[str]:
+    return [m.group(1).strip() for m in
+            re.finditer(rf"^{re.escape(key)}[:=]\s*(.*)$", text, flags=re.M)]
+
+
+def lines_with(text: str, prefix: str) -> list[str]:
+    return [l for l in text.splitlines() if l.startswith(prefix)]
+
+
+def config_value(name: str, default=""):
+    try:
+        import config
+        return getattr(config, name, default)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+class Pipeline:
+    def __init__(self, args: argparse.Namespace):
+        self.args = args
+        self.cli = cli
+        self.vision = "unknown"
+        self.download_id = ""
+        self.needs_attention: list[str] = []
+        self.converted: list[str] = []
+        self.batches = 0
+        self.counts = {"researched": 0, "converted": 0, "skipped": 0, "errors": 0}
+
+    # ------------------------------------------------------------ preflight ----
+
+    def vision_mode(self) -> str:
+        if self.args.no_vision:
+            self.vision = "none"
+            return self.vision
+        code, out = self.cli("vision_check.sh", timeout=180)
+        mode = field(out, "VISION_MODE") or "unknown"
+        if code == 3 or mode == "unknown":
+            mode = self._probe_vision()
+        if code == 2:
+            mode = "none"
+        self.vision = mode if mode in ("native", "none") else "none"
+        log(f"[-->] VISION_MODE={self.vision}")
+        return self.vision
+
+    def _probe_vision(self) -> str:
+        from scripts.llm import client
+
+        code, out = self.cli("vision_check.sh", "probe-make", timeout=120)
+        path = out.strip().splitlines()[-1].strip() if out.strip() else ""
+        if code != 0 or not os.path.exists(path):
+            return "unknown"
+        try:
+            answer = client.vision(
+                "Read the five characters printed in this image and reply with "
+                "only those characters, no spaces.", [path])
+        except client.LLMError as exc:
+            log(f"[WARN] vision probe failed: {exc}")
+            return "none"
+        code, out = self.cli("vision_check.sh", "probe-verify", answer.strip(), timeout=120)
+        mode = field(out, "VISION_MODE")
+        return mode or "none"
+
+    def status(self) -> None:
+        extra = ("--download-only", self.download_id) if self.download_id else ()
+        code, out = self.cli("queue.sh", "status", *extra)
+        log(out.strip())
+        if self.vision == "none":
+            log("[WARN] the model cannot see images: covers are skipped "
+                "(COVER_MODE=none)")
+
+    # ---------------------------------------------------------------- intake ----
+
+    def intake(self, source: str) -> bool:
+        log(f"[-->] downloading: {source}")
+        code, out = self.cli("download.sh", source, timeout=7200)
+        log(out.strip())
+        self.download_id = field(out, "DOWNLOAD_ID")
+        if code == 3:
+            question = field(out, "PERGUNTA")
+            log(f"[ERROR] the downloader needs an answer: {question}")
+            self.needs_attention.append(f"download: {question}")
+            return False
+        if code == 2:
+            for line in lines_with(out, "[ERROR]"):
+                self.needs_attention.append(f"download: {line}")
+            log("[WARN] some downloads failed — the finished ones continue")
+        return True
+
+    # ------------------------------------------------------------- series info ----
+
+    def ensure_series_info(self, series: str) -> bool:
+        code, out = self.cli("research_cache.sh", "get", series, "series_info")
+        if code == 0 and out.strip() and "NAO_ENCONTRADO" not in out:
+            log(f"[-->] series_info cached for {series!r}")
+            return True
+        log(f"[-->] series_info missing for {series!r} — researching it once")
+        code, out = self.cli("series_info.sh", series, timeout=900)
+        log(out.strip())
+        if code != 0:
+            self.needs_attention.append(
+                f"series_info: {series} — run `series_info.sh \"{series}\"`")
+            return False
+        return True
+
+    # ----------------------------------------------------------------- batch ----
+
+    def next_batch(self) -> tuple[str, list[str]]:
+        extra = []
+        if self.download_id:
+            extra += ["--download-only", self.download_id]
+        if self.args.retry:
+            extra.append("--retry")
+        code, out = self.cli("queue.sh", "next", *extra)
+        if "FILA VAZIA" in out:
+            return "", []
+        group = field(out, "GRUPO")
+        group_name = re.sub(r"\s*\(\d+ pendente.*$", "", group).strip()
+        raw_line = field(out, "ARQUIVOS")
+        files = [p for p in re.findall(r'"([^"]+)"', raw_line) if os.path.exists(p)]
+        log(out.strip())
+        return group_name, files
+
+    def run(self) -> int:
+        self.vision_mode()
+        self.status()
+
+        if self.args.source and not self.intake(self.args.source):
+            return 1
+
+        while True:
+            if self.args.max_batches and self.batches >= self.args.max_batches:
+                log(f"[-->] stopping after {self.batches} batch(es) (--max-batches)")
+                break
+            series, files = self.next_batch()
+            if not files:
+                log("[ OK] queue empty")
+                break
+            if self.args.dry_run:
+                log(f"[dry-run] would process {len(files)} file(s) of {series!r}")
+                break
+            self.batches += 1
+            self.run_batch(series, files)
+
+        self.phase2()
+        self.checklist()
+        return self.summary()
+
+    def run_batch(self, series: str, files: list[str]) -> None:
+        started = time.time()
+        log(f"\n=== BATCH {self.batches}: {series} ({len(files)} file(s)) ===")
+        if series and not self.ensure_series_info(series):
+            log("[WARN] continuing without series_info — the researchers may stop")
+
+        prepare_args = list(files)
+        if series:
+            prepare_args += ["--series", series]
+        if self.args.wiki_prefix:
+            prepare_args += ["--wiki-prefix", self.args.wiki_prefix]
+        if self.vision == "none":
+            prepare_args.append("--no-montage")
+        t0 = time.time()
+        code, out = self.cli("prepare_batch.sh", *prepare_args, timeout=3600)
+        log(out.strip())
+        t_prepare = time.time() - t0
+        manifest = field(out, "MANIFEST")
+        if code not in (0, 2) or not manifest:
+            self.counts["errors"] += 1
+            self.needs_attention.append(f"prepare_batch failed (exit {code})")
+            return
+
+        cover_mode = "sidecar"
+        t0 = time.time()
+        if self.vision == "native":
+            code, out = self.cli("read_covers.sh", manifest, timeout=1800)
+            log(out.strip())
+            if code == 3:
+                cover_mode = "none"
+                log("[WARN] vision unavailable — continuing with COVER_MODE=none")
+            elif code == 2:
+                for line in lines_with(out, "ERROR:"):
+                    self.needs_attention.append(f"covers: {line}")
+        else:
+            cover_mode = "none"
+        t_covers = time.time() - t0
+
+        briefs = self.briefs_of(manifest)
+        t0 = time.time()
+        results = self.research(briefs, cover_mode)
+        t_research = time.time() - t0
+
+        jsons = [jpath for jpath, ok in results.values() if ok and jpath]
+        for brief, (jpath, ok) in results.items():
+            if not ok:
+                self.counts["errors"] += 1
+                raw = self.raw_for_brief(brief)
+                if raw:
+                    self.cli("queue.sh", "error", raw, "research failed")
+                self.needs_attention.append(f"research: {os.path.basename(brief)}")
+
+        t0 = time.time()
+        if jsons:
+            code, out = self.cli("convert_batch.sh", *jsons, "--jobs", "2", timeout=3600)
+            log(out.strip())
+            for line in out.splitlines():
+                if line.startswith("OK"):
+                    self.counts["converted"] += 1
+                elif line.startswith("SKIP"):
+                    self.counts["skipped"] += 1
+                elif line.startswith("FAIL"):
+                    self.counts["errors"] += 1
+                    self.needs_attention.append(f"convert: {line}")
+            self.converted.extend(self.destinations(out))
+        else:
+            log("[WARN] no valid research artifact in this batch — nothing to convert")
+        t_convert = time.time() - t0
+        self.counts["researched"] += len(jsons)
+
+        self.cli("queue.sh", "time", str(self.batches), "prepare", f"{t_prepare:.0f}")
+        self.cli("queue.sh", "time", str(self.batches), "research", f"{t_research:.0f}")
+        log(f"BATCH {self.batches}: researched {len(jsons)} · "
+            f"converted {self.counts['converted']} · skipped {self.counts['skipped']} · "
+            f"errors {self.counts['errors']}")
+        log(f"TIMING: prepare {t_prepare:.0f}s · covers {t_covers:.0f}s · "
+            f"research {t_research:.0f}s · validate+convert {t_convert:.0f}s "
+            f"(total {time.time() - started:.0f}s)")
+
+    @staticmethod
+    def briefs_of(manifest_path: str) -> list[str]:
+        import json
+        with open(manifest_path, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        return [e["brief"] for e in manifest.get("files", [])
+                if e.get("status") == "READY" and e.get("brief")]
+
+    def research(self, briefs: list[str], cover_mode: str) -> dict[str, tuple[str, bool]]:
+        """Run the researcher on each brief (parallel); brief -> (json_path, ok)."""
+        from scripts.research_issue import json_path_of
+
+        if not briefs:
+            return {}
+        results: dict[str, tuple[str, bool]] = {}
+        workers = max(1, min(self.args.jobs, len(briefs)))
+
+        def one(brief: str) -> tuple[str, bool]:
+            code, out = self.cli("research_issue.sh", "--brief", brief,
+                                 "--cover-mode", cover_mode, timeout=3600)
+            log(out.strip())
+            return brief, code == 0
+
+        with futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for brief, ok in pool.map(one, briefs):
+                path = json_path_of(brief)
+                if not path or not os.path.exists(path):
+                    ok = False
+                results[brief] = (path, ok)
+        return results
+
+    def raw_for_brief(self, brief_path: str) -> str:
+        import json
+        manifest_path = os.path.join(os.path.dirname(brief_path), "manifest.json")
+        try:
+            with open(manifest_path, encoding="utf-8") as fh:
+                manifest = json.load(fh)
+        except (OSError, ValueError):
+            return ""
+        for entry in manifest.get("files", []):
+            if entry.get("brief") == brief_path:
+                return entry.get("raw", "")
+        return ""
+
+    @staticmethod
+    def destinations(convert_out: str) -> list[str]:
+        found = []
+        for line in convert_out.splitlines():
+            match = re.search(r"OK:\s*(/.+\.cbz)\s*$", line)
+            if match:
+                found.append(match.group(1))
+        return found
+
+    # --------------------------------------------------------------- phase 2 ----
+
+    def phase2(self) -> None:
+        log("\n=== Phase 2 — post-conversion ===")
+        code, out = self.cli("clean_input.sh", timeout=1800)
+        log(out.strip())
+        for line in out.splitlines():
+            if line.startswith(("KEEP", "ERROR")):
+                self.needs_attention.append(f"clean_input: {line}")
+        if code not in (0, 2):
+            self.needs_attention.append(f"clean_input failed (exit {code})")
+
+    def checklist(self) -> None:
+        log("\n=== Exit checklist ===")
+        code, out = self.cli("generate_series_json.sh", "--audit")
+        log(out.strip().splitlines()[-1] if out.strip() else "")
+        if code != 0:
+            self.needs_attention.append("series.json: folders without series.json")
+
+        code, out = self.cli("migrate_folders.sh", "--audit")
+        log(out.strip().splitlines()[-1] if out.strip() else "")
+        if code != 0:
+            self.needs_attention.append("folders: name diverges from series.json")
+
+        if not self.args.no_komga:
+            code, out = self.cli("komga_scan.sh", timeout=300)
+            log(out.strip() or "(komga scan)")
+            if code != 0:
+                self.needs_attention.append("komga: scan failed")
+
+        if self.converted and self.args.order:
+            self.order_step()
+
+        code, out = self.cli("audit_gaps.sh", timeout=900)
+        for line in out.splitlines()[-5:]:
+            log(line)
+        code, out = self.cli("audit_duplicates.sh", "--fast", timeout=900)
+        for line in out.splitlines()[-5:]:
+            log(line)
+
+    def order_step(self) -> None:
+        log("\n=== Reading order (optional) ===")
+        answer = input("Inserir as HQs novas em alguma ordem de leitura? [s/N] ").strip()
+        if answer.lower() not in ("s", "sim", "y", "yes"):
+            log("[-->] reading-order step skipped")
+            return
+        code, out = self.cli("order.sh", "new", *self.converted, "--json", timeout=600)
+        log(out.strip())
+        if code != 0:
+            self.needs_attention.append("reading order: order.sh new failed")
+
+    # ---------------------------------------------------------------- summary ----
+
+    def summary(self) -> int:
+        log("\n=== Session summary ===")
+        log(f"batches: {self.batches} · researched {self.counts['researched']} · "
+            f"converted {self.counts['converted']} · skipped {self.counts['skipped']} · "
+            f"errors {self.counts['errors']}")
+        log(f"VISION_MODE: {self.vision}")
+        if self.needs_attention:
+            log("Items needing attention:")
+            for item in self.needs_attention:
+                log(f"  - {item}")
+            return 2
+        log("Items needing attention: none")
+        return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="dc-comics-ai pipeline (no agent).")
+    parser.add_argument("command", nargs="?", default="process",
+                        choices=("process", "status"))
+    parser.add_argument("--source", default="", help="download from this link first")
+    parser.add_argument("--max-batches", type=int, default=0)
+    parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--no-vision", action="store_true")
+    parser.add_argument("--no-komga", action="store_true")
+    parser.add_argument("--order", action="store_true",
+                        help="ask about the reading order after converting")
+    parser.add_argument("--wiki-prefix", default="",
+                        help="Fandom page prefix, e.g. Batman_Vol_1_")
+    parser.add_argument("--retry", action="store_true",
+                        help="ignore the failure block on queue.sh next")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+
+    pipeline = Pipeline(args)
+    try:
+        if args.command == "status":
+            pipeline.vision_mode()
+            pipeline.status()
+            return 0
+        return pipeline.run()
+    except KeyboardInterrupt:
+        log("\n[WARN] interrupted — rerun and the queue resumes where it stopped")
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
