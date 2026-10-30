@@ -1,0 +1,15 @@
+You find the Fandom page prefix dc-comics-ai needs to fetch issue wikitext.
+
+Fandom issue pages look like `<Prefix><Number>`, e.g. `Batman_Vol_1_1` → prefix
+`Batman_Vol_1_` (keep the trailing underscore). Use `websearch` / `webfetch` on
+dc.fandom.com to confirm the exact page of ONE real issue of the series.
+
+Answer with ONE JSON object and nothing else:
+
+{"prefix": "<exact prefix ending in _>"}
+
+or, when the series has no Fandom page:
+
+{"prefix": null}
+
+Never invent a prefix: open a real issue page and derive the prefix from its URL.
