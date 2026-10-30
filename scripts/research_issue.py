@@ -65,6 +65,18 @@ def validate(path: str) -> tuple[int, str]:
     return proc.returncode, out
 
 
+def run_fixers(path: str) -> tuple[int, str]:
+    """Deterministic tag fixers (scripts/fixers.py) for a failing artifact."""
+    if not path or not os.path.exists(path):
+        return 2, ""
+    proc = subprocess.run(
+        ["bash", os.path.join(ROOT, "scripts", "cli", "fixers.sh"), path],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    out = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    return proc.returncode, out
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Research one comic issue.")
     parser.add_argument("brief", nargs="?", help="brief_NN.md path")
@@ -73,6 +85,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--language", default="unknown")
     parser.add_argument("--model", default="")
     parser.add_argument("--max-steps", type=int, default=40)
+    parser.add_argument("--no-retry", action="store_true",
+                        help="do not re-run the researcher on a validation failure")
     args = parser.parse_args(argv)
 
     brief = args.brief or args.brief_opt
@@ -95,32 +109,54 @@ def main(argv: list[str]) -> int:
         elif event == "tool":
             log(f"    tool: {data.get('name')}")
 
-    try:
-        final = agent.run(
-            system=SYSTEM_PROMPT,
-            prompt=user,
-            model=args.model or None,
-            max_steps=args.max_steps,
-            transcript=transcript_path(brief),
-            on_event=on_event,
-        )
-    except agent.AgentError as exc:
-        log(f"[ERROR] {exc}")
-        return 2
+    prompt = user
+    attempts = 1 if args.no_retry else 2
+    code, out = 2, ""
+    for attempt in range(1, attempts + 1):
+        try:
+            final = agent.run(
+                system=SYSTEM_PROMPT,
+                prompt=prompt,
+                model=args.model or None,
+                max_steps=args.max_steps,
+                transcript=transcript_path(brief),
+                on_event=on_event,
+            )
+        except agent.AgentError as exc:
+            log(f"[ERROR] {exc}")
+            return 2
 
-    print(final.strip())
+        print(final.strip())
 
-    if re.search(r"(?:^|JSON:\s*)ERROR\b", final, flags=re.M):
-        log("[ERROR] the researcher reported ERROR — artifact not trusted")
-        return 2
+        if re.search(r"(?:^|JSON:\s*)ERROR\b", final, flags=re.M):
+            log("[ERROR] the researcher reported ERROR — artifact not trusted")
+            return 2
 
-    code, out = validate(json_path_of(brief))
-    print(f"VALIDATOR: {'ok' if code == 0 else 'fail'}")
-    if code != 0:
-        for line in out.splitlines():
-            log(line)
-        return 2
-    return 0
+        path = json_path_of(brief)
+        code, out = validate(path)
+        if code != 0:
+            log(f"[-->] validation failed (attempt {attempt}) — running fixers")
+            fcode, fout = run_fixers(path)
+            for line in fout.splitlines():
+                log(line)
+            if fcode == 0:
+                code, out = validate(path)
+        if code == 0:
+            print("VALIDATOR: ok")
+            return 0
+        if attempt < attempts:
+            log("[-->] retrying the researcher with the validator findings")
+            prompt = (
+                f"{user}\n"
+                "Your previous attempt failed validation:\n"
+                f"{out}\n\n"
+                "Fix the artifact at JSON_PATH and answer with the RESULT block again."
+            )
+
+    print("VALIDATOR: fail")
+    for line in out.splitlines():
+        log(line)
+    return 2
 
 
 if __name__ == "__main__":

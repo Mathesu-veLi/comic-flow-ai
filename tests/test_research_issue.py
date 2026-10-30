@@ -66,12 +66,68 @@ def test_main_fails_when_validator_rejects(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ri.agent, "run",
                         lambda **kw: "RESULT brief_01.md\nJSON: x | VALID")
     monkeypatch.setattr(ri, "validate", lambda path: (2, "[ERROR] TAG_UNSOURCED: Foo"))
+    monkeypatch.setattr(ri, "run_fixers", lambda path: (2, ""))
     monkeypatch.setattr(ri, "transcript_path", lambda b: "")
 
     assert ri.main(["--brief", brief]) == 2
     captured = capsys.readouterr()
     assert "VALIDATOR: fail" in captured.out
     assert "TAG_UNSOURCED" in captured.out
+
+
+def test_main_retries_researcher_with_validator_text(tmp_path, monkeypatch):
+    brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
+    prompts = []
+    validates = iter([(2, "[ERROR] TAG_UNSOURCED: Foo"), (0, "")])
+
+    def fake_run(**kw):
+        prompts.append(kw["prompt"])
+        return "RESULT brief_01.md\nJSON: x | VALID"
+
+    monkeypatch.setattr(ri.agent, "run", fake_run)
+    monkeypatch.setattr(ri, "validate", lambda path: next(validates))
+    monkeypatch.setattr(ri, "run_fixers", lambda path: (2, ""))
+    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
+
+    assert ri.main(["--brief", brief]) == 0
+    assert len(prompts) == 2
+    assert "TAG_UNSOURCED" in prompts[1]
+
+
+def test_main_fixes_artifact_without_second_run(tmp_path, monkeypatch, capsys):
+    brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
+    runs = []
+    validates = iter([(2, "[ERROR] TAG_UNSOURCED: Foo"), (0, "")])
+
+    def fake_run(**kw):
+        runs.append(kw["prompt"])
+        return "RESULT brief_01.md\nJSON: x | VALID"
+
+    monkeypatch.setattr(ri.agent, "run", fake_run)
+    monkeypatch.setattr(ri, "validate", lambda path: next(validates))
+    monkeypatch.setattr(ri, "run_fixers", lambda path: (0, "removed tag 'Foo'"))
+    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
+
+    assert ri.main(["--brief", brief]) == 0
+    assert len(runs) == 1
+    assert "VALIDATOR: ok" in capsys.readouterr().out
+
+
+def test_main_no_retry_fails_on_first_validation_error(tmp_path, monkeypatch):
+    brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
+    calls = []
+
+    def fake_run(**kw):
+        calls.append(1)
+        return "RESULT brief_01.md\nJSON: x | VALID"
+
+    monkeypatch.setattr(ri.agent, "run", fake_run)
+    monkeypatch.setattr(ri, "validate", lambda path: (2, "[ERROR] TAG_UNSOURCED: Foo"))
+    monkeypatch.setattr(ri, "run_fixers", lambda path: (2, ""))
+    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
+
+    assert ri.main(["--brief", brief, "--no-retry"]) == 2
+    assert len(calls) == 1
 
 
 def test_main_fails_on_agent_error(tmp_path, monkeypatch):
