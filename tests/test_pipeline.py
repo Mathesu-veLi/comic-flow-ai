@@ -10,7 +10,8 @@ from scripts import pipeline as pl
 
 def _args(**over):
     base = dict(source="", max_batches=0, jobs=2, no_vision=False, no_komga=True,
-                order=False, wiki_prefix="", retry=False, dry_run=False)
+                order=False, wiki_prefix="", no_wiki_fix=False, retry=False,
+                dry_run=False)
     base.update(over)
     return pl.argparse.Namespace(**base)
 
@@ -162,6 +163,45 @@ def test_summary_exit_code_reflects_attention():
     assert pipe.summary() == 0
     pipe.needs_attention.append("something")
     assert pipe.summary() == 2
+
+
+def test_intake_retries_retryable_download_errors_once(tmp_path):
+    pipe = pl.Pipeline(_args())
+    calls = []
+    outputs = [
+        (2, "[ERROR] a.cbr: o servidor devolveu uma página HTML\nDOWNLOAD_ID=dl1\n"),
+        (0, "[ OK] a.cbr\nDOWNLOAD_ID=dl1\n"),
+    ]
+
+    def router(name, *a, **k):
+        calls.append((name, a))
+        return outputs[len(calls) - 1]
+
+    pipe.cli = router
+    assert pipe.intake("http://x") is True
+    assert len(calls) == 2
+    assert pipe.download_id == "dl1"
+    assert pipe.needs_attention == []
+
+
+def test_intake_reports_non_retryable_and_retried_failures():
+    pipe = pl.Pipeline(_args())
+    outputs = [
+        (2, "[ERROR] a.cbr: arquivo vazio\n[ERROR] b.cbr: link do CDN não encontrado\n"),
+        (2, "[ERROR] a.cbr: arquivo vazio\n[ERROR] b.cbr: link do CDN não encontrado\n"),
+    ]
+    calls = []
+
+    def router(name, *a, **k):
+        calls.append(1)
+        return outputs[len(calls) - 1]
+
+    pipe.cli = router
+    assert pipe.intake("http://x") is True
+    assert len(calls) == 2
+    joined = "\n".join(pipe.needs_attention)
+    assert "a.cbr" in joined and "retried" in joined
+    assert "dead link" in joined
 
 
 def test_status_command_runs_preflight_and_queue(monkeypatch):

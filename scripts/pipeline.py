@@ -129,19 +129,40 @@ class Pipeline:
     # ---------------------------------------------------------------- intake ----
 
     def intake(self, source: str) -> bool:
-        log(f"[-->] downloading: {source}")
-        code, out = self.cli("download.sh", source, timeout=7200)
-        log(out.strip())
-        self.download_id = field(out, "DOWNLOAD_ID")
-        if code == 3:
-            question = field(out, "PERGUNTA")
-            log(f"[ERROR] the downloader needs an answer: {question}")
-            self.needs_attention.append(f"download: {question}")
-            return False
-        if code == 2:
+        from scripts.fixers import diagnose_download
+
+        rows: list[dict] = []
+        for attempt in (1, 2):
+            log(f"[-->] downloading: {source}" + ("" if attempt == 1 else " (retry)"))
+            code, out = self.cli("download.sh", source, timeout=7200)
+            log(out.strip())
+            self.download_id = field(out, "DOWNLOAD_ID") or self.download_id
+            if code == 3:
+                question = field(out, "PERGUNTA")
+                log(f"[ERROR] the downloader needs an answer: {question}")
+                self.needs_attention.append(f"download: {question}")
+                return False
+            if code != 2:
+                return True
+            rows = diagnose_download(out)
+            for row in rows:
+                log(f"[-->] download error: {row['file']}: {row['reason']} "
+                    f"→ {row['action']}")
+            if attempt == 1 and any(r["retry"] for r in rows):
+                continue
+            break
+
+        if not rows:
             for line in lines_with(out, "[ERROR]"):
                 self.needs_attention.append(f"download: {line}")
-            log("[WARN] some downloads failed — the finished ones continue")
+        for row in rows:
+            if row["retry"]:
+                self.needs_attention.append(
+                    f"download (retried, still failing): {row['file']} — {row['reason']}")
+            else:
+                self.needs_attention.append(
+                    f"download: {row['file']} — {row['reason']} → {row['action']}")
+        log("[WARN] some downloads failed — the finished ones continue")
         return True
 
     # ------------------------------------------------------------- series info ----
