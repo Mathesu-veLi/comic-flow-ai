@@ -204,6 +204,80 @@ def test_intake_reports_non_retryable_and_retried_failures():
     assert "dead link" in joined
 
 
+def test_guess_wiki_prefix_uses_cli_and_respects_flags():
+    pipe = pl.Pipeline(_args())
+    seen = []
+
+    def fake_cli(name, *a, **k):
+        seen.append(name)
+        return 0, "PREFIX=Batman_Vol_1_\n"
+
+    pipe.cli = fake_cli
+    assert pipe.guess_wiki_prefix("Batman") == "Batman_Vol_1_"
+    assert seen == ["wiki_prefix.sh"]
+
+    pipe2 = pl.Pipeline(_args(wiki_prefix="X_"))
+    pipe2.cli = lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call"))
+    assert pipe2.guess_wiki_prefix("Batman") == ""
+
+    pipe3 = pl.Pipeline(_args(no_wiki_fix=True))
+    pipe3.cli = lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call"))
+    assert pipe3.guess_wiki_prefix("Batman") == ""
+
+
+def test_convert_runs_fixers_and_retries_when_blocked():
+    pipe = pl.Pipeline(_args())
+    calls = []
+
+    def router(name, *a, **k):
+        calls.append((name, a))
+        if name == "convert_batch.sh":
+            n = sum(1 for c in calls if c[0] == "convert_batch.sh")
+            if n == 1:
+                return 2, "BLOCKED: validation failed — nothing converted.\n"
+            return 0, "OK     1.0s a.cbr OK: /lib/a.cbz\nCONVERTED=1 SKIPPED=0 FAILED=0\n"
+        return 0, "FIX  a.json: removed tag 'Crise'\n"
+
+    pipe.cli = router
+    out = pipe.convert(["/cache/a.json"])
+    names = [c[0] for c in calls]
+    assert names.count("convert_batch.sh") == 2
+    assert "fixers.sh" in names
+    assert "CONVERTED=1" in out
+
+
+def test_run_batch_reruns_prepare_with_guessed_prefix(tmp_path):
+    lote = tmp_path / "lote"
+    lote.mkdir()
+    brief = lote / "brief_01.md"
+    brief.write_text("JSON_PATH: /nope.json\n", encoding="utf-8")
+    manifest = lote / "manifest.json"
+    manifest.write_text(json.dumps({"id": "1", "dir": str(lote), "files": []}),
+                        encoding="utf-8")
+    calls = []
+
+    def router(name, *a, **k):
+        calls.append((name, list(a)))
+        if name == "research_cache.sh":
+            return 0, '{"series": "Batman"}'
+        if name == "prepare_batch.sh":
+            n = sum(1 for c in calls if c[0] == "prepare_batch.sh")
+            if n == 1:
+                return 0, f"wiki=FAIL\nMANIFEST={manifest}\n"
+            return 0, f"wiki=ok\nMANIFEST={manifest}\n"
+        if name == "wiki_prefix.sh":
+            return 0, "PREFIX=Batman_Vol_1_\n"
+        return 0, ""
+
+    pipe = pl.Pipeline(_args(no_wiki_fix=False))
+    pipe.vision = "none"
+    pipe.cli = router
+    pipe.run_batch("Batman", [str(tmp_path / "a.cbr")])
+    prepares = [a for n, a in calls if n == "prepare_batch.sh"]
+    assert len(prepares) == 2
+    assert "--wiki-prefix" in prepares[1] and "Batman_Vol_1_" in prepares[1]
+
+
 def test_status_command_runs_preflight_and_queue(monkeypatch):
     seen = []
 

@@ -181,6 +181,19 @@ class Pipeline:
             return False
         return True
 
+    def guess_wiki_prefix(self, series: str) -> str:
+        """Every wiki column failed: find the Fandom prefix once and retry."""
+        if not series or self.args.wiki_prefix or self.args.no_wiki_fix:
+            return ""
+        log(f"[-->] no usable wikitext for {series!r} — looking up the Fandom prefix")
+        code, out = self.cli("wiki_prefix.sh", series, timeout=600)
+        prefix = field(out, "PREFIX")
+        if code != 0 or not prefix:
+            log("[WARN] no Fandom prefix found — researchers will use websearch")
+            return ""
+        log(f"[ OK] wiki prefix: {prefix} — re-running prepare")
+        return prefix
+
     # ----------------------------------------------------------------- batch ----
 
     def next_batch(self) -> tuple[str, list[str]]:
@@ -240,8 +253,15 @@ class Pipeline:
         t0 = time.time()
         code, out = self.cli("prepare_batch.sh", *prepare_args, timeout=3600)
         log(out.strip())
-        t_prepare = time.time() - t0
         manifest = field(out, "MANIFEST")
+        if code in (0, 2) and manifest and not re.search(r"\bwiki=ok\b", out):
+            prefix = self.guess_wiki_prefix(series)
+            if prefix:
+                prepare_args += ["--wiki-prefix", prefix]
+                code, out = self.cli("prepare_batch.sh", *prepare_args, timeout=3600)
+                log(out.strip())
+                manifest = field(out, "MANIFEST") or manifest
+        t_prepare = time.time() - t0
         if code not in (0, 2) or not manifest:
             self.counts["errors"] += 1
             self.needs_attention.append(f"prepare_batch failed (exit {code})")
@@ -278,8 +298,7 @@ class Pipeline:
 
         t0 = time.time()
         if jsons:
-            code, out = self.cli("convert_batch.sh", *jsons, "--jobs", "2", timeout=3600)
-            log(out.strip())
+            out = self.convert(jsons)
             for line in out.splitlines():
                 if line.startswith("OK"):
                     self.counts["converted"] += 1
@@ -288,6 +307,8 @@ class Pipeline:
                 elif line.startswith("FAIL"):
                     self.counts["errors"] += 1
                     self.needs_attention.append(f"convert: {line}")
+                elif line.strip().startswith("[WARN]"):
+                    self.needs_attention.append(f"validator warning: {line.strip()}")
             self.converted.extend(self.destinations(out))
         else:
             log("[WARN] no valid research artifact in this batch — nothing to convert")
@@ -310,6 +331,21 @@ class Pipeline:
             manifest = json.load(fh)
         return [e["brief"] for e in manifest.get("files", [])
                 if e.get("status") == "READY" and e.get("brief")]
+
+    def convert(self, jsons: list[str]) -> str:
+        """Validate+convert; on a validation block run the fixers and retry once."""
+        for attempt in (1, 2):
+            code, out = self.cli("convert_batch.sh", *jsons, "--jobs", "2", timeout=3600)
+            log(out.strip())
+            if attempt == 1 and "BLOCKED: validation failed" in out:
+                log("[-->] validation blocked the convert — running fixers on the batch")
+                for path in jsons:
+                    fcode, fout = self.cli("fixers.sh", path)
+                    for line in fout.splitlines():
+                        log(line)
+                continue
+            return out
+        return out
 
     def research(self, briefs: list[str], cover_mode: str) -> dict[str, tuple[str, bool]]:
         """Run the researcher on each brief (parallel); brief -> (json_path, ok)."""
@@ -437,6 +473,8 @@ def main(argv: list[str]) -> int:
                         help="ask about the reading order after converting")
     parser.add_argument("--wiki-prefix", default="",
                         help="Fandom page prefix, e.g. Batman_Vol_1_")
+    parser.add_argument("--no-wiki-fix", action="store_true",
+                        help="never look up the Fandom prefix automatically")
     parser.add_argument("--retry", action="store_true",
                         help="ignore the failure block on queue.sh next")
     parser.add_argument("--dry-run", action="store_true")
