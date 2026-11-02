@@ -15,7 +15,7 @@ Rules this exists for:
 - Internal archive paths contain spaces — NEVER pipe `7z l`/`unrar lb`
   output through `awk '{print $NF}'`. Names are passed to the extractor as
   list arguments, never split on whitespace.
-- Default output dir is /tmp/opencode/paginas (recreated on demand).
+- Default output dir is /tmp/dc-comics-ai/paginas (recreated on demand).
 
 Page numbering is 1-based over the sorted image list (same order used by
 extract_cover.py). `last` (or -1) is the final page.
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config # noqa: F401  (ensures project-relative constants/venv sanity)
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
-DEFAULT_OUT_DIR = "/tmp/opencode/paginas"
+DEFAULT_OUT_DIR = "/tmp/dc-comics-ai/paginas"
 
 
 def _is_zip_file(path: str) -> bool:

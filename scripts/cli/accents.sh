@@ -32,8 +32,8 @@ ARGS = sys.argv[2:]
 
 LIBRARY = os.path.realpath(config.LIBRARY_DIR)
 REPORT_TAGS = ["Title", "Summary", "Series", "Characters", "Tags", "Writer"]
-DRY_TSV = "/tmp/opencode/acentos-dry-run.tsv"
-POUP_TSV = "/tmp/opencode/acentos-poupados.tsv"
+DRY_TSV = "/tmp/dc-comics-ai/acentos-dry-run.tsv"
+POUP_TSV = "/tmp/dc-comics-ai/acentos-poupados.tsv"
 HUNSPELL_DIC = "/usr/share/hunspell/pt_BR.dic"
 
 REGRA2 = {"esta", "ha", "so"}
@@ -247,11 +247,11 @@ def baseline(cbzs):
     log(f"valores com espaço nas bordas: {n_ws}")
     log(f"valores com entidade XML fora do escape simples: {n_ent}")
     log(f"valores fora de NFC:     {n_nfc}")
-    os.makedirs("/tmp/opencode", exist_ok=True)
-    with open("/tmp/opencode/acentos-series.txt", "w", encoding="utf-8") as fh:
+    os.makedirs("/tmp/dc-comics-ai", exist_ok=True)
+    with open("/tmp/dc-comics-ai/acentos-series.txt", "w", encoding="utf-8") as fh:
         for s in sorted(series_set):
             fh.write(s + "\n")
-    log("[ OK] Series distintas -> /tmp/opencode/acentos-series.txt")
+    log("[ OK] Series distintas -> /tmp/dc-comics-ai/acentos-series.txt")
     sys.exit(0 if n_err == 0 else 2)
 
 

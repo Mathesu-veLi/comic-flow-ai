@@ -41,7 +41,7 @@ import argparse
 import os
 import sys
 
-DEFAULT_OUT_DIR = "/tmp/opencode/marcas"
+DEFAULT_OUT_DIR = "/tmp/dc-comics-ai/marcas"
 
 COLORS = {
     "red": (220, 30, 30),
@@ -293,7 +293,7 @@ def main():
     p2.add_argument("image", nargs="+", help="Source images")
     p2.add_argument("--labels", required=True, help="Comma-separated labels, one per image")
     p2.add_argument("--colors", default="", help="Comma-separated colors, one per image")
-    p2.add_argument("--out", default="", help="Output file (default /tmp/opencode/marcas/montagem.png)")
+    p2.add_argument("--out", default="", help="Output file (default /tmp/dc-comics-ai/marcas/montagem.png)")
     p2.add_argument("--crop", action="append", help="Crop spec [índice:]lado:fração REMOVE that band (repeatable)")
     p2.add_argument("--range", action="append", help="Crop spec [índice:]lado:fração KEEP that band (repeatable)")
     p2.set_defaults(func=cmd_montage)

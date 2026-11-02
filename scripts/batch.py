@@ -12,7 +12,7 @@ Usage:
     python3 scripts/batch.py convert <slug>.json... [--jobs 2]
     python3 scripts/batch.py extract [--dry-run]
 
-All state of a batch lives in /tmp/opencode/lotes/<id>/ (manifest.json, briefs,
+All state of a batch lives in /tmp/dc-comics-ai/lotes/<id>/ (manifest.json, briefs,
 montages, wikitext cheat sheets). Exit codes: 0 ok · 1 error/blocked · 2 partial.
 """
 
@@ -33,7 +33,7 @@ sys.path.insert(0, ROOT)
 
 from scripts import config_compat # noqa: E402
 
-LOTES_DIR = "/tmp/opencode/lotes"
+LOTES_DIR = "/tmp/dc-comics-ai/lotes"
 FANDOM_API = "https://dc.fandom.com/api.php"
 UA = "dc-comics-ai/1.0"
 COLORS = ["red", "blue", "green", "orange", "purple", "cyan", "magenta", "yellow"]
