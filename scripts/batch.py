@@ -312,8 +312,9 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
         f"COVER_SIDECAR: {sc_path}",
     ]
     if not e["sidecar"]:
-        lines.append("COVER_SIDECAR_STATE: ainda não escrito — @cover-reader anexa a seção "
-                     "`## Cover sidecar` a este packet antes de você começar")
+        lines.append("COVER_SIDECAR_STATE: ainda não escrito — o leitor de capas "
+                     "(`read_covers.py`) anexa a seção `## Cover sidecar` a este packet "
+                     "antes de você começar")
     lang = e.get("language") or {}
     if lang:
         payload = {
@@ -344,7 +345,7 @@ def _write_brief(lote_dir: str, e: dict, series_info: dict | None = None) -> str
         lines += ["```json", json.dumps(series_info, indent=2, ensure_ascii=False), "```"]
     else:
         lines.append("MISSING — rode `./scripts/cli/research_cache.sh list` e relate; "
-                     "a pesquisa de nível de série é do orchestrator.")
+                     "a pesquisa de nível de série é do pipeline (`series_info.sh`).")
     wiki = e.get("wiki")
     lines += ["", "## WIKITEXT_SHEET (inline)"]
     if wiki:

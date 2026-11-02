@@ -482,7 +482,7 @@ def cmd_approve(args) -> int:
     fracas = [i for i in ids if grafo.FONTE_FRACA in json.dumps(dados["unidades"][i].get("fonte", ""), ensure_ascii=False)]
     if fracas and not args.force:
         print(f"ERRO: sem fonte verificável (só '{grafo.FONTE_FRACA}'): {', '.join(fracas)}. "
-              "Peça pesquisa ao @order-planner ou use --force.", file=sys.stderr)
+              "Peça pesquisa ao plan_order.sh ou use --force.", file=sys.stderr)
         return 1
     grupos = set()
     for uid in ids:
