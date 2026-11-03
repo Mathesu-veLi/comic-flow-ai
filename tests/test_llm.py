@@ -176,6 +176,18 @@ def test_tools_refuse_config_py(tmp_path):
         tools_mod.execute("write", {"path": "/tmp/x/config.py", "content": "x"})
 
 
+def test_tools_refuse_dotenv_but_allow_example(tmp_path):
+    with pytest.raises(tools_mod.ToolError, match="denied"):
+        tools_mod.execute("read", {"path": "/project/.env"})
+    with pytest.raises(tools_mod.ToolError, match="denied"):
+        tools_mod.execute("bash", {"command": "cat .env"})
+    with pytest.raises(tools_mod.ToolError, match="denied"):
+        tools_mod.execute("write", {"path": "/project/.env", "content": "x"})
+    example = tmp_path / ".env.example"
+    example.write_text("LLM_MODEL=x\n", encoding="utf-8")
+    assert "LLM_MODEL" in tools_mod.execute("read", {"path": str(example)})
+
+
 def test_tools_write_then_read(tmp_path):
     path = str(tmp_path / "sub" / "artifact.json")
     out = tools_mod.execute("write", {"path": path, "content": '{"ok": true}'})

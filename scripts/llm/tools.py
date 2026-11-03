@@ -29,7 +29,7 @@ if ROOT not in sys.path:
 MAX_OUTPUT = 12_000          # characters returned to the model per tool call
 BASH_TIMEOUT = 600           # seconds
 
-DENY_RE = re.compile(r"(^|[/\s])config\.py\b")
+DENY_RE = re.compile(r"(^|[/\s])(config\.py|\.env)\b(?!\.example)")
 
 SCHEMAS = [
     {
@@ -143,7 +143,7 @@ def _truncate(text: str) -> str:
 
 def _run_bash(command: str) -> str:
     if DENY_RE.search(command):
-        raise ToolError("access denied: config.py must never be named in a command")
+        raise ToolError("access denied: config.py and .env must never be named in a command")
     try:
         proc = subprocess.run(
             command,
