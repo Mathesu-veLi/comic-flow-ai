@@ -54,14 +54,9 @@ def test_issue_number_from_filename():
     assert batch._page_number("079") == "79" and batch._page_number("0.5") == "0.5"
 
 
-def test_image_flag_shapes():
-    f = vision_check._image_flag
-    assert f({"capabilities": {"input": {"image": True}}}) is True
-    assert f({"capabilities": {"input": {"text": True, "image": False}}}) is False
-    assert f({"capabilities": {"input": ["text", "image"]}}) is True
-    assert f({"modalities": {"input": ["text"]}}) is False
-    assert f({"capabilities": {"attachment": True}}) is True
-    assert f({"id": "x"}) is None
+def test_vision_check_disables_vision_when_model_is_none():
+    assert vision_check.check("", refresh=True) == ("none", "settings")
+    assert vision_check.check("none", refresh=True) == ("none", "settings")
 
 
 def test_sidecars_flag_badge_mismatch_and_drop_invalid_gtin(tmp_path, fake_config, capsys):
