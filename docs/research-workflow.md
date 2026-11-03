@@ -1,8 +1,9 @@
 # Research Workflow
 
-This document defines the step-by-step research protocol the `@issue-researcher` agent
-follows for every file (cover reading is done by `@cover-reader`; field rules live in
-`.opencode/skills/issue-research/SKILL.md`). Each file is researched individually — never
+This document defines the step-by-step research protocol the issue researcher
+(`scripts/research_issue.py`, prompt `prompts/issue-research.txt`) follows for every file
+(cover reading is done by `scripts/read_covers.py`, prompt `prompts/cover-reading.txt`; field
+rules live in `prompts/issue-research.txt`). Each file is researched individually — never
 copy fields from one file to another in the same batch.
 
 ---
@@ -13,7 +14,7 @@ Before any web research, the agent has these inputs:
 
 1. **The raw filename** — often contains series name, issue number, and year.
 2. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json`), when present — written
-   by @cover-reader via `write_sidecars.sh` after its cover `read`. Fields: `badge`,
+   by the cover reader (`read_covers.py`) via `write_sidecars.sh` after its cover `read`. Fields: `badge`,
    `title`, `publisher`, `scan_group`, `barcode`, `is_cover`. **If the sidecar exists, use
    it — researchers never read images** (no image `read`, no OCR); the sidecar is the only
    cover input.
@@ -24,25 +25,25 @@ Before any web research, the agent has these inputs:
 
 ### Badge ↔ filename check
 
-Enforced by @cover-reader + `write_sidecars.sh`: badge ≠ the issue number in the filename →
+Enforced by the cover reader (`read_covers.py`) + `write_sidecars.sh`: badge ≠ the issue number in the filename →
 `MISMATCH` (wrong-issue cover, no sidecar) or `REEXTRACT` (ad/splash as first page), with a
 single fix retry; still wrong → the file leaves the batch with an ERROR. If you received a
 BRIEF for a file, its badge check already passed — never research or fill a JSON from a
 wrong-issue cover.
 
-### Reading a whole batch of covers (2–3 reads — @cover-reader, not you)
+### Reading a whole batch of covers (2–3 reads — the cover reader (`read_covers.py`), not you)
 
 `prepare_batch.sh` already extracted every cover, cut the top/bottom bands and stacked them
 into `montagem_top.jpg` / `montagem_bottom.jpg` (plus `montagem_barcode.jpg` for legitimate
-editions). @cover-reader does **2–3 `read`s for the batch** (one image per message, labels
+editions). the cover reader (`read_covers.py`) does **2–3 `read`s for the batch** (one image per message, labels
 verified against `MONTAGE_LABELS`) and writes the sidecars — the full procedure lives in
-`.opencode/skills/cover-reading/SKILL.md`, which is authoritative. Researchers never touch
+`prompts/cover-reading.txt` / `scripts/read_covers.py`, which is authoritative. Researchers never touch
 this step.
 
 **Stale-image recovery (seen in batches 089–098 and 099–108, up to 4 of 10 reads wasted):**
 a `read` can return an *earlier* image instead of the requested one — wrong content, wrong
 dimensions; detection = label/border mismatch. Filename rotation alone does **not** fix it.
-@cover-reader's recipe, **max 2 retries**: re-run `prepare_batch.sh <same files> --id
+`read_covers.py`'s fallback, **max 1 retry**: re-run `prepare_batch.sh <same files> --id
 <new-id>` (fresh directory, fresh pixels) → `read` once; still stale → stop and report the
 gap. Never burn more reads on the same montage.
 
@@ -58,7 +59,7 @@ instead.
 Last resort only — the `issue-research` skill owns the full rule: run
 `cover_lookup.sh preflight` once; if `"any": false`, never call it. Never use the `raw_ocr`
 field — OCR is banned for every agent (`tesseract`, `raw_ocr`, CLI text extraction); covers
-are seen natively by @cover-reader, never by you.
+are seen natively by the cover reader (`read_covers.py`), never by you.
 
 | `confidence` | Action |
 |---|---|
@@ -79,7 +80,7 @@ are seen natively by @cover-reader, never by you.
   `DC Comics` ⇒ *suspected* scan (confirm on the cover — a legitimate US edition is also
   DC Comics). Scans are also exempt from the collection line in `summary` (Step 3).
 - **The visual cover research is still mandatory for a scan** — the cover `read` done by
-  @cover-reader (badge, printed series logo, banner/title, credits, into the sidecar) is
+  the cover reader (`read_covers.py`) (badge, printed series logo, banner/title, credits, into the sidecar) is
   what identifies the correct series and issue title. Being a scan only means Step 5
   (GTIN/barcode) is skipped.
 
@@ -240,7 +241,7 @@ translation.**
 
 Sources for `title` (in order of preference):
 1. **Cover meta sidecar** (`config.CACHE_COVERS/<slug>.meta.json` → `title`), written by
-   @cover-reader. **Sanity-check it first:** sidecar `title` sometimes holds a cover
+   the cover reader (`read_covers.py`). **Sanity-check it first:** sidecar `title` sometimes holds a cover
    *blurb* (e.g. `A bala que destruiu a vida de Dick Grayson!`) or an off-by-one story part
    (batch 1 found `005` saying "Parte 1" and `006` saying "Parte 2" when the covers actually
    read **Parte 2** / **Parte 5**). A story title band reads like `<Story Arc> Parte <N>`;
@@ -393,8 +394,8 @@ barras") and move on. Only a **legitimate retail edition** (a publisher accepted
 locale pack for that market) is worth researching, because there the EAN/ISBN identifies
 your actual product.
 
-**Barcode reads belong to @cover-reader:** `prepare_batch.sh` builds one
-`montagem_barcode.jpg` per batch (legitimate editions only), @cover-reader reads it once and
+**Barcode reads belong to the cover reader (`read_covers.py`):** `prepare_batch.sh` builds one
+`montagem_barcode.jpg` per batch (legitimate editions only), the cover reader (`read_covers.py`) reads it once and
 the digits land in each file's cover sidecar. Researchers never read images. When a sidecar
 barcode is missing or fails the check digit: try one web source, then leave `""`. Do not
 spend more effort chasing digits.
@@ -408,7 +409,7 @@ spend more effort chasing digits.
 
 **Where to get it, in order:**
 
-1. **The cover sidecar (preferred, no web needed).** @cover-reader read the barcode off
+1. **The cover sidecar (preferred, no web needed).** the cover reader (`read_covers.py`) read the barcode off
    this edition's own back cover — those digits identify **this exact edition**, no web
    confirmation required. A 10-digit ISBN-10 in the sidecar converts to ISBN-13 before
    filling.
@@ -549,7 +550,7 @@ Before calling `research.py validate`, verify:
 - [ ] At least one URL in `sources`
 - [ ] `metadata.nucleus` and `metadata.character` match the folder structure rules
 
-After batch validation passes, the **orchestrator** converts the batch with
+After batch validation passes, the **pipeline** (`pipeline.py`) converts the batch with
 `convert_batch.sh` (which runs, per file, the equivalent of):
 
 ```bash
@@ -558,7 +559,7 @@ After batch validation passes, the **orchestrator** converts the batch with
 
 `ERRO: Já processado` means the CBZ already exists — skip and continue. Any other converter
 failure is a batch error to report; do not leave a validated JSON unconverted unless
-conversion itself failed. The orchestrator only verifies CBZs, deletes raws, and triggers
+conversion itself failed. The pipeline only verifies CBZs, deletes raws, and triggers
 `komga_scan.sh` after all batches return.
 
 ---

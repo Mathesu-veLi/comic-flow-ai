@@ -1,7 +1,7 @@
 # scripts/cli — Reusable pipeline scripts
 
-Pre-built scripts that agents and subagents call with arguments.
-These replace ad-hoc scripts created per session, keeping token usage low
+Pre-built scripts the pipeline calls (and you can call by hand).
+They replace ad-hoc scripts created per session, keeping token usage low
 and ensuring consistent behavior across all invocations.
 
 All scripts must be run from the **project root** (`~/dc-comics-ai/`).
@@ -14,43 +14,51 @@ All scripts must be run from the **project root** (`~/dc-comics-ai/`).
 source scripts/cli/setup_venv.sh
 ```
 
-Run once at the start of each agent session. Safe to call repeatedly.
+Run once before the first pipeline run. Safe to call repeatedly.
 
 ---
 
-## Batch pipeline (orchestrator + subagents — one script call per step)
+## Batch pipeline (one script call per step)
 
 | Script | Purpose |
 |--------|---------|
+| `pipeline.sh process [--source URL] [--max-batches N] [--jobs 3] [--no-vision] [--no-komga] [--order] [--wiki-prefix P] [--retry] [--dry-run]` · `pipeline.sh status` | **Whole queue, no agent in the loop.** Vision preflight, queue status, optional download (`--source`), then per batch: `series_info` → `prepare_batch.sh` (with automatic Fandom-prefix recovery when every wiki column fails) → `read_covers.sh` → `research_issue.sh` in parallel → `convert_batch.sh` (fixers + one retry when validation blocks). Afterwards `clean_input.sh`, the `series.json`/folder/Komga audits, optional reading order, gaps/duplicates audits and the session summary. Exit 2 = items needing attention. |
+| `read_covers.sh <manifest.json> [--model M] [--no-fallback]` | **Vision cover reading.** Sends the batch montages to the configured vision model, merges `covers.json`, runs `write_sidecars.sh`; one re-prepare/read retry per `MISMATCH`/`REEXTRACT`/`MISSING`. Exit 3 = vision unavailable (continue with `COVER_MODE=none`). |
+| `research_issue.sh --brief <brief_NN.md> [--cover-mode sidecar|none] [--language tag] [--no-retry]` | **One issue artifact.** Runs the LLM agent over the brief with `read`/`write`/`edit`/`bash`/`websearch`/`webfetch`, validates, runs `fixers.sh`, retries once with the validator findings. Prints the RESULT block and `VALIDATOR: ok|fail`. |
+| `series_info.sh "<series>" [--language tag]` | Researches the stable series fields once (`nucleus`, `character`, `series`, `publisher`, `status`, `volume`, `year_end`) and stores them in `research_cache.sh`. |
+| `wiki_prefix.sh "<series>"` | Finds the Fandom page prefix (`PREFIX=…`) used when `prepare_batch.sh` reports `wiki=FAIL`. |
+| `fixers.sh <research.json> [--dry-run] [--json]` · `fixers.sh --diagnose-download <logfile\|->` | Deterministic repairs: removes offending tags (`TAG_UNSOURCED`, `TAG_ARC_*`, `TAG_ERA`, `TAG_TITLE_ECHO`) and re-validates; diagnoses `download.sh` `[ERROR]` lines (retry / dead link / install / config). |
+| `plan_order.sh --cbz <cbz>… --proposal <path> [--targets t1,t2]` · `--mode backfill\|extend --track <id> --until <unit>\|--from <unit>` | Reading-order planner: writes a proposal JSON and a RESULT block; never applies anything. |
+| `fetch.sh <url>` | Fetch a URL as readable text (`scripts/web.py`). |
 | `extract_batch.sh [--dry-run]` | **Step 0 of a batch (also automatic).** Expands every zip-batch: a `.zip` whose non-junk members are all convertible raws (`.cbr/.cbz/.rar/.pdf/.zip`) → extracted into `input/<stem>/` and deleted after a verified extraction. Zips of images and mixed zips are left untouched. Exit 1 = some zip errored. |
-| `prepare_batch.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--no-montage] [--language <tag>]` | **Orchestrator, step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, Tesseract edition-language detection (`--language` overrides it), one brief per file. Prints `MANIFEST=`, a per-file table, `LOW_CONFIDENCE` lines, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/opencode/lotes/<id>/`. Exit 2 = some files `ERROR`. Detection needs the `eng+por+deu` Tesseract packs. |
+| `prepare_batch.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--no-montage] [--language <tag>]` | **Step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, Tesseract edition-language detection (`--language` overrides it), one brief per file. Prints `MANIFEST=`, a per-file table, `LOW_CONFIDENCE` lines, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/dc-comics-ai/lotes/<id>/`. Exit 2 = some files `ERROR`. Detection needs the `eng+por+deu` Tesseract packs. |
 | `wikitext_summary.sh --prefix P N… [--title N=Title] [--out DIR]` | The wikitext step alone: readable per-issue cheat sheets (`StoryTitle1`, `Synopsis1` present/empty + text, credits, cover date, `Event`, parsed `Appearing1`). |
-| `write_sidecars.sh <manifest.json> <covers.json>` | **@cover-reader.** Validates the covers it transcribed (badge vs filename number, GTIN check digit, no barcode on scans) and writes `CACHE_COVERS/<slug>.meta.json`. Prints `OK` / `MISMATCH` / `REEXTRACT` / `MISSING` per file. |
-| `convert_batch.sh <slug>.json… [--jobs 2]` | **Orchestrator, last step.** `validate_json.sh` over exactly the batch (incl. cross-file consistency) → blocks on any error → converts in parallel (`--jobs 1` = serial). Prints `OK`/`SKIP`/`FAIL` per file and `TIMING:`. |
-| `download.sh <source> [--series N] [--volume YYYY] [--dry-run] [--redo] [--ids 1-12,15] [--dir /folder] [--verbose]` | **Orchestrator, Intake.** Downloads comics from a forum page `.html` / topic URL (MediaFire, Mega, 4shared) or a TeraBox share into `INPUT_DIR`, named `<Series> #NNN (<Year>)`; skips what is in `input/` or in the same-volume library folder; resumes on re-run. One line per file, then `DOWNLOAD_ID=<id>` and `RESUMO:`. Exit 2 = failures, 3 = `PERGUNTA:` needs an answer. Needs `megatools`/`aria2` for Mega/TeraBox. See `docs/download.md`. |
-| `queue.sh status [--download-only <id>]\|next [--n 10] [--retry] [--download-only <id>]\|error "<file>" "<reason>"\|time <batch> <phase> <s>\|history\|clear-errors` | **Orchestrator, start of each batch.** Resumable queue of `input/`; phase of each file is derived from disk. `next` picks the group furthest along (then the biggest), ≤10 files by issue number. Failures (`queue_errors.json`) block a file after 2 tries; `batches.jsonl` feeds `history` (median seconds per phase). Legacy `fila_erros.json` / `lotes.jsonl` are still read until the English file exists. |
+| `write_sidecars.sh <manifest.json> <covers.json>` | **Called by `read_covers.sh`.** Validates the covers it transcribed (badge vs filename number, GTIN check digit, no barcode on scans) and writes `CACHE_COVERS/<slug>.meta.json`. Prints `OK` / `MISMATCH` / `REEXTRACT` / `MISSING` per file. |
+| `convert_batch.sh <slug>.json… [--jobs 2]` | **Last step.** `validate_json.sh` over exactly the batch (incl. cross-file consistency) → blocks on any error → converts in parallel (`--jobs 1` = serial). Prints `OK`/`SKIP`/`FAIL` per file and `TIMING:`. |
+| `download.sh <source> [--series N] [--volume YYYY] [--dry-run] [--redo] [--ids 1-12,15] [--dir /folder] [--verbose]` | **Intake (`pipeline.sh --source`).** Downloads comics from a forum page `.html` / topic URL (MediaFire, Mega, 4shared) or a TeraBox share into `INPUT_DIR`, named `<Series> #NNN (<Year>)`; skips what is in `input/` or in the same-volume library folder; resumes on re-run. One line per file, then `DOWNLOAD_ID=<id>` and `RESUMO:`. Exit 2 = failures, 3 = `PERGUNTA:` needs an answer. Needs `megatools`/`aria2` for Mega/TeraBox. See `docs/download.md`. |
+| `queue.sh status [--download-only <id>]\|next [--n 10] [--retry] [--download-only <id>]\|error "<file>" "<reason>"\|time <batch> <phase> <s>\|history\|clear-errors` | **Start of each batch.** Resumable queue of `input/`; phase of each file is derived from disk. `next` picks the group furthest along (then the biggest), ≤10 files by issue number. Failures (`queue_errors.json`) block a file after 2 tries; `batches.jsonl` feeds `history` (median seconds per phase). Legacy `fila_erros.json` / `lotes.jsonl` are still read until the English file exists. |
 | `audit_gaps.sh [--lib DIR] [--min 5] [--strict] \| --ignore "<relpath>" 29-31,34` | Read-only: holes in numbered runs, mixed/narrow number padding, odd numbers, folders without `series.json`, stray files. Informational. Accepted gaps are written to `ignored_gaps.json` (legacy `lacunas_ignoradas.json` is still read). |
 | `audit_duplicates.sh [--lib DIR] [--fast] [--dist 10] [--limit 40]` | Read-only: exact (sha256), same-number (`#01` vs `#001`) and cover look-alike (dHash) duplicates, with a keep-suggestion. Never deletes. |
-| `order.sh validate\|targets\|start "<target>"\|download "<target>"\|until <unit>\|generate\|sync-komga [--apply]\|new <cbz…>\|apply <proposal> [--dry-run]\|approve <id…>\|complete <target>\|gaps\|era\|coverage <character>` | Reading orders for characters and big events (`order/` tracks + cross-track checkpoints; disk = what you own). `start`/`download`/`until` expand prerequisites from other tracks in place; `generate` writes `index.html` (visual) + `.md`/`.cbl`; `sync-komga` publishes `Ordem · …` read lists; `new`/`apply`/`approve` are the **@order-planner** flow; `gaps`/`era`/`coverage` find what is untraced. See `docs/reading-order.md`. |
+| `order.sh validate\|targets\|start "<target>"\|download "<target>"\|until <unit>\|generate\|sync-komga [--apply]\|new <cbz…>\|apply <proposal> [--dry-run]\|approve <id…>\|complete <target>\|gaps\|era\|coverage <character>` | Reading orders for characters and big events (`order/` tracks + cross-track checkpoints; disk = what you own). `start`/`download`/`until` expand prerequisites from other tracks in place; `generate` writes `index.html` (visual) + `.md`/`.cbl`; `sync-komga` publishes `Ordem · …` read lists; `new`/`apply`/`approve` are the **`plan_order.sh`** flow; `gaps`/`era`/`coverage` find what is untraced. See `docs/reading-order.md`. |
 | `test.sh [-k expr]` | pytest regression suite (validator rules + helpers) on a fake config. |
-| `switch_model.sh [--permitir-pago] <provider/model> [agent…]` | Switch the agents' LLM in one place (free ids only by default) and re-check vision. |
+| `switch_model.sh [--permitir-pago] <provider/model> [text\|vision\|all]` | Switch `LLM_MODEL` / `LLM_VISION_MODEL` in `.env` (free ids only by default) and re-check vision. |
 
-The per-file scripts below remain available for manual runs and for the `@cover-reader` fallback.
+The per-file scripts below remain available for manual runs and for the cover-reading fallback.
 
 ## Research phase (per-file scripts)
 
 | Script | Purpose |
 |--------|---------|
-| `vision_check.sh` | **Orchestrator, once per session.** Does the agents' LLM accept images? Prints `VISION_MODE=native\|none\|unknown` (+ model, source); exit 0/2/3. `unknown` → `vision_check.sh probe-make` → `read` the image once → `vision_check.sh probe-verify <CODE>`. Result is cached 12 h per model (`--refresh` to bypass). The value is passed to every subagent as the first line of its prompt (`VISION_MODE=…`) — subagents never detect vision themselves. |
+| `vision_check.sh [--refresh] [--model M]` · `vision_check.sh probe-make` · `vision_check.sh probe-verify <CODE>` | **Once per pipeline run.** Does the configured vision model (`LLM_VISION_MODEL` in `.env`) accept images? Prints `VISION_MODE=native\|none\|unknown` (+ model, source); exit 0/2/3. `none` when `LLM_VISION_MODEL` is empty/`none`; `unknown` → `probe-make`, ask the model with `scripts.llm.client.vision`, then `probe-verify <CODE>`. Result cached 12 h per model (`--refresh` to bypass). |
 | `search.sh [-n N] "<query>"` | Web search for the research phase (Brave → Bing → Bing RSS, first engine with hits wins). Prints title / URL / snippet per hit; exit 2 = no results. |
-| `export_thinking.sh <ses_…> [--out FILE]` | Dump one opencode session's reasoning blocks, tool calls and per-step timing/token table to Markdown (`--latest` picks the newest session). Read-only SQLite access; use it to see where a slow subagent spent its time. |
+| `export_thinking.sh <transcript.jsonl> [--out FILE] [--full] [--no-tools]` | Dump one agent transcript (JSONL written by `scripts/llm/agent.py` under `<LOGS_DIR>/transcripts`) to Markdown; `--latest` picks the newest. Use it to see where a slow research run spent its time. |
 | `cover_lookup.sh preflight` | Check if any lookup strategy is available. Run ONCE per batch. If `"any": false`, skip all cover_lookup calls. |
 | `verify.sh <raw_file>` | Check if already processed. Exit 2 = skip. |
 | `extract_cover.sh <raw_file>` | Extract cover JPEG. Prints path or `ERRO:`. |
 | `extract_cover.sh --rename-ad <ad_name> <raw_file>` | Rename ad page and re-extract real cover. |
 | `extract_page.sh <raw_file> <page\|last>` | Extract ONE page (1-based, `last` = final page). Handles internal paths with spaces — never pipe `7z`/`unrar` output through `awk`. |
 | `extract_page.sh <raw_file> --info` | List the archive's images and count. |
-| `mark_image.sh <img> <label> [color] [--out DIR] [--range side:frac]` | Mark an image with a colored border + label → `/tmp/opencode/marcas/`. **Always `read` the marked copy** (the `read` tool can return the wrong image) and verify the border color. |
+| `mark_image.sh <img> <label> [color] [--out DIR] [--range side:frac]` | Mark an image with a colored border + label → `/tmp/dc-comics-ai/marcas/`. **Always `read` the marked copy** (the `read` tool can return the wrong image) and verify the border color. |
 | `mark_image.sh --montagem <img…> --labels L1,L2 [--colors c1,c2] [--crop bottom:0.12]` | Stack several pages into ONE image — barcode scans across a batch cost a single `read`. |
 | `cover_lookup.sh <cover_jpeg> [--scan-group]` | Reverse image search. Prints JSON. Skip if preflight said `"any": false`. |
 | `lookup_isbn.sh [--tsv\|--json FILE] <isbn>…` | Resolve an ISBN → title / author / years / publisher, via **exact ISBN search** on Estante Virtual (validated with the EAN-13 check digit). Read the barcode on the back cover, then confirm it here — never research from a transcribed or guessed ISBN. |
@@ -78,7 +86,7 @@ edition market's locale pack (`locales/<tag>.json`) plus the active taxonomy pac
 1. **`extract_page.sh` prints the real output path — capture stdout, never hardcode it.**
    The destination is `page_<internal_basename>` (e.g. `page_Nightwing (2016-) 009-003.jpg`, `page_page_03.jpg`),
    derived from the name **inside** the archive, and it is *the same path for every page of that file* — the file is
-   silently overwritten each call. Writing `cp /tmp/opencode/paginas/page_page_03.jpg …` from a hardcoded name
+   silently overwritten each call. Writing `cp /tmp/dc-comics-ai/paginas/page_page_03.jpg …` from a hardcoded name
    handed back a stale page from another issue (identical md5, wrong artwork). Correct pattern:
    `P=$(./scripts/cli/extract_page.sh <raw> 3 | tail -1); cp "$P" <dest>`, extract → copy immediately.
    `mtimes` on those files are the archive's internal dates — not a freshness signal.
@@ -92,23 +100,23 @@ edition market's locale pack (`locales/<tag>.json`) plus the active taxonomy pac
 3. **`read` can return the wrong image** (historically: two competing vision plugins and a SHA-256 byte cache, plus intermittent failures; the plugin was removed in favour of the model's native vision — see `vision_check.sh` — so re-measure how often this still happens before keeping every workaround below).
    Mitigate: ONE `read` per message; unique label + border color per image; verify the label **and** border colour
    before trusting the content; keep montages ≤ ~1400 px wide JPEG; on a suspected stale read, wait and retry with a
-   **newly written file name**. `describe_image` is denied for every agent (see `.opencode/skills/cover-reading/SKILL.md`).
+   **newly written file name**. the vision prompt lives in `prompts/cover-reading.txt`.
    Single-image mode writes `<LABEL>.png` (not `.jpg`) — downscale for the read by re-saving under a **different**
    filename (e.g. `<LABEL>.jpg`): that changes both the name and the bytes, which is what breaks a stale `read`
    (re-marking the same source to the same path/label can keep returning the old image).
 4. **The barcode montage is built by `prepare_batch.sh` — legitimate editions only.**
    A scan-group file is not a trackable product: the script marks it `barcode=-` (no barcode montage), so
-   @cover-reader reads no barcode and the researcher leaves `gtin: ""` with a note in `notes`
+   `read_covers.py` reads no barcode and the researcher leaves `gtin: ""` with a note in `notes`
    (fan-group scans often have no barcode at all — their own promo page sits on the last page).
    For a real retail edition the script stacks every back-cover/last-page candidate into ONE montage
-   (`montagem_barcode.jpg`), which @cover-reader reads once.
+   (`montagem_barcode.jpg`), which `read_covers.py` reads once.
 5. **Internal archive names can disagree with reality** (`…Anual #02 (2018)…` for an issue published Dec 2019).
    The internal name tells you *which* issue it is, not *when* it was published — dates come from fandom/`dcuguide`.
 6. **`validate_json.sh` accepts multiple paths in one call** — use `<json1> <json2> …` for the Phase D gate;
    `--batch <dir>` sweeps the whole cache, including unrelated legacy JSONs.
 
 
-**Batch pipeline (up to 10 files; the orchestrator's flow — authoritative detail in `.opencode/agents/orchestrator.md`):**
+**Batch pipeline (up to 10 files; `pipeline.sh process` sequences this):**
 ```
 Phase A — prepare + covers:
   # (prepare_batch.sh runs extract_batch.sh first: zip-batch → raws in input/<stem>/)
@@ -116,7 +124,7 @@ Phase A — prepare + covers:
   # skip-check, cover extraction, fandom wikitext sheets (parallel), montages
   # (montagem_top / montagem_bottom / montagem_barcode), one brief per file
   # prints: MANIFEST=… · READ_MONTAGES: … · per-file SKIP/ERROR
-  @cover-reader (ONE dispatch, MANIFEST=…)
+  read_covers.sh <MANIFEST> (once per batch)
   # reads the montages, writes covers.json → write_sidecars.sh
   # → CACHE_COVERS/<slug>.meta.json (badge, title, publisher, scan_group, barcode)
   # badge must match the filename issue; mismatch → MISMATCH/REEXTRACT handling
@@ -141,7 +149,7 @@ Phase B (once if all files share a series):
   #   year/month (cover date), title, credits,
   #   summary, characters, tags, storyarc, gtin, number
 
-Phase C (one file at a time, @issue-researcher):
+Phase C (one file at a time, research_issue.sh --brief <brief_NN.md>):
   # NO per-issue cache — never `research_cache.sh get/set <series> <number>`:
   # anything that can change inside a run must come from fresh research.
   # Credits are the classic trap (Asa Noturna 079-083 Bruno Redondo →
@@ -151,8 +159,8 @@ Phase C (one file at a time, @issue-researcher):
   #   config.CACHE_COVERS/<slug>.meta.json  — facts read off the cover (badge, scan group)
   #   CACHE_RESEARCH/<slug>.json   — the researched issue itself (resume point)
   create_json.sh --format <fmt>           → JSON path
-  # (research + fill fields per the issue-research skill)
-  validate_json.sh             → fix and re-run until pass
+  # (research + fill fields per prompts/issue-research.txt)
+  validate_json.sh             → research_issue.sh runs fixers.sh and retries once
 
 Phase D — convert_batch.sh <json1> <json2> …
   # batch validation first (per-file + --- consistência do lote ---; blocks on
@@ -165,20 +173,20 @@ Phase D — convert_batch.sh <json1> <json2> …
 
 | Script | Purpose |
 |--------|---------|
-| `resolve_target.sh <slug>.json` | Resolve library destination path (orchestrator logging). |
+| `resolve_target.sh <slug>.json` | Resolve library destination path (logging). |
 | `convert_cbz.sh <raw_file> <slug>.json` | Convert to CBZ and move to library. |
 | `verify_cbz.sh <cbz_path>` | Verify ComicInfo.xml inside the CBZ. |
 | `delete_raw.sh <raw_file>` | Delete a single raw file (only after `verify_cbz.sh` passes). |
 | `clean_input.sh [--dry-run]` | **Batch Phase 2**: verify every raw in INPUT_DIR against its CBZ, delete only verified ones. One venv pass. |
 | `komga_scan.sh` | Trigger Komga library rescan. |
 
-**Phase D (after `validate_json.sh <json1> <json2> …` exits 0 — no `[ERROR]` in the `consistência do lote` section):**
+**Phase D (after `validate_json.sh <json1> <json2> …` exits 0 — or `fixers.sh` repaired the batch):**
 ```
 convert_batch.sh <json1> <json2> …  → re-validates the batch, then converts in parallel; ERRO: Já processado = SKIP
 # (report Converted / Skipped / Convert errors in batch result)
 ```
 
-**Orchestrator Phase 2 (REQUIRED before session summary):**
+**End of session (pipeline runs this before the summary):**
 ```
 clean_input.sh           → preferred: batch verify CBZs + delete verified raws
 # (per-file fallback: verify_cbz.sh → delete_raw.sh when custom logging needed)
