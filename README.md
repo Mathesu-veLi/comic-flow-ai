@@ -7,12 +7,12 @@ Automation pipeline that organizes and enriches a DC Comics library, converting 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Komga](https://img.shields.io/badge/Komga-compatible-6f42c1)](https://komga.org/)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue)](https://www.python.org/)
-[![Agents](https://img.shields.io/badge/agents-OpenCode-111)](https://opencode.ai)
+[![LLM](https://img.shields.io/badge/LLM-OpenAI--compatible-111)](#llm-configuration)
 
 ### What it does
 
 - 🗂️ **Organizes by itself** — every edition lands in `Nucleus/Character/Series (YYYY-)`, no manual renaming
-- 🔎 **Researches with agents** — fandom, cover and barcode become a complete `ComicInfo.xml` in the library language
+- 🔎 **Researches with an LLM** — fandom, cover and barcode become a complete `ComicInfo.xml` in the library language
 - ⬇️ **Downloads from links** — MediaFire, Mega, 4shared and TeraBox, resumable and without duplicating what you already have
 - 🧭 **Reading orders** — per-character and per-event tracks, with prerequisites across tracks and Komga lists
 - 🩺 **Audits** — gaps, duplicates, `series.json` and automatic Komga rescans
@@ -38,18 +38,19 @@ Automation pipeline that organizes and enriches a DC Comics library, converting 
 ## How it works
 
 1. **You** drop raw files into `input/` — zip-batches (a `.zip` whose members are all raws) are expanded automatically to `input/<name>/` and deleted after a verified extraction
-2. **The orchestrator** scans the queue and processes batches of up to 10 files from the same group
-3. For each batch, **scripts do the mechanical work** and **subagents do only what needs judgement**:
+2. **The pipeline** (`./scripts/cli/pipeline.sh process`) scans the queue and processes batches of up to 10 files from the same group
+3. For each batch, **scripts do the mechanical work** and **LLM calls do only what needs judgement** (through any OpenAI-compatible endpoint configured in `.env`):
    - `prepare_batch.sh` — skips what was already processed, extracts the covers, fetches and parses the fandom wikitext (in parallel), builds the cover/barcode montages and generates one *brief* per file
-   - `@cover-reader` — **1 dispatch per batch**, vision only: 2–3 `read`s on the montages → `covers.json` → `write_sidecars.sh`
-   - `@issue-researcher` — **1 per file, 3 in parallel**: researches and fills the research artifact (`<slug>.json`) and validates it
-   - `convert_batch.sh` — validates the whole batch (blocks on any error) and converts in parallel (2 jobs) with `ComicInfo.xml`
-4. **The orchestrator** cleans `input/`, audits folders and `series.json`, and triggers the **Komga** rescan
+   - `research_issue.py` — **one per file, in parallel**: researches and fills the research artifact (`<slug>.json`), validates it, runs the deterministic fixers and retries once with the validator findings
+   - `read_covers.py` — **1 run per batch**, vision only: sends the montages to the vision model → `covers.json` → `write_sidecars.sh`, with one re-prepare retry per flagged cover
+   - `convert_batch.sh` — validates the whole batch (blocks on any error; a validation block triggers the fixers and one retry) and converts in parallel with `ComicInfo.xml`
+   - `fixers.py` / `wiki_prefix.py` / `queue.sh` / `clean_input.sh` — automatic repair of tag errors, wikitext prefix recovery, download retry and cleanup
+4. The pipeline cleans `input/`, audits folders and `series.json`, and triggers the **Komga** rescan
 
 ```
-orchestrator ─ prepare_batch.sh ─ series_info (cache) ─ @cover-reader ─┬─ @issue-researcher #1 ─┐
-                                                                        ├─ @issue-researcher #2 ─┼─ convert_batch.sh ─ clean_input ─ Komga
-                                                                        └─ @issue-researcher #3 ─┘
+pipeline ─ prepare_batch.sh ─ series_info ─ read_covers ─┬─ research_issue #1 ─┐
+                                                         ├─ research_issue #2 ─┼─ convert_batch.sh ─ clean_input ─ Komga
+                                                         └─ research_issue #3 ─┘
 ```
 
 ---
@@ -60,11 +61,18 @@ orchestrator ─ prepare_batch.sh ─ series_info (cache) ─ @cover-reader ─�
 ~/dc-comics-ai/
 ├── config.py                    ← local configuration (never commit)
 ├── config.example.py            ← configuration template
-├── opencode.json                ← OpenCode configuration (default_agent, build agent)
-├── prompts/
-│   └── build.txt                ← system prompt of the build agent
+├── .env.example                 ← LLM settings template (copy to .env; never commit)
+├── prompts/                     ← system prompts (issue research, covers, series info, order, wiki prefix)
 ├── scripts/
-│   ├── cli/                     ← .sh wrappers used by the agents (reference: scripts/cli/README.md)
+│   ├── cli/                     ← .sh wrappers (reference: scripts/cli/README.md)
+│   ├── llm/                     ← OpenAI-compatible LLM client, tools and agent loop
+│   ├── pipeline.py              ← queue pipeline without an agent (process / status)
+│   ├── read_covers.py           ← vision cover reading and sidecars
+│   ├── research_issue.py        ← research one issue + validate/fix/retry
+│   ├── series_info.py           ← cached series-level research
+│   ├── plan_order.py            ← reading-order proposals
+│   ├── wiki_prefix.py           ← Fandom prefix lookup (wikitext recovery)
+│   ├── fixers.py                ← deterministic tag fixers + download diagnosis
 │   ├── router.py                ← deterministic destination routing
 │   ├── research.py              ← research JSON management
 │   ├── series_registry.py       ← canonical series names and folders across languages
@@ -77,34 +85,22 @@ orchestrator ─ prepare_batch.sh ─ series_info (cache) ─ @cover-reader ─�
 │   ├── audit_gaps.py            ← missing issues, mixed padding, odd names
 │   ├── audit_duplicates.py      ← duplicates by bytes, by name and by cover
 │   ├── reading_order.py         ← reading orders (CLI); order_graph/disk/outputs/komga modules
-│   ├── switch_model.py          ← switches the agents' model in one place
+│   ├── switch_model.py          ← switches LLM_MODEL / LLM_VISION_MODEL in .env
 │   ├── cover_lookup.py          ← reverse image search
 │   ├── process_cbz.py           ← conversion pipeline
 │   └── trigger_komga_scan.py    ← triggers a Komga rescan
 ├── order/                       ← reading orders (local data, outside git): targets.json, tracks/, units/
 ├── docs/
 │   ├── comicinfo.md             ← ComicInfo.xml metadata reference
-│   ├── download.md              ← download by link: sources, hosts, state (for the agents)
+│   ├── download.md              ← download by link: sources, hosts, state
 │   ├── folder-structure.md      ← folder structure rules
 │   ├── reading-order.md         ← reading orders (characters and big events)
 │   ├── adding-a-language.md     ← contributor guide for a new language
-│   └── research-workflow.md     ← agent research protocol
+│   └── research-workflow.md     ← research protocol
 ├── tests/                       ← pytest (fake config; never touches the real library)
 ├── requirements.txt             ← runtime dependencies
 ├── requirements-dev.txt         ← test dependencies
-├── LICENSE                      ← MIT
-└── .opencode/
-    ├── agents/
-    │   ├── orchestrator.md      ← primary: queue, batch, cleanup
-    │   ├── cover-reader.md      ← vision subagent (1 per batch)
-    │   ├── issue-researcher.md  ← research subagent (1 per file)
-    │   ├── order-planner.md     ← reading-order subagent (1 per series, optional)
-    │   └── commit.md            ← commit agent (atomic history)
-    └── skills/
-        ├── comic-download/      ← download.sh failure diagnosis, loaded on demand by the orchestrator
-        ├── cover-reading/       ← loaded on demand by the cover-reader
-        ├── issue-research/      ← loaded on demand by the issue-researcher
-        └── order-research/      ← loaded on demand by the order-planner
+└── LICENSE                      ← MIT
 ```
 
 ```
@@ -134,6 +130,8 @@ git clone <repo> ~/dc-comics-ai
 cd ~/dc-comics-ai
 cp config.example.py config.py
 # Edit config.py with your paths and API keys
+cp .env.example .env
+# Edit .env with your LLM gateway URL, key and models (see LLM configuration below)
 ```
 
 `LIBRARY_LANGUAGE` is required and has no default: set it to the BCP 47 tag of the
@@ -170,37 +168,44 @@ Never commit that value.
 The agent creates and activates the venv automatically on the first run
 (`./scripts/cli/setup_venv.sh`).
 
-### 3. Vision (no plugin)
+### 3. LLM configuration
 
-The configured model (`opencode/mimo-v2.6-flash-free`) accepts images natively, so the
-agent uses OpenCode's own `read` tool — **no vision plugin is required**, and
-`describe_image` is denied in the agent permissions.
+The research and cover-reading steps call any **OpenAI-compatible** chat-completions
+endpoint (the default is the [Kilo gateway](https://ai-gateway.kilo.ai), using its
+`x-api-key` header). Credentials live in `.env` (gitignored; copy `.env.example`):
 
-At the start of every session the orchestrator runs:
+```bash
+LLM_BASE_URL=https://ai-gateway.kilo.ai/api/v1
+LLM_API_KEY=...
+LLM_AUTH_HEADER=x-api-key          # or "authorization" for Bearer <key>
+LLM_MODEL=kilo-auto/free           # text model (research, series info, orders)
+LLM_VISION_MODEL=nvidia/nemotron-3.5-super-vl:free   # cover reading; empty/none disables
+LLM_TIMEOUT=120
+LLM_MAX_RETRIES=4
+LLM_MAX_TOKENS=8192
+```
+
+Real environment variables override `.env`; `config.py` stays untouched (paths and library
+settings only). `.env` is chmod 600 when written by `switch_model.sh`.
+
+At the start of every pipeline run the vision check runs:
 
 ```bash
 ./scripts/cli/vision_check.sh
 ```
 
-The result (`VISION_MODE=native|none`) decides the batch flow: `native` → the
-orchestrator dispatches `@cover-reader` (the only agent that looks at images, via `read`);
-`none` → skips `@cover-reader` and the montages, and the researchers receive
-`COVER_MODE=none` (title comes from `StoryTitle1`, without cover borders). If the OpenCode
-catalogue cannot classify the model (`unknown`), the orchestrator runs a one-off test with
-a generated image (`probe-make` / `probe-verify`). The result is cached for 12 h in
-`.data/cache/vision.json`; `--refresh` forces a new check.
+The result (`VISION_MODE=native|none`) decides the batch flow: `native` → `read_covers.py`
+reads the montages and writes the cover sidecars; `none` → skips the montages and cover
+reading, and the researchers receive `COVER_MODE=none` (title comes from `StoryTitle1`,
+without cover borders). If the model has no cached result (`unknown`), the pipeline runs a
+one-off test with a generated image (`probe-make` / `probe-verify` via the vision model).
+The result is cached for 12 h in `.data/cache/vision.json`; `--refresh` forces a new check.
 
-**If you installed the plugin before** (`opencode plugin github:gitawego/opencode-vision --global`),
-remove `"github:gitawego/opencode-vision"` from the `plugin` array in
-`~/.config/opencode/opencode.json` and restart OpenCode.
-
-**Switching models (free only):** `./scripts/cli/switch_model.sh <provider/model> [agent ...]`
-updates `.opencode/agents/*.md` and `opencode.json` and revalidates vision. It only accepts
-`*-free` ids (OpenCode Zen) or `*:free` ids (OpenRouter); `--permitir-pago` forces another.
-Different models per agent are allowed (e.g. only the `cover-reader` needs vision).
-Suggested free fallbacks: `opencode/mimo-v2.5-free` (OpenCode Zen) and a `:free` model with
-vision on OpenRouter — confirm image support with `./scripts/cli/vision_check.sh` after
-switching.
+**Switching models (free only):**
+`./scripts/cli/switch_model.sh [--permitir-pago] <provider/model> [text|vision|all]`
+updates `LLM_MODEL` and/or `LLM_VISION_MODEL` in `.env` and revalidates vision. It only
+accepts `*-free` or `*:free` ids; `--permitir-pago` forces another. Different models for
+text and vision are allowed (e.g. only the vision model needs image input).
 
 ### 4. SerpApi (optional, but recommended)
 
@@ -217,15 +222,22 @@ mkdir -p /mnt/HDD/Document/comics/.data/{input,cache/{research,covers},logs}
 
 ## Usage
 
-### Via OpenCode (recommended)
+### Pipeline
 
 ```bash
 cd ~/dc-comics-ai
-opencode
+./scripts/cli/pipeline.sh process                 # process everything in input/
+./scripts/cli/pipeline.sh process --source <url>  # download from a link first, then process
+./scripts/cli/pipeline.sh process --max-batches 2 --jobs 3 --no-vision --no-komga
+./scripts/cli/pipeline.sh status                  # queue + vision status
 ```
 
-The `orchestrator` agent is the default. Start a session and it will scan `input/` and
-process the queue.
+The pipeline runs the whole queue without an interactive agent: per batch it ensures the
+series cache, runs `prepare_batch.sh`, `read_covers.py`, the issue researchers in parallel
+(`research_issue.py`), then `convert_batch.sh`; afterwards it cleans `input/`, audits
+folders/`series.json`, triggers the Komga scan and prints a session summary with
+`Items needing attention` (exit 2 when anything needs a human). Interrupting it is safe:
+the queue resumes from disk.
 
 ### Queue, audits and tests
 
@@ -236,16 +248,16 @@ The disk is the source of truth: nothing below keeps a parallel database.
 - `./scripts/cli/audit_duplicates.sh [--fast]` — same bytes, same number in the same series (`#01` × `#001`) or a similar cover (dHash); suggests which one to keep, **never deletes**. Heuristic: Brazilian edition (Panini/Abril/Eaglemoss) > `DC Comics`, then more pages, then larger file.
 - `pip install -r requirements-dev.txt && ./scripts/cli/test.sh` — regression tests for the validator (one business rule per test) and the helpers; they use a fake `config` and never touch the real library. Run after any change to `research.py`/`constants.py`.
 
-**Security:** the agents have `read` and `bash` denied for `config.py` (API keys). That
-reduces the risk, but it is not a sandbox.
+**Security:** the LLM tools refuse `config.py` and `.env` (paths and API keys). The key is
+never sent to the model; that reduces the risk, but it is not a sandbox.
 
 ### Downloading comics by link
 
-Ask the orchestrator in natural language:
+Use the pipeline with `--source`:
 
-- `process the comics from this link: <source>` — downloads only what is in the source into `input/` and processes **only those files**
-- `process the input folder and the comics from this link: <source>` — downloads and processes **everything** in `input/`
-- `process the input folder` — as before, without downloading
+- `./scripts/cli/pipeline.sh process --source <url>` — downloads only what is in the source into `input/` and processes **only those files**
+- `./scripts/cli/download.sh <url>` then `./scripts/cli/pipeline.sh process` — processes **everything** in `input/`
+- `./scripts/cli/pipeline.sh process` — without downloading
 
 `<source>` can be the `.html` of a Darkseid Club scan page (**recommended**), the topic URL
 or a TeraBox shared-folder link. Issue links can be MediaFire, Mega or 4shared (4shared
@@ -274,10 +286,15 @@ Complete reference for every wrapper — flags, exit codes and pitfalls:
 **Batch pipeline**
 
 ```bash
+./scripts/cli/pipeline.sh process [--source URL] [--max-batches N] [--jobs 3] [--no-vision] [--order]
 ./scripts/cli/extract_batch.sh --dry-run     # zip-batch → raws in input/<name>/ (automatic in prepare_batch)
 ./scripts/cli/prepare_batch.sh <raw>…            # phase 1: skip-check, covers, wikitext, montages, brief
+./scripts/cli/read_covers.sh <manifest.json>     # vision cover reading → covers.json → sidecars
+./scripts/cli/research_issue.sh --brief <brief_NN.md>   # one issue artifact, validate/fix/retry
+./scripts/cli/series_info.sh "<series>"          # cached series-level research
 ./scripts/cli/write_sidecars.sh <manifest> <covers.json>
-./scripts/cli/convert_batch.sh <slug>.json…
+./scripts/cli/convert_batch.sh <slug>.json…      # validate + fix + convert
+./scripts/cli/fixers.sh <slug>.json              # deterministic tag repairs (+ --diagnose-download)
 ./scripts/cli/clean_input.sh --dry-run          # deletes the raw only if the CBZ passes verify_cbz.sh
 ```
 
@@ -301,7 +318,8 @@ proposes — the fix goes through `repair_cbz.sh --apply` with the TSV manifest.
 
 ```bash
 ./scripts/cli/search.sh "query"               # web search for the research phase
-./scripts/cli/export_thinking.sh --latest      # reasoning, tools and timings of one session
+./scripts/cli/wiki_prefix.sh "<series>"        # Fandom page prefix for the wikitext
+./scripts/cli/export_thinking.sh --latest      # one run's steps, tool calls and timings
 ```
 
 **Direct Python scripts**
@@ -339,8 +357,9 @@ expanded prerequisites) and an offline `index.html` page, without touching the C
 ./scripts/cli/order.sh targets                      # targets and current era
 ./scripts/cli/order.sh complete <target>            # marks a prerequisite track as complete
 
-# @order-planner flow
+# planning flow
 ./scripts/cli/order.sh new <cbz>…               # what is in no track
+./scripts/cli/plan_order.sh --cbz <cbz> --proposal <path>   # writes a proposal (never applies)
 ./scripts/cli/order.sh apply <proposal> --dry-run
 ./scripts/cli/order.sh approve <id>…
 ```
