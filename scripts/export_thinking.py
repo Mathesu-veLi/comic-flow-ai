@@ -1,252 +1,136 @@
 """
-export_thinking.py — Dump one session's reasoning / tool-call transcript to Markdown.
+export_thinking.py — Dump one agent transcript (JSONL) to Markdown.
 
-Why: an @issue-researcher run can take 10+ minutes with nothing visible of where
-the time goes. opencode persists every part of a session (reasoning blocks, tool
-calls, per-step token counts) in its SQLite store; this reads ONE session and
-writes it out in chronological order, so you can see exactly why a run was slow.
+Why: an issue-researcher run can take 10+ minutes with nothing visible of where
+the time goes. `scripts/llm/agent.py` writes one JSONL transcript per run
+(start, every step's content/tool calls, every tool result, end); this reads
+ONE transcript and prints it in chronological order.
 
 Usage:
-    python3 scripts/export_thinking.py <session_id> [--out FILE] [--full]
-    python3 scripts/export_thinking.py --latest [--agent issue-researcher] [--out FILE]
+    python3 scripts/export_thinking.py <transcript.jsonl> [--out FILE] [--full]
+    python3 scripts/export_thinking.py --latest [--out FILE]
 
-    <session_id>   a session id (ses_…). If it is a parent (a batch orchestrating
-                   several subagents), the newest child is exported instead.
-    --latest       most recently updated session, optionally filtered by --agent
+    <transcript>   a `.jsonl` file written by scripts/llm/agent.py
+    --latest       most recently modified transcript under <LOGS_DIR>/transcripts
+    --dir DIR      directory used by --latest (default: <LOGS_DIR>/transcripts)
     --out FILE     write here instead of stdout
-    --full         do not truncate tool outputs / inputs (default: 400 / 300 chars)
-    --no-tools     reasoning only
+    --full         do not truncate step content / tool outputs
+    --no-tools     reasoning/content only
 
 Exit codes: 0 ok · 1 error/not found.
 """
 
 import argparse
-import datetime as _dt
+import glob
 import json
 import os
-import sqlite3
 import sys
 
-DB = os.path.expanduser("~/.local/share/opencode/opencode.db")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+CONTENT_MAX = 4000
 TOOL_OUT_MAX = 400
-TOOL_IN_MAX = 300
 
 
-def _log(msg: str) -> None:
-    print(msg, file=sys.stderr, flush=True)
+def _transcripts_dir() -> str:
+    try:
+        import config  # type: ignore
+        base = getattr(config, "LOGS_DIR", "") or os.path.join(ROOT, ".data", "logs")
+    except Exception:
+        base = os.path.join(ROOT, ".data", "logs")
+    return os.path.join(base, "transcripts")
 
 
-def _connect() -> sqlite3.Connection:
-    if not os.path.exists(DB):
-        raise SystemExit(f"ERRO: opencode store não encontrado: {DB}")
-    return sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+def _latest(directory: str) -> str:
+    files = glob.glob(os.path.join(directory, "*.jsonl"))
+    if not files:
+        raise SystemExit(f"ERRO: no transcript found in {directory}")
+    return max(files, key=os.path.getmtime)
 
 
-def _resolve(conn, args) -> str:
-    if args.latest:
-        sql = "SELECT id FROM session"
-        where, params = [], []
-        if args.agent:
-            where.append("agent = ?")
-            params.append(args.agent)
-        sql += (" WHERE " + " AND ".join(where)) if where else ""
-        sql += " ORDER BY time_updated DESC LIMIT 1"
-        row = conn.execute(sql, params).fetchone()
-        if not row:
-            raise SystemExit(f"ERRO: nenhuma session{' do agente ' + args.agent if args.agent else ''}")
-        return row[0]
-
-    sid = args.session_id
-    kids = conn.execute(
-        "SELECT id FROM session WHERE parent_id = ? ORDER BY time_updated DESC", (sid,)).fetchall()
-    if kids:
-        _log(f"session {sid} é pai — exportando a child mais recente {kids[0][0]} "
-             f"({len(kids)} child(s) no total)")
-        sid = kids[0][0]
-    return sid
-
-
-def _session(conn, sid: str):
-    row = conn.execute(
-        "SELECT agent, model, title, directory, time_created, time_updated,"
-        " tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write"
-        " FROM session WHERE id = ?", (sid,)).fetchone()
-    if not row:
-        raise SystemExit(f"ERRO: session não encontrada: {sid}")
-    return dict(zip(
-        ("agent", "model", "title", "directory", "time_created", "time_updated",
-         "tokens_input", "tokens_output", "tokens_reasoning",
-         "tokens_cache_read", "tokens_cache_write"), row))
-
-
-def _parts(conn, sid: str) -> list:
-    out = []
-    for data, tc in conn.execute(
-            "SELECT data, time_created FROM part WHERE session_id = ? ORDER BY time_created", (sid,)):
-        try:
-            o = json.loads(data)
-        except (ValueError, TypeError):
-            continue
-        o["_t"] = tc
-        out.append(o)
-    return out
-
-
-def _iso(ms: int) -> str:
-    return _dt.datetime.fromtimestamp(ms / 1000).strftime("%H:%M:%S")
-
-
-def _short(text: str, limit: int, full: bool) -> str:
+def _truncate(text: str, limit: int, full: bool) -> str:
     text = (text or "").strip()
     if full or len(text) <= limit:
         return text
-    return text[:limit] + f"\n… [{len(text) - limit} chars truncados — use --full]"
+    return text[:limit] + f"\n… ({len(text) - limit} chars omitted)"
 
 
-def _steps(parts: list, fallback_end: int) -> tuple:
-    """Split parts into (preamble, steps).
-
-    The preamble is everything before the first step-start (the dispatch prompt,
-    plus any latency between it and the first token) — it is NOT a step, or it
-    would swallow the whole session duration. Each step runs step-start …
-    step-finish; a missing end falls back to the next step's start, else the
-    session end.
-    """
-    preamble, steps, cur = [], [], None
-    for p in parts:
-        t = p.get("type")
-        if t == "step-start":
-            cur = {"start": p["_t"], "items": [], "tokens": {}, "reason": "", "end": None}
-            steps.append(cur)
-        elif cur is None:
-            preamble.append(p)
-        elif t in ("reasoning", "tool", "text"):
-            cur["items"].append(p)
-        elif t == "step-finish":
-            cur["end"] = p["_t"]
-            cur["tokens"] = p.get("tokens") or {}
-            cur["reason"] = p.get("reason") or ""
-
-    for i, s in enumerate(steps):
-        if s["end"] is None:
-            s["end"] = steps[i + 1]["start"] if i + 1 < len(steps) else fallback_end
-        s["ms"] = max(0, s["end"] - s["start"])
-    return preamble, steps
-
-
-def _model(s) -> str:
-    """`session.model` is stored as JSON text: {'providerID': …, 'id'/'modelID': …}."""
-    m = s.get("model")
-    if isinstance(m, str):
-        try:
-            m = json.loads(m)
-        except ValueError:
-            return m or "—"
-    if isinstance(m, dict):
-        return f"{m.get('providerID', '?')}/{m.get('modelID') or m.get('id') or '?'}"
-    return str(m or "—")
-
-
-def render(sid: str, s: dict, preamble: list, steps: list, full: bool, tools: bool) -> str:
-    dur_ms = max(0, s["time_updated"] - s["time_created"])
-    n_reason = sum(1 for st in steps for i in st["items"] if i.get("type") == "reasoning")
-    n_tool = sum(1 for st in steps for i in st["items"] if i.get("type") == "tool")
-
-    L = [
-        f"# Thinking — {s['agent'] or 'session'} `{sid}`",
-        "",
-        f"- **título:** {s['title'] or '—'}",
-        f"- **modelo:** {_model(s)}",
-        f"- **início:** {_iso(s['time_created'])} · **fim:** {_iso(s['time_updated'])}"
-        f" · **duração:** {dur_ms / 1000:.0f}s",
-        f"- **steps:** {len(steps)} · **reasoning:** {n_reason} blocos"
-        f" · **tool calls:** {n_tool}",
-        f"- **tokens:** in {s['tokens_input']:,} · out {s['tokens_output']:,}"
-        f" · **reasoning {s['tokens_reasoning']:,}**"
-        f" · cache read {s['tokens_cache_read']:,} · cache write {s['tokens_cache_write']:,}",
-        "",
-    ]
-
-    if preamble:
-        first = steps[0]["start"] if steps else s["time_updated"]
-        gap = max(0, first - preamble[0]["_t"])
-        L += ["## Antes do step 1", "",
-              f"Latência dispatch → 1ª atividade: **{gap / 1000:.1f}s**", ""]
-        for it in preamble:
-            if it.get("type") == "text":
-                L += ["**input**", "", (it.get("text") or "").strip(), ""]
-
-    if steps:
-        L += ["## Onde foi o tempo", "",
-              "| step | duração | reasoning tok | tool calls | motivo do fim |",
-              "|---:|---:|---:|---:|---|"]
-        ranked = sorted(enumerate(steps, 1), key=lambda kv: -kv[1]["ms"])
-        for idx, st in ranked:
-            rt = (st.get("tokens") or {}).get("reasoning", 0)
-            nt = sum(1 for i in st["items"] if i.get("type") == "tool")
-            L.append(f"| {idx} | {st['ms'] / 1000:.1f}s | {rt:,} | {nt} | {st['reason'] or '—'} |")
-        total = sum(st["ms"] for st in steps) or 1
-        L += ["", f"Soma dos steps: {total / 1000:.0f}s"
-              f" (duração da session: {dur_ms / 1000:.0f}s)", ""]
-
-    L.append("## Transcript (cronológico)")
-    for idx, st in enumerate(steps, 1):
-        L += ["", f"### Step {idx} — {st['ms'] / 1000:.1f}s"
-              f" · reasoning {(st.get('tokens') or {}).get('reasoning', 0):,} tok"
-              + (f" · fim: {st['reason']}" if st["reason"] else ""), ""]
-        for it in st["items"]:
-            t = it.get("type")
-            if t == "reasoning":
-                ms = (it.get("time") or {}).get("end", 0) - (it.get("time") or {}).get("start", 0)
-                L.append(f"**thinking** ({max(0, ms) / 1000:.1f}s)")
-                L += ["", "> " + (it.get("text") or "").strip().replace("\n", "\n> "), ""]
-            elif t == "text":
-                L += ["**saída**", "", (it.get("text") or "").strip(), ""]
-            elif t == "tool" and tools:
-                stt = it.get("state") or {}
-                inp = _short(json.dumps(stt.get("input") or {}, ensure_ascii=False),
-                             TOOL_IN_MAX, full)
-                out = _short(str(stt.get("output") or ""), TOOL_OUT_MAX, full)
-                L += [f"**tool** `{it.get('tool')}` [{stt.get('status', '?')}]",
-                      "", "```json", inp, "```", ""]
-                if out:
-                    L += ["```", out, "```", ""]
-    return "\n".join(L) + "\n"
+def render(path: str, full: bool = False, include_tools: bool = True) -> str:
+    lines: list[str] = [f"# Transcript — {os.path.basename(path)}", ""]
+    seconds = None
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                event = json.loads(raw)
+            except ValueError:
+                lines.append(raw)
+                continue
+            kind = event.get("event")
+            if kind == "start":
+                if event.get("model"):
+                    lines.append(f"model: `{event['model']}`")
+                prompt = _truncate(event.get("prompt", ""), CONTENT_MAX, full)
+                if prompt:
+                    lines += ["", "## Prompt", "", "```", prompt, "```"]
+            elif kind == "step":
+                lines += ["", f"## Step {event.get('step', '?')}"]
+                content = _truncate(event.get("content", ""), CONTENT_MAX, full)
+                if content:
+                    lines += ["", content]
+                for call in event.get("tool_calls") or []:
+                    fn = call.get("function") or {}
+                    args = str(fn.get("arguments", ""))
+                    if not full and len(args) > TOOL_OUT_MAX:
+                        args = args[:TOOL_OUT_MAX] + " …"
+                    lines += ["", f"- call `{fn.get('name', '?')}`: `{args}`"]
+                if event.get("finish_reason"):
+                    lines.append(f"- finish_reason: `{event['finish_reason']}`")
+            elif kind == "tool" and include_tools:
+                output = _truncate(event.get("output", ""), TOOL_OUT_MAX, full)
+                lines += ["", f"### tool `{event.get('name', '?')}` "
+                              f"({event.get('status', '?')})", "", "```", output, "```"]
+            elif kind == "end":
+                seconds = event.get("seconds")
+    if seconds is not None:
+        lines += ["", f"_elapsed: {float(seconds):.1f}s_"]
+    return "\n".join(lines).rstrip() + "\n"
 
 
-def main() -> int:
-    p = argparse.ArgumentParser(description="Export one session's reasoning transcript to Markdown.")
-    p.add_argument("session_id", nargs="?", default="", help="ses_… (or use --latest)")
-    p.add_argument("--latest", action="store_true", help="most recently updated session")
-    p.add_argument("--agent", default="", help="with --latest: filter by agent name")
-    p.add_argument("--out", default="", help="write to FILE instead of stdout")
-    p.add_argument("--full", action="store_true", help="do not truncate tool input/output")
-    p.add_argument("--no-tools", action="store_true", help="reasoning only")
-    args = p.parse_args()
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Dump one transcript JSONL to Markdown.")
+    parser.add_argument("transcript", nargs="?")
+    parser.add_argument("--latest", action="store_true")
+    parser.add_argument("--dir", default="")
+    parser.add_argument("--out", default="")
+    parser.add_argument("--full", action="store_true")
+    parser.add_argument("--no-tools", action="store_true")
+    args = parser.parse_args(argv)
 
-    if not args.session_id and not args.latest:
-        p.error("passe um session_id ou use --latest")
-
-    try:
-        conn = _connect()
-        sid = _resolve(conn, args)
-        s = _session(conn, sid)
-        preamble, steps = _steps(_parts(conn, sid), s["time_updated"])
-        conn.close()
-    except sqlite3.Error as exc:
-        _log(f"ERRO: sqlite: {exc}")
+    if args.latest:
+        path = _latest(args.dir or _transcripts_dir())
+    elif args.transcript:
+        path = args.transcript
+    else:
+        print(f"Usage: {sys.argv[0]} <transcript.jsonl> | --latest", file=sys.stderr)
+        return 1
+    if not os.path.exists(path):
+        print(f"ERRO: transcript não encontrado: {path}", file=sys.stderr)
         return 1
 
-    md = render(sid, s, preamble, steps, args.full, not args.no_tools)
+    text = render(path, full=args.full, include_tools=not args.no_tools)
     if args.out:
-        os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(md)
-        _log(f"OK {sid} -> {args.out} ({len(md):,} bytes)")
+            fh.write(text)
+        print(f"[ OK] {args.out}")
     else:
-        sys.stdout.write(md)
+        sys.stdout.write(text)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main(sys.argv[1:]))

@@ -109,3 +109,55 @@ def test_probe_make_and_verify(tmp_path, monkeypatch, capsys):
     assert vc._cache_get("m/v") == "none"
 
 
+# ---------------------------------------------------------- export_thinking ----
+
+def test_export_thinking_renders_transcript(tmp_path, capsys):
+    transcript = tmp_path / "research-x.jsonl"
+    events = [
+        {"event": "start", "model": "m", "prompt": "research this"},
+        {"event": "step", "step": 1, "content": "looking around",
+         "tool_calls": [{"function": {"name": "read", "arguments": "{\"path\": \"a\"}"}}],
+         "finish_reason": "tool_calls"},
+        {"event": "tool", "step": 1, "name": "read", "status": "ok", "output": "file text"},
+        {"event": "end", "seconds": 12.5},
+    ]
+    transcript.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+    assert et.main([str(transcript)]) == 0
+    out = capsys.readouterr().out
+    assert "# Transcript — research-x.jsonl" in out
+    assert "research this" in out
+    assert "looking around" in out
+    assert "tool `read` (ok)" in out
+    assert "_elapsed: 12.5s_" in out
+
+
+def test_export_thinking_latest_and_no_tools(tmp_path, capsys):
+    old = tmp_path / "a.jsonl"
+    new = tmp_path / "b.jsonl"
+    old.write_text('{"event":"step","step":1,"content":"old"}\n', encoding="utf-8")
+    new.write_text(
+        '{"event":"step","step":1,"content":"new","tool_calls":[' 
+        '{"function":{"name":"bash","arguments":"ls"}}]}\n'
+        '{"event":"tool","step":1,"name":"bash","status":"ok","output":"SECRET"}\n',
+        encoding="utf-8",
+    )
+    os.utime(old, (1000, 1000))
+    os.utime(new, (2000, 2000))
+    assert et.main(["--latest", "--dir", str(tmp_path), "--no-tools"]) == 0
+    out = capsys.readouterr().out
+    assert "new" in out and "SECRET" not in out
+
+
+def test_render_truncates_long_tool_output():
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+        fh.write(json.dumps({"event": "tool", "step": 1, "name": "bash",
+                             "status": "ok", "output": "x" * 1000}) + "\n")
+        path = fh.name
+    try:
+        short = et.render(path)
+        full = et.render(path, full=True)
+        assert "chars omitted" in short
+        assert "x" * 600 in full
+    finally:
+        os.unlink(path)
