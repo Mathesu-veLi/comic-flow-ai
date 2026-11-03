@@ -103,6 +103,38 @@ def settings() -> Settings:
     )
 
 
+def update_env(updates: dict, path: str = ENV_PATH) -> list[str]:
+    """Set `KEY=VALUE` lines in the `.env` file (creating it); returns changed keys."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except OSError:
+        lines = []
+    done: set[str] = set()
+    out: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            key = stripped.partition("=")[0].strip()
+            if key in updates and key not in done:
+                out.append(f"{key}={updates[key]}\n")
+                done.add(key)
+                continue
+        out.append(line if line.endswith("\n") else line + "\n")
+    for key, value in updates.items():
+        if key not in done:
+            out.append(f"{key}={value}\n")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.writelines(out)
+    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return list(updates)
+
+
 def configured() -> bool:
     """True when a key is available (`.env` or environment)."""
     return bool(settings().api_key)
