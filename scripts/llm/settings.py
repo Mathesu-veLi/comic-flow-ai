@@ -15,7 +15,7 @@ callers keep their own output format.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ENV_PATH = os.path.join(ROOT, ".env")
@@ -75,6 +75,16 @@ class Settings:
     timeout: int
     retries: int
     max_tokens: int
+    vision_base_url: str = ""
+    vision_api_key: str = ""
+    vision_auth_header: str = ""
+
+    @staticmethod
+    def _auth_headers(key: str, header: str) -> dict:
+        if header.lower() == "authorization":
+            return {"Content-Type": "application/json",
+                    "Authorization": f"Bearer {key}"}
+        return {"Content-Type": "application/json", header: key}
 
     @property
     def auth_value(self) -> str:
@@ -85,21 +95,63 @@ class Settings:
 
     @property
     def headers(self) -> dict:
-        name = ("Authorization" if self.auth_header.lower() == "authorization"
-                else self.auth_header)
-        return {"Content-Type": "application/json", name: self.auth_value}
+        return self._auth_headers(self.api_key, self.auth_header)
+
+    @property
+    def vision_headers(self) -> dict:
+        return self._auth_headers(self.vision_api_key, self.vision_auth_header)
+
+    def vision_settings(self) -> "Settings":
+        """A copy pointing at the vision endpoint/key (falls back to the main one)."""
+        return replace(
+            self,
+            base_url=self.vision_base_url or self.base_url,
+            api_key=self.vision_api_key or self.api_key,
+            auth_header=self.vision_auth_header or self.auth_header,
+        )
 
 
 def settings() -> Settings:
+    base_url = get("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+    api_key = get("LLM_API_KEY")
+    auth_header = get("LLM_AUTH_HEADER", DEFAULT_AUTH_HEADER)
+
+    # Optional separate endpoint for vision calls (e.g. OpenRouter free vision
+    # models while text stays on the main gateway). Without these overrides it
+    # falls back to LLM_BASE_URL / LLM_API_KEY / LLM_AUTH_HEADER.
+    vision_base_url = (get("LLM_VISION_BASE_URL") or base_url).rstrip("/")
+    if get("LLM_VISION_API_KEY"):
+        vision_api_key = get("LLM_VISION_API_KEY")
+    elif vision_base_url == base_url:
+        vision_api_key = api_key
+    elif "openrouter.ai" in vision_base_url:
+        vision_api_key = get("OPENROUTER_API_KEY")
+    elif "generativelanguage.googleapis.com" in vision_base_url:
+        vision_api_key = get("GOOGLE_GENERATIVE_AI_API_KEY")
+    else:
+        vision_api_key = api_key
+    if get("LLM_VISION_AUTH_HEADER"):
+        vision_auth_header = get("LLM_VISION_AUTH_HEADER")
+    elif vision_base_url == base_url:
+        vision_auth_header = auth_header
+    elif ("openrouter.ai" in vision_base_url
+          or "generativelanguage.googleapis.com" in vision_base_url):
+        vision_auth_header = "authorization"
+    else:
+        vision_auth_header = auth_header
+
     return Settings(
-        base_url=get("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/"),
-        api_key=get("LLM_API_KEY"),
-        auth_header=get("LLM_AUTH_HEADER", DEFAULT_AUTH_HEADER),
+        base_url=base_url,
+        api_key=api_key,
+        auth_header=auth_header,
         model=get("LLM_MODEL", DEFAULT_MODEL),
         vision_model=get("LLM_VISION_MODEL", DEFAULT_VISION_MODEL),
         timeout=_int("LLM_TIMEOUT", 120),
         retries=_int("LLM_MAX_RETRIES", 4),
         max_tokens=_int("LLM_MAX_TOKENS", 8192),
+        vision_base_url=vision_base_url,
+        vision_api_key=vision_api_key,
+        vision_auth_header=vision_auth_header,
     )
 
 

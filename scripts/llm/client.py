@@ -50,11 +50,12 @@ class LLMError(RuntimeError):
         self.body = body
 
 
-def _post(payload: dict, timeout: int) -> dict:
-    cfg = settings_mod.settings()
+def _post(payload: dict, timeout: int, cfg=None) -> dict:
+    cfg = cfg or settings_mod.settings()
     if not cfg.api_key:
         raise LLMError(
-            "LLM_API_KEY is empty — copy .env.example to .env and fill it in."
+            "LLM_API_KEY is empty — copy .env.example to .env and fill it in "
+            "(or set LLM_VISION_API_KEY for vision)."
         )
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -65,6 +66,28 @@ def _post(payload: dict, timeout: int) -> dict:
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def _complete(cfg, payload: dict, timeout: int | None = None) -> dict:
+    attempts = max(1, cfg.retries)
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return _post(payload, timeout or cfg.timeout, cfg)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:500]
+            if exc.code in RETRYABLE and attempt < attempts - 1:
+                _sleep(attempt, exc.headers.get("Retry-After"))
+                last = LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail)
+                continue
+            raise LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail) from None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt < attempts - 1:
+                _sleep(attempt, None)
+                last = LLMError(str(exc))
+                continue
+            raise LLMError(f"network error: {exc}") from None
+    raise LLMError(f"exhausted retries: {last}")
 
 
 def chat(
@@ -90,25 +113,7 @@ def chat(
     if extra:
         payload.update(extra)
 
-    attempts = max(1, cfg.retries)
-    last: Exception | None = None
-    for attempt in range(attempts):
-        try:
-            return _post(payload, timeout or cfg.timeout)
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:500]
-            if exc.code in RETRYABLE and attempt < attempts - 1:
-                _sleep(attempt, exc.headers.get("Retry-After"))
-                last = LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail)
-                continue
-            raise LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail) from None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            if attempt < attempts - 1:
-                _sleep(attempt, None)
-                last = LLMError(str(exc))
-                continue
-            raise LLMError(f"network error: {exc}") from None
-    raise LLMError(f"exhausted retries: {last}")
+    return _complete(cfg, payload, timeout)
 
 
 def _sleep(attempt: int, retry_after: str | None) -> None:
@@ -201,13 +206,15 @@ def vision(
 ) -> str:
     """One vision call: `prompt` plus local image paths. Returns the text."""
     cfg = settings_mod.settings()
+    vcfg = cfg.vision_settings()
     content: list = [{"type": "text", "text": prompt}]
     for path in images:
         media = "image/png" if path.lower().endswith(".png") else "image/jpeg"
         content.append(image_part(path, media))
-    resp = chat(
-        [{"role": "user", "content": content}],
-        model=model or cfg.vision_model,
-        max_tokens=max_tokens,
-    )
+    payload = {
+        "model": model or cfg.vision_model,
+        "messages": [{"role": "user", "content": content}],
+        "max_tokens": max_tokens or vcfg.max_tokens,
+    }
+    resp = _complete(vcfg, payload)
     return content_of(resp)

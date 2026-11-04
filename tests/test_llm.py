@@ -275,3 +275,52 @@ def test_agent_loop_raises_on_empty_turn(monkeypatch):
     })
     with pytest.raises(agent.AgentError, match="neither content nor tool calls"):
         agent.run(system="s", prompt="p", executor=lambda n, a: "", schemas=[])
+
+
+# --------------------------------------------------------------- vision cfg ----
+
+def test_vision_uses_openrouter_endpoint_and_key(monkeypatch, tmp_path):
+    settings_mod._loaded = True
+    monkeypatch.setenv("LLM_BASE_URL", "https://main.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "main-key")
+    monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
+    monkeypatch.setenv("LLM_VISION_BASE_URL", "https://openrouter.ai/api/v1/")
+    monkeypatch.setenv("LLM_VISION_MODEL", "google/gemma-4-31b-it:free")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    monkeypatch.delenv("LLM_VISION_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_VISION_AUTH_HEADER", raising=False)
+
+    img = tmp_path / "probe.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n")
+    captured = {}
+
+    def fake_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["headers"] = {k.lower(): v for k, v in req.headers.items()}
+        captured["body"] = json.loads(req.data)
+        return FakeResponse(b'{"choices":[{"message":{"content":"AB123"}}]}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    out = client.vision("read the code", [str(img)])
+    assert out == "AB123"
+    assert captured["url"].startswith(
+        "https://openrouter.ai/api/v1/chat/completions")
+    headers = captured["headers"]
+    assert headers.get("authorization") == "Bearer or-key"
+    assert "x-api-key" not in headers
+    assert captured["body"]["model"] == "google/gemma-4-31b-it:free"
+
+
+def test_vision_falls_back_to_main_endpoint(monkeypatch):
+    settings_mod._loaded = True
+    monkeypatch.setenv("LLM_BASE_URL", "https://main.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "main-key")
+    monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
+    monkeypatch.delenv("LLM_VISION_BASE_URL", raising=False)
+    monkeypatch.delenv("LLM_VISION_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_VISION_AUTH_HEADER", raising=False)
+    cfg = settings_mod.settings()
+    assert cfg.vision_base_url == "https://main.example/v1"
+    assert cfg.vision_api_key == "main-key"
+    assert cfg.vision_auth_header == "x-api-key"
+    assert cfg.vision_headers["x-api-key"] == "main-key"
