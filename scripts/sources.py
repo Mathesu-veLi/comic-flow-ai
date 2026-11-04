@@ -1,28 +1,34 @@
 """
 sources.py — external metadata sources for dc-comics-ai.
 
-Priority (configurable via SOURCE_PRIORITY):
-    1. Guia dos Quadrinhos (pt-BR, best for Brazilian editions/GTIN)
-    2. League of Comic Geeks (en-US, UPC/variants)
-    3. (future) ComicVine API — structured JSON, best stability
+Priority is language-aware (configurable with `provider`/`language`):
+    en-US: 1. ComicVine API (original credits/synopses), 2. League of Comic
+           Geeks (UPC/variants), 3. Guia dos Quadrinhos (Brazilian editions)
+    pt-BR: 1. Guia dos Quadrinhos (Brazilian editions/GTIN),
+           2. ComicVine API, 3. League of Comic Geeks
+    unknown: same as pt-BR (library default)
 
-Every provider returns a list of candidate dicts with provenance and URL.
-Failures are silent (logged, never raise) so the research pipeline keeps
-working; the pipeline falls back to websearch when everything is empty.
+ComicVine needs `COMICVINE_API_KEY` in `.env` (or the environment); without it
+that provider is skipped silently. Every provider returns a list of candidate
+dicts with provenance and URL. Failures are silent (logged, never raise) so the
+research pipeline keeps working; the pipeline falls back to websearch when
+everything is empty.
 
 Design:
 - `fetch_html` tries plain HTTP first (fast, no browser). If the response is
   403/a Cloudflare challenge, it falls back to `cloudflare.CloudflareBrowser`
   (headed under Xvfb, persistent profile, optional mouse click on Turnstile).
   Challenge pages are never cached.
+- ComicVine calls the JSON API directly (no browser) and caches search/detail
+  responses for 7 days.
 - Results are cached on disk under `.data/cache/sources/<sha1>.json` for a
   configurable TTL, so a failed re-run doesn't burn another browser session.
 - Parsers are best-effort: each provider returns a dict with whatever it could
   extract and the raw page URL, so the LLM still has to judge.
 
 CLI (scripts/cli/lookup.sh):
-    ./scripts/cli/lookup.sh query "Batman"          # search both sites
-    ./scripts/cli/lookup.sh lookup "Batman #1"      # search + best issue details
+    ./scripts/cli/lookup.sh query "Batman" [--language en-US]
+    ./scripts/cli/lookup.sh lookup "Batman #1" [--language en-US]
     ./scripts/cli/lookup.sh page <url>              # extract metadata from one page
 """
 
@@ -35,7 +41,9 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -48,6 +56,12 @@ LOG_BASE = "https://leagueofcomicgeeks.com"
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          ".data", "cache", "sources")
 CACHE_TTL_SEC = 7 * 24 * 3600  # 7 days
+
+CV_API_BASE = "https://comicvine.gamespot.com/api"
+CV_KEY_ENV = "COMICVINE_API_KEY"
+CV_MIN_INTERVAL_SEC = 1.0       # be polite to the API; it is not free
+CV_LAST_CALL = 0.0
+PROVIDERS = ("guia_dos_quadrinhos", "comicvine", "league_of_comic_geeks")
 
 
 @dataclass
@@ -529,46 +543,6 @@ def _parse_log_search(html: str) -> list[dict]:
     return out
 
 
-def _parse_gq_title(html: str) -> SourceResult:
-    """Best-effort extraction from a Guia title page."""
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(html, "html.parser")
-    title = _clean(soup.title.get_text(" ", strip=True)) if soup.title else ""
-    lines = _split_lines(html)
-    text = " ".join(lines)
-    result = SourceResult(source="guia_dos_quadrinhos", url="", title=title,
-                         raw_title=text[:2000])
-    # number: look for "Número da edição" / "#N" patterns in individual lines
-    for line in lines:
-        m = re.search(r"(?:número da edição|ed\.?\s*#\s*|#\s*)(\d{1,4})", line, re.I)
-        if m:
-            result.issue_number = m.group(1)
-            break
-    if not result.issue_number:
-        # fallback: any "#N" or "Número N" in the whole text
-        m = re.search(r"(?:#|\bnúmero\b)\s*(\d{1,4})", text, re.I)
-        if m:
-            result.issue_number = m.group(1)
-    # publisher
-    result.publisher = _field_from_lines(
-        lines,
-        [r"editora", r"publisher"],
-        stop_words=["data de capa", "número da edição", "gtin", "preco", "preço"],
-    )
-    # cover date
-    result.cover_date = _field_from_lines(
-        lines,
-        [r"data de capa", r"cover date", r"data"],
-        stop_words=["editora", "publisher", "número", "gtin"],
-    )
-    # GTIN
-    m = re.search(r"\b(\d{12,13})\b", text)
-    if m and re.fullmatch(r"\d{12,13}", m.group(1)):
-        result.gtin = m.group(1)
-    return result
-
-
 def _parse_log_comic(html: str) -> SourceResult:
     """Best-effort extraction from a League of Comic Geeks comic page."""
     from bs4 import BeautifulSoup
@@ -590,6 +564,185 @@ def _parse_log_comic(html: str) -> SourceResult:
         [r"publisher", r"editora"],
         stop_words=["upc", "gtin", "issue", "número", "data"],
     )
+    return result
+
+
+# ---------------------------------------------------------------- Comic Vine
+
+def _comicvine_key() -> str:
+    """Read COMICVINE_API_KEY / CV_API_KEY from .env or the environment."""
+    try:
+        from scripts.llm.settings import get as _env_get
+
+        return (_env_get(CV_KEY_ENV) or _env_get("CV_API_KEY") or "").strip()
+    except Exception:
+        return (os.environ.get(CV_KEY_ENV) or os.environ.get("CV_API_KEY") or "").strip()
+
+
+def _cv_cache_get(key: str):
+    return _cache_get(f"comicvine:{key}", "json")
+
+
+def _cv_cache_put(key: str, value) -> None:
+    _cache_put(f"comicvine:{key}", value, "json")
+
+
+def _cv_get(endpoint: str, params: dict | None = None, timeout: int = 25):
+    """GET a Comic Vine API endpoint, rate-limited and never raising."""
+    global CV_LAST_CALL
+    key = _comicvine_key()
+    if not key:
+        log.info("ComicVine skipped: %s not set", CV_KEY_ENV)
+        return None
+    elapsed = time.time() - CV_LAST_CALL
+    if elapsed < CV_MIN_INTERVAL_SEC:
+        time.sleep(CV_MIN_INTERVAL_SEC - elapsed)
+    CV_LAST_CALL = time.time()
+    query = {"api_key": key, "format": "json"}
+    query.update(params or {})
+    url = f"{CV_API_BASE}/{endpoint.lstrip('/')}?{urllib.parse.urlencode(query)}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "dc-comics-ai/1.0",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        log.warning("ComicVine HTTP %s on %s", exc.code, endpoint)
+    except Exception as exc:
+        log.warning("ComicVine request failed on %s: %s", endpoint, exc)
+    return None
+
+
+def _cv_name(value) -> str:
+    if isinstance(value, dict):
+        return _clean(value.get("name") or "")
+    return _clean(value or "")
+
+
+def _cv_issue_number(item: dict) -> str:
+    raw = item.get("issue_number")
+    if raw is not None and str(raw).strip() not in ("", "-", "0"):
+        return str(raw).strip().lstrip("#")
+    m = re.search(r"#\s*(\d+)", _clean(item.get("name") or ""))
+    return m.group(1) if m else ""
+
+
+def _cv_role_key(role: str) -> str:
+    role = (role or "").lower()
+    if "writer" in role or "scripter" in role or role == "script":
+        return "writer"
+    if "penciler" in role or "artist" in role or "artist/" in role:
+        return "artist"
+    if "colorist" in role or role == "color":
+        return "color"
+    if "letterer" in role or role == "letter":
+        return "letterer"
+    if "translator" in role or "adaptation" in role:
+        return "translator"
+    if "editor" in role:
+        return "editor"
+    return ""
+
+
+def _comicvine_candidate(item: dict) -> dict | None:
+    iid = str(item.get("id") or "").strip()
+    if not iid:
+        return None
+    page_url = _clean(item.get("site_detail_url") or "")
+    return {
+        "title": _clean(item.get("name") or ""),
+        "issue_number": _cv_issue_number(item),
+        "publisher": _cv_name(item.get("publisher")),
+        "cover_date": _clean(item.get("cover_date") or ""),
+        "creators": {},
+        "gtin": "",
+        "url": page_url or f"https://comicvine.gamespot.com/api/issue/{iid}/",
+        "page_url": page_url,
+        "source": "comicvine",
+        "raw_title": "",
+        "notes": "Comic Vine",
+        "kind": "issue",
+        "comicvine_id": iid,
+    }
+
+
+def _comicvine_search(query: str, limit: int = 10) -> list[dict]:
+    """Search Comic Vine issues; returns candidates (cached for 7 days)."""
+    cache_key = f"search:{query.strip().lower()}:{limit}"
+    cached = _cv_cache_get(cache_key)
+    if cached is not None:
+        return cached
+    data = _cv_get("search/", {"query": query, "resources": "issue", "limit": limit})
+    if not data:
+        return []
+    out, seen = [], set()
+    for item in data.get("results") or []:
+        cand = _comicvine_candidate(item or {})
+        if not cand or cand["url"] in seen:
+            continue
+        seen.add(cand["url"])
+        out.append(cand)
+    _cv_cache_put(cache_key, out)
+    return out
+
+
+def _comicvine_details(comicvine_id: str) -> Optional[SourceResult]:
+    """Fetch one Comic Vine issue and map it to SourceResult."""
+    cid = str(comicvine_id or "").strip()
+    if not cid:
+        return None
+    cache_key = f"issue:{cid}"
+    cached = _cv_cache_get(cache_key)
+    if cached is not None:
+        return SourceResult(**cached) if isinstance(cached, dict) else cached
+    data = _cv_get(f"issue/{cid}/", {})
+    if not data:
+        return None
+    issue = data.get("results") or {}
+    if not isinstance(issue, dict) or not issue.get("id"):
+        return None
+    creators: dict[str, str] = {}
+    for creator in issue.get("creators") or []:
+        if not isinstance(creator, dict):
+            continue
+        key = _cv_role_key(creator.get("role") or "")
+        name = _clean(creator.get("name") or "")
+        if not key or not name:
+            continue
+        creators[key] = f"{creators[key]} / {name}" if key in creators else name
+    volume = issue.get("volume") if isinstance(issue.get("volume"), dict) else {}
+    publisher = _cv_name(issue.get("publisher"))
+    title = _clean(issue.get("name") or "")
+    number = _cv_issue_number(issue)
+    date = _clean(issue.get("cover_date") or "")
+    page_url = _clean(issue.get("site_detail_url") or "")
+    original_language = _clean(
+        issue.get("original_language") or volume.get("original_language") or ""
+    )
+    notes = []
+    if volume.get("name"):
+        notes.append(f"Série: {_clean(volume.get('name'))}")
+    if original_language:
+        notes.append(f"Idioma original: {original_language}")
+    notes.append("Comic Vine")
+    result = SourceResult(
+        title=title,
+        issue_number=number,
+        publisher=publisher,
+        cover_date=date,
+        creators=creators,
+        gtin="",
+        url=page_url or f"https://comicvine.gamespot.com/api/issue/{cid}/",
+        source="comicvine",
+        raw_title=_clean(issue.get("description") or issue.get("synopsis") or "")[:2000],
+        notes=" · ".join(notes),
+    )
+    _cv_cache_put(cache_key, result.as_dict())
     return result
 
 
@@ -660,6 +813,88 @@ def _gq_search_results(browser, query: str) -> tuple[str, str]:
             pass
 
 
+# ------------------------------------------------------------- provider order
+
+
+def provider_order(provider: str = "auto",
+                   language: str | None = None) -> list[str]:
+    """Provider names in priority order for a query.
+
+    `en-US` (or any English variant) prefers ComicVine because it has the
+    original credits/synopses; Brazilian editions still fall through to GQ.
+    `pt-BR`/unknown (the library default) prefers GQ for Brazilian editions,
+    then ComicVine, then League. An explicit `provider` restricts the search
+    to that one provider (aliases `gq`, `guia`, `log`, `league` are accepted).
+    """
+    if provider and provider != "auto":
+        aliases = {
+            "gq": "guia_dos_quadrinhos",
+            "guia": "guia_dos_quadrinhos",
+            "guia_dos_quadrinhos": "guia_dos_quadrinhos",
+            "comicvine": "comicvine",
+            "cv": "comicvine",
+            "log": "league_of_comic_geeks",
+            "league": "league_of_comic_geeks",
+            "league_of_comic_geeks": "league_of_comic_geeks",
+        }
+        key = provider.strip().lower()
+        return [aliases.get(key, key)]
+
+    lang = (language or "").lower().replace("_", "-")
+    if lang.startswith("en"):
+        # Original-language credits/synopses live in ComicVine; League adds
+        # UPC/variants; GQ is the last resort for Brazilian editions.
+        return ["comicvine", "league_of_comic_geeks", "guia_dos_quadrinhos"]
+    return ["guia_dos_quadrinhos", "comicvine", "league_of_comic_geeks"]
+
+
+def _provider_candidates(name: str, query: str, browser=None,
+                         use_browser: bool = True) -> list[dict]:
+    """Candidates from one provider; never raises and returns [] on failure."""
+    if name == "comicvine":
+        return _comicvine_search(query, limit=10)
+    if name == "league_of_comic_geeks":
+        html = fetch_html(f"{LOG_BASE}/search?keyword={urllib.parse.quote(query)}",
+                          use_browser=use_browser, browser=browser)
+        return _parse_log_search(html) if html else []
+    if name == "guia_dos_quadrinhos":
+        if browser is None:
+            log.info("GQ search needs a browser (POST form); skipping")
+            return []
+        try:
+            gq_query, _ = _split_query(query)
+            html, url = _gq_search_results(browser, gq_query)
+            return _parse_gq_editions(html, url)
+        except Exception as exc:
+            log.warning("GQ search failed for %r: %s", query, exc)
+            return []
+    log.warning("unknown provider %r", name)
+    return []
+
+
+def _dedupe(candidates: list[dict]) -> list[dict]:
+    """Dedupe by URL (or ComicVine id/title), keeping the first occurrence."""
+    seen: set[str] = set()
+    out: list[dict] = []
+    for cand in candidates:
+        key = (cand.get("url") or cand.get("comicvine_id")
+               or cand.get("title") or "")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(cand)
+    return out
+
+
+def _contains_issue(details: "SourceResult", wanted: str) -> bool:
+    """True when `details` is the requested issue (or a page without a number)."""
+    if not wanted:
+        return True
+    if (details.issue_number or "") == wanted:
+        return True
+    return any(str(i.get("issue_number")) == wanted for i in details.issues)
+
+
 def _resolve_browser(browser=None, use_browser: bool = True):
     """Return a browser if needed, or None for HTTP-only."""
     if not use_browser:
@@ -680,71 +915,46 @@ def _resolve_browser(browser=None, use_browser: bool = True):
 
 
 def search(query: str, use_browser: bool = True, provider: str = "auto",
-           browser=None) -> list[dict]:
-    """Search Guia dos Quadrinhos and/or League of Comic Geeks.
+           browser=None, language: str | None = None) -> list[dict]:
+    """Search providers in priority order and return the first non-empty list.
 
-    Returns a list of candidate dicts (deduplicated, most relevant first).
-    GQ candidates are editions/capas with their metadata; League candidates are
-    comic pages.
+    `language` drives the default order: en-US tries ComicVine first, pt-BR/unknown
+    tries Guia dos Quadrinhos first. An explicit `provider` restricts the search
+    to that provider. Returns deduplicated candidate dicts.
     """
+    order = provider_order(provider, language)
     results: list[dict] = []
-    errors: list[str] = []
     own_browser = browser is None
-    b = _resolve_browser(browser, use_browser)
-
-    providers = []
-    if provider in ("auto", "gq"):
-        providers.append("guia_dos_quadrinhos")
-    if provider in ("auto", "log"):
-        providers.append("league_of_comic_geeks")
-
+    b = _resolve_browser(browser, use_browser) if use_browser else None
     try:
-        for name in providers:
-            html = None
-            if name == "guia_dos_quadrinhos":
-                # GQ search is an ASP.NET POST form and needs the browser context.
-                if b is None:
-                    errors.append("gq search requires a browser (HTTP search not supported)")
-                else:
-                    try:
-                        gq_query, _ = _split_query(query)
-                        html, url = _gq_search_results(b, gq_query)
-                        parsed = _parse_gq_editions(html, url)
-                        if not parsed:
-                            errors.append(f"no GQ editions found for {query!r}")
-                        else:
-                            results.extend(parsed)
-                    except Exception as exc:
-                        errors.append(f"gq browser: {exc}")
-                        log.warning("gq search failed: %s", exc)
-            elif name == "league_of_comic_geeks":
-                html = fetch_html(f"{LOG_BASE}/search?keyword={urllib.parse.quote(query)}",
-                                  use_browser=use_browser, browser=b)
-                if html:
-                    results.extend(_parse_log_search(html))
+        for name in order:
+            if name == "comicvine" and not _comicvine_key():
+                log.info("ComicVine skipped: %s not set", CV_KEY_ENV)
+                continue
+            parsed = _provider_candidates(name, query, b, use_browser)
+            if parsed:
+                results = parsed
+                break
+            log.info("provider %s returned no candidates for %r", name, query)
     finally:
         if own_browser and b is not None:
             try:
                 b.close()
             except Exception:
                 pass
-
-    # dedupe by URL, keep first occurrence
-    seen = set()
-    out = []
-    for r in results:
-        key = r.get("url") or r.get("title")
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(r)
-    if errors and not out:
-        log.warning("search failed for %r: %s", query, "; ".join(errors))
-    return out
+    if not results:
+        log.warning("search failed for %r (language=%s, providers=%s)",
+                    query, language, order)
+    return _dedupe(results)
 
 
 def get_details(url: str, use_browser: bool = True, browser=None) -> Optional[SourceResult]:
-    """Extract metadata from a single GQ/League page."""
+    """Extract metadata from a single GQ/League page or a ComicVine API URL."""
+    if "comicvine.gamespot.com/api/issue/" in url:
+        m = re.search(r"/api/issue/(\d+)", url)
+        if m:
+            return _comicvine_details(m.group(1))
+        return None
     html = fetch_html(url, use_browser=use_browser, browser=browser)
     if not html:
         return None
@@ -814,61 +1024,136 @@ def _candidate_rank(title: str, title_query: str) -> int:
     return 3
 
 
-def lookup(query: str, provider: str = "auto", use_browser: bool = True):
-    """Search then fetch details for the best GQ edition/issue.
+def _comicvine_details_for(candidates: list[dict], wanted: str,
+                           title_query: str, browser=None,
+                           use_browser: bool = True):
+    """Best ComicVine issue for the query; returns (candidate, details)."""
+    pool = list(candidates)
+    if wanted:
+        matching = [c for c in pool if (c.get("issue_number") or "") == wanted]
+        if matching:
+            pool = matching
+    if not pool:
+        return None, None
+    pool = sorted(pool, key=lambda c: _candidate_rank(c.get("title", ""),
+                                                      title_query))
+    for cand in pool[:3]:
+        details = _comicvine_details(cand.get("comicvine_id"))
+        if details is not None:
+            return cand, details
+    return None, None
 
-    When the query contains an issue number (e.g. "Batman #1"), the matching
-    issue page is fetched instead of the edition page. Editions are ranked by
-    title relevance, periodical status and whether they contain the issue.
+
+def _gq_details_for(candidates: list[dict], wanted: str, title_query: str,
+                    browser=None, use_browser: bool = True):
+    """Best GQ edition/issue for the query (title + periodical + issue score)."""
+    order = sorted(range(len(candidates)),
+                   key=lambda i: (_candidate_rank(candidates[i].get("title", ""),
+                                                  title_query), i))
+    candidates = [candidates[i] for i in order]
+    scored = []
+    for cand in candidates[:8]:
+        if cand.get("source") != "guia_dos_quadrinhos":
+            continue
+        url = cand.get("url", "")
+        if "/capas/" not in url:
+            continue
+        details = get_details(url, use_browser=use_browser, browser=browser)
+        if details is None:
+            continue
+        scored.append((_edition_score(cand, details, title_query, wanted),
+                       cand, details))
+    if not scored:
+        return None, None
+
+    if wanted:
+        matching = [item for item in scored
+                    if any(i.get("issue_number") == wanted
+                           for i in item[2].issues)]
+        pool = matching or scored
+    else:
+        pool = scored
+    _, cand, details = max(pool, key=lambda item: item[0])
+
+    if wanted:
+        for issue in details.issues:
+            if issue.get("issue_number") == wanted:
+                issue_details = get_details(issue["url"],
+                                            use_browser=use_browser,
+                                            browser=browser)
+                if issue_details is not None:
+                    details = issue_details
+                break
+    if details is not None:
+        details.title = details.title or cand.get("title", "")
+    return cand, details
+
+
+def _league_details_for(candidates: list[dict], wanted: str, title_query: str,
+                        browser=None, use_browser: bool = True):
+    """Best League comic page; League candidates carry the issue in the slug."""
+    pool = list(candidates)
+    if wanted:
+        matching = [c for c in pool if (c.get("issue_number") or "") == wanted]
+        if not matching:
+            return None, None
+        pool = matching
+    pool = sorted(pool, key=lambda c: _candidate_rank(c.get("title", ""),
+                                                      title_query))
+    fallback = (None, None)
+    for cand in pool[:3]:
+        details = get_details(cand.get("url", ""), use_browser=use_browser,
+                              browser=browser)
+        if details is None:
+            continue
+        if _contains_issue(details, wanted):
+            return cand, details
+        if fallback == (None, None):
+            fallback = (cand, details)
+    return fallback
+
+
+def lookup(query: str, provider: str = "auto", use_browser: bool = True,
+           language: str | None = None):
+    """Search then fetch details for the best candidate, language-aware.
+
+    en-US queries try ComicVine first (original credits/synopses), then League,
+    then GQ. pt-BR/unknown queries try GQ first, then ComicVine, then League.
+    When the query contains an issue number (e.g. "Batman #1"), a provider that
+    cannot supply that issue is skipped so the next source can answer.
     Returns (candidates, details_or_none).
     """
     browser = _resolve_browser(None, use_browser) if use_browser else None
     try:
         title_query, wanted = _split_query(query)
-        candidates = search(title_query, use_browser=use_browser, provider=provider,
-                            browser=browser)
-        # Rerank by title relevance so the exact series isn't buried behind
-        # variants (Absolute Batman, almanaques, etc.) in the GQ result order.
-        order = sorted(range(len(candidates)),
-                       key=lambda i: (_candidate_rank(candidates[i].get("title", ""),
-                                                    title_query), i))
-        candidates = [candidates[i] for i in order]
-        scored = []
-        for cand in candidates[:8]:
-            if cand.get("source") != "guia_dos_quadrinhos":
+        fallback_cands: list[dict] = []
+        fallback_details: Optional[SourceResult] = None
+        for name in provider_order(provider, language):
+            if name == "comicvine" and not _comicvine_key():
+                log.info("ComicVine skipped: %s not set", CV_KEY_ENV)
                 continue
-            url = cand.get("url", "")
-            if "/capas/" not in url:
+            candidates = _dedupe(_provider_candidates(
+                name, title_query, browser, use_browser))
+            if not candidates:
+                log.info("provider %s returned no candidates for %r",
+                         name, title_query)
                 continue
-            details = get_details(url, use_browser=use_browser, browser=browser)
+            if name == "comicvine":
+                cand, details = _comicvine_details_for(
+                    candidates, wanted, title_query, browser, use_browser)
+            elif name == "guia_dos_quadrinhos":
+                cand, details = _gq_details_for(
+                    candidates, wanted, title_query, browser, use_browser)
+            else:
+                cand, details = _league_details_for(
+                    candidates, wanted, title_query, browser, use_browser)
             if details is None:
                 continue
-            scored.append((_edition_score(cand, details, title_query, wanted),
-                           cand, details))
-        if not scored:
-            return candidates, None
-
-        if wanted:
-            matching = [item for item in scored
-                        if any(i.get("issue_number") == wanted
-                               for i in item[2].issues)]
-            pool = matching or scored
-        else:
-            pool = scored
-        _, cand, details = max(pool, key=lambda item: item[0])
-
-        if wanted:
-            for issue in details.issues:
-                if issue.get("issue_number") == wanted:
-                    issue_details = get_details(issue["url"],
-                                               use_browser=use_browser,
-                                               browser=browser)
-                    if issue_details is not None:
-                        details = issue_details
-                    break
-        if details is not None:
-            details.title = details.title or cand.get("title", "")
-        return candidates, details
+            if _contains_issue(details, wanted):
+                return candidates, details
+            if fallback_details is None:
+                fallback_cands, fallback_details = candidates, details
+        return fallback_cands, fallback_details
     finally:
         if browser is not None:
             try:
@@ -883,22 +1168,32 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="external metadata sources")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    q = sub.add_parser("query", help="search both sites for a title")
+    q = sub.add_parser("query", help="search providers for a title")
     q.add_argument("query")
     q.add_argument("--no-browser", action="store_true")
+    q.add_argument("--language", default=None,
+                   help="edition language (e.g. en-US picks ComicVine first)")
+    q.add_argument("--provider", default="auto",
+                   help="auto (default), gq, comicvine, log/league")
     l = sub.add_parser("lookup", help="search and fetch details for the best match")
     l.add_argument("query")
     l.add_argument("--no-browser", action="store_true")
+    l.add_argument("--language", default=None,
+                   help="edition language (e.g. en-US picks ComicVine first)")
+    l.add_argument("--provider", default="auto",
+                   help="auto (default), gq, comicvine, log/league")
     page = sub.add_parser("page", help="extract metadata from one page")
     page.add_argument("url")
     page.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
 
     if args.cmd == "query":
-        cands = search(args.query, use_browser=not args.no_browser)
+        cands = search(args.query, use_browser=not args.no_browser,
+                       provider=args.provider, language=args.language)
         print(json.dumps(cands, ensure_ascii=False, indent=2))
     elif args.cmd == "lookup":
-        cands, details = lookup(args.query, use_browser=not args.no_browser)
+        cands, details = lookup(args.query, use_browser=not args.no_browser,
+                                provider=args.provider, language=args.language)
         print(json.dumps({
             "candidates": cands,
             "details": details.as_dict() if details else None,

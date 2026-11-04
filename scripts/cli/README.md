@@ -30,9 +30,9 @@ Run once before the first pipeline run. Safe to call repeatedly.
 | `fixers.sh <research.json> [--dry-run] [--json]` · `fixers.sh --diagnose-download <logfile\|->` | Deterministic repairs: removes offending tags (`TAG_UNSOURCED`, `TAG_ARC_*`, `TAG_ERA`, `TAG_TITLE_ECHO`) and re-validates; diagnoses `download.sh` `[ERROR]` lines (retry / dead link / install / config). |
 | `plan_order.sh --cbz <cbz>… --proposal <path> [--targets t1,t2]` · `--mode backfill\|extend --track <id> --until <unit>\|--from <unit>` | Reading-order planner: writes a proposal JSON and a RESULT block; never applies anything. |
 | `fetch.sh <url>` | Fetch a URL as readable text (`scripts/web.py`). |
-| `lookup.sh query "<title>" [--no-browser]` | Search Guia dos Quadrinhos and/or League of Comic Geeks for a title. Returns JSON candidates (title, publisher, cover date, URL, source). With a browser, solves Cloudflare Turnstile via `scripts/cloudflare.py`; `--no-browser` skips the browser (HTTP only; GQ search needs the browser because it is an ASP.NET POST). |
-| `lookup.sh lookup "<title>" [--no-browser]` | Search and fetch details for the best GQ edition/issue. Reranks by title relevance/periodical status and matches `#N` when present. Prints `candidates` plus `details` (creators, publisher, date, category, pages, format, price). |
-| `lookup.sh page <url> [--no-browser]` | Extract metadata (title, issue number, publisher, cover date, creators, GTIN/UPC) from a single results/page URL. |
+| `lookup.sh query "<title>" [--language L] [--provider P] [--no-browser]` | Search the metadata providers for a title. Returns JSON candidates (title, publisher, cover date, URL, source). Order is language-aware: `en-US` → ComicVine, League, GQ; `pt-BR`/unknown → GQ, ComicVine, League. `--provider gq|comicvine|log` restricts it. With a browser, solves Cloudflare Turnstile via `scripts/cloudflare.py`; `--no-browser` skips the browser (HTTP only; GQ search needs the browser because it is an ASP.NET POST). |
+| `lookup.sh lookup "<title>" [--language L] [--provider P] [--no-browser]` | Search and fetch details for the best candidate. Reranks by title relevance/periodical status, matches `#N` when present, and falls through to the next provider if the issue is not there. Prints `candidates` plus `details` (creators, publisher, date, category, pages, format, price). |
+| `lookup.sh page <url> [--no-browser]` | Extract metadata (title, issue number, publisher, cover date, creators, GTIN/UPC) from a single GQ/League page or ComicVine API URL. |
 | `extract_batch.sh [--dry-run]` | **Step 0 of a batch (also automatic).** Expands every zip-batch: a `.zip` whose non-junk members are all convertible raws (`.cbr/.cbz/.rar/.pdf/.zip`) → extracted into `input/<stem>/` and deleted after a verified extraction. Zips of images and mixed zips are left untouched. Exit 1 = some zip errored. |
 | `prepare_batch.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--no-montage] [--language <tag>]` | **Step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, Tesseract edition-language detection (`--language` overrides it), one brief per file. Prints `MANIFEST=`, a per-file table, `LOW_CONFIDENCE` lines, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/dc-comics-ai/lotes/<id>/`. Exit 2 = some files `ERROR`. Detection needs the `eng+por+deu` Tesseract packs. |
 | `wikitext_summary.sh --prefix P N… [--title N=Title] [--out DIR]` | The wikitext step alone: readable per-issue cheat sheets (`StoryTitle1`, `Synopsis1` present/empty + text, credits, cover date, `Event`, parsed `Appearing1`). |
@@ -256,12 +256,14 @@ Order of operations: `--audit` → build manifest → `--dry-run` → review →
 
 ---
 
-## External metadata sources (Guia / League) — `lookup.sh` / `scripts/sources.py`
+## External metadata sources (Guia / ComicVine / League) — `lookup.sh` / `scripts/sources.py`
 
-Two sites are worth scraping for metadata when the wikitext packet is not enough:
-**Guia dos Quadrinhos** (pt-BR editions, publisher, issue pages) and **League of
-Comic Geeks** (en-US, UPC/variants). Both sit behind Cloudflare Turnstile, so
-plain HTTP gets a `Just a moment…` / `Um momento…` page.
+Three sources are worth querying when the wikitext packet is not enough:
+**Guia dos Quadrinhos** (pt-BR editions, publisher, issue pages), **ComicVine**
+(en-US API: original credits, synopses, volume data) and **League of Comic
+Geeks** (en-US, UPC/variants). GQ and League sit behind Cloudflare Turnstile, so
+plain HTTP gets a `Just a moment…` / `Um momento…` page; ComicVine is a JSON API
+and only needs a key.
 
 - `scripts/cloudflare.py` — headed Patchright browser modeled on
   `ps4-games-downloader/turnstile_solver.py`: it runs with a real window inside
@@ -271,40 +273,50 @@ plain HTTP gets a `Just a moment…` / `Um momento…` page.
   `cf-turnstile-response` first). The challenge is non-deterministic (~15 s
   sometimes, sometimes never); `lookup` reuses one browser instance and retries,
   and callers should treat failure as "try the next source/fallback".
-- `scripts/sources.py` — provider layer. GQ search is an ASP.NET POST form
-  (`input[name="ctl00$TextBusca"]`); after the results landing it navigates
-  (plain GET, not click) to `/titulos/<query>` and parses the edition table
-  (title, publisher, licensor, cover date, number of editions) into
-  `/capas/<slug>/<id>` candidates. `get_details` parses `/capas/...` (edition +
-  issue list) and `/edicao/...` (one issue: title, publisher, date, creators,
-  category, pages, format, price). League uses `GET /search?keyword=...` and
-  parses `/comic/<id>/<slug>` pages. `lookup` reranks candidates by title
-  relevance/periodical status and fetches up to 8 editions, matching the issue
-  when the query contains `#1`. It never raises; failures return no candidates
-  and the pipeline falls back to `websearch`.
+- `scripts/sources.py` — provider layer with language-aware order:
+  **en-US** → ComicVine, League, GQ; **pt-BR/unknown** → GQ, ComicVine, League.
+  An explicit `provider` (`gq`, `comicvine`, `log`/`league`) restricts the run.
+  ComicVine reads `COMICVINE_API_KEY` from `.env`/the environment (free key at
+  <https://comicvine.gamespot.com/api/>); without it the provider is skipped.
+  GQ search is an ASP.NET POST form (`input[name="ctl00$TextBusca"]`); after the
+  results landing it navigates (plain GET, not click) to `/titulos/<query>` and
+  parses the edition table (title, publisher, licensor, cover date, number of
+  editions) into `/capas/<slug>/<id>` candidates. `get_details` parses
+  `/capas/...` (edition + issue list) and `/edicao/...` (one issue: title,
+  publisher, date, creators, category, pages, format, price), and maps ComicVine
+  `issue/<id>` JSON to the same `SourceResult` (creators by role, volume,
+  original language). League uses `GET /search?keyword=...` and parses
+  `/comic/<id>/<slug>` pages. `lookup` reranks candidates by title
+  relevance/periodical status, fetches up to 8 GQ editions, matches the issue
+  when the query contains `#1`, and **falls through to the next provider** if
+  the requested issue is not there. It never raises; failures return no
+  candidates and the pipeline falls back to `websearch`.
 - Caching: plain HTML/browser HTML is cached under `.data/cache/sources/<sha1>.json`
-  for 7 days; challenge pages are never cached. Browser profile:
-  `.data/cache/cf-profile`.
+  for 7 days; ComicVine search/detail JSON is cached the same way; challenge
+  pages are never cached. Browser profile: `.data/cache/cf-profile`.
 - `scripts/cli/lookup.sh` — CLI wrapper (`query`, `lookup`, `page`), auto-`xvfb-run`
   when available and no `DISPLAY`.
 
 CLI:
 
 ```
-./scripts/cli/lookup.sh query "Batman"          # JSON candidates (editions/comics)
-./scripts/cli/lookup.sh lookup "Batman #1"      # candidates + best full issue metadata
-./scripts/cli/lookup.sh page <gq-or-log-url>    # metadata from one page
+./scripts/cli/lookup.sh query "Batman"                 # JSON candidates
+./scripts/cli/lookup.sh lookup "Batman #1"             # candidates + best issue
+./scripts/cli/lookup.sh lookup "Batman #1" --language en-US   # ComicVine first
+./scripts/cli/lookup.sh lookup "Batman #1" --provider comicvine
+./scripts/cli/lookup.sh page <gq-or-log-url>           # metadata from one page
 ```
 
 Dependencies for this path: `beautifulsoup4` and `patchright` (in
 `requirements.txt`), plus `patchright install chrome/chromium` if the bundled
-build is missing, and `xvfb-run`/`Xvfb` on Linux without a display. Without them,
-`lookup.sh` still works for sites that don't challenge; GQ search needs the
-browser because it is an ASP.NET POST, so `--no-browser` mainly disables League.
+build is missing, and `xvfb-run`/`Xvfb` on Linux without a display. ComicVine
+only needs `COMICVINE_API_KEY` (no browser). Without a browser, `lookup.sh`
+still works for sites that don't challenge; GQ search needs the browser because
+it is an ASP.NET POST, so `--no-browser` mainly disables GQ/League.
 
-The scraper is best-effort and never blocks the pipeline: if both providers fail,
-the researcher falls back to websearch snippets and the artifact is flagged for
-human review via `Items needing attention`.
+The scraper is best-effort and never blocks the pipeline: if every provider
+fails, the researcher falls back to websearch snippets and the artifact is
+flagged for human review via `Items needing attention`.
 
 ---
 

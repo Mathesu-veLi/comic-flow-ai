@@ -202,3 +202,180 @@ def test_fetch_html_ignores_stale_challenge_cache(tmp_path, monkeypatch):
     )
     assert sources.fetch_html(url, use_browser=False) == "<html><h1>Batman #1</h1></html>"
     assert sources._cache_get(url) == "<html><h1>Batman #1</h1></html>"
+
+
+# --------------------------------------------------------------- ComicVine
+
+def test_provider_order_language_aware():
+    assert sources.provider_order("auto", "en-US")[0] == "comicvine"
+    assert sources.provider_order("auto", "en")[0] == "comicvine"
+    assert sources.provider_order("auto", "pt-BR")[0] == "guia_dos_quadrinhos"
+    assert sources.provider_order("auto", None)[0] == "guia_dos_quadrinhos"
+    assert sources.provider_order("gq", "en-US") == ["guia_dos_quadrinhos"]
+    assert sources.provider_order("league", "en-US") == ["league_of_comic_geeks"]
+    assert sources.provider_order("cv", "pt-BR") == ["comicvine"]
+
+
+def test_dedupe_and_contains_issue():
+    a = {"url": "u1", "title": "A"}
+    b = {"url": "u1", "title": "A2"}
+    c = {"url": "u2", "title": "B"}
+    assert sources._dedupe([a, b, c]) == [a, c]
+    details = sources.SourceResult(issue_number="1")
+    assert sources._contains_issue(details, "1")
+    assert not sources._contains_issue(details, "2")
+    assert sources._contains_issue(details, "")
+    assert sources._contains_issue(
+        sources.SourceResult(issues=[{"issue_number": "2"}]), "2")
+
+
+def test_comicvine_search_maps_issues(monkeypatch):
+    monkeypatch.setattr(sources, "_cv_cache_get", lambda key: None)
+    monkeypatch.setattr(sources, "_cv_cache_put", lambda key, value: None)
+    monkeypatch.setattr(sources, "_cv_get", lambda endpoint, params=None, timeout=25: {
+        "results": [
+            {
+                "id": 101,
+                "name": "Batman #1",
+                "issue_number": "1",
+                "cover_date": "1984-07-11",
+                "publisher": {"name": "DC Comics"},
+                "site_detail_url": "https://comicvine.gamespot.com/batman-1/4000-123/",
+            }
+        ]
+    })
+    res = sources._comicvine_search("Batman #1")
+    assert len(res) == 1
+    assert res[0]["comicvine_id"] == "101"
+    assert res[0]["issue_number"] == "1"
+    assert res[0]["publisher"] == "DC Comics"
+    assert res[0]["source"] == "comicvine"
+
+
+def test_comicvine_details_maps_roles(monkeypatch):
+    monkeypatch.setattr(sources, "_cv_cache_get", lambda key: None)
+    monkeypatch.setattr(sources, "_cv_cache_put", lambda key, value: None)
+    monkeypatch.setattr(sources, "_cv_get", lambda endpoint, params=None, timeout=25: {
+        "results": {
+            "id": 101,
+            "name": "Batman #1",
+            "issue_number": "1",
+            "cover_date": "1984-07-11",
+            "publisher": {"name": "DC Comics"},
+            "site_detail_url": "https://comicvine.gamespot.com/batman-1/4000-123/",
+            "volume": {"name": "Batman", "original_language": "English"},
+            "creators": [
+                {"role": "Writer", "name": "Denny O'Neil"},
+                {"role": "Penciler", "name": "Neal Adams"},
+                {"role": "Colorist", "name": "Troy Barenberg"},
+                {"role": "Letterer", "name": "Jim Starlin"},
+                {"role": "Translator", "name": "Someone"},
+                {"role": "Editor", "name": "Julius Schwartz"},
+            ],
+        }
+    })
+    r = sources._comicvine_details("101")
+    assert r is not None
+    assert r.title == "Batman #1"
+    assert r.issue_number == "1"
+    assert r.publisher == "DC Comics"
+    assert r.creators["writer"] == "Denny O'Neil"
+    assert r.creators["artist"] == "Neal Adams"
+    assert r.creators["color"] == "Troy Barenberg"
+    assert r.creators["letterer"] == "Jim Starlin"
+    assert r.creators["translator"] == "Someone"
+    assert r.creators["editor"] == "Julius Schwartz"
+    assert "Série: Batman" in r.notes
+    assert "Comic Vine" in r.notes
+
+
+def test_search_prefers_comicvine_for_en(monkeypatch):
+    monkeypatch.setattr(sources, "_comicvine_key", lambda: "key")
+    calls = []
+
+    def fake(name, query, browser=None, use_browser=True):
+        calls.append(name)
+        if name == "comicvine":
+            return [{"title": "Batman #1", "source": "comicvine",
+                     "comicvine_id": "1"}]
+        return [{"title": "wrong", "source": name}]
+
+    monkeypatch.setattr(sources, "_provider_candidates", fake)
+    res = sources.search("Batman #1", use_browser=False, language="en-US")
+    assert calls == ["comicvine"]
+    assert res[0]["title"] == "Batman #1"
+
+
+def test_search_falls_through_without_comicvine_key(monkeypatch):
+    monkeypatch.setattr(sources, "_comicvine_key", lambda: "")
+    calls = []
+
+    def fake(name, query, browser=None, use_browser=True):
+        calls.append(name)
+        if name == "guia_dos_quadrinhos":
+            return [{"title": "Batman", "source": "guia_dos_quadrinhos",
+                     "url": "u"}]
+        return []
+
+    monkeypatch.setattr(sources, "_provider_candidates", fake)
+    res = sources.search("Batman", use_browser=False, language="en-US")
+    assert calls == ["league_of_comic_geeks", "guia_dos_quadrinhos"]
+    assert res[0]["title"] == "Batman"
+
+
+def test_lookup_uses_comicvine_for_en(monkeypatch):
+    monkeypatch.setattr(sources, "_comicvine_key", lambda: "key")
+    cands = [{"title": "Batman #1", "issue_number": "1",
+              "source": "comicvine", "comicvine_id": "42",
+              "url": "https://comicvine.gamespot.com/api/issue/42/"}]
+    details = sources.SourceResult(title="Batman #1", issue_number="1",
+                                   publisher="DC Comics", source="comicvine")
+
+    monkeypatch.setattr(
+        sources, "_provider_candidates",
+        lambda name, query, browser=None, use_browser=True:
+        cands if name == "comicvine" else [],
+    )
+    monkeypatch.setattr(sources, "_comicvine_details", lambda cid: details)
+    got_cands, got_details = sources.lookup(
+        "Batman #1", use_browser=False, language="en-US")
+    assert got_cands == cands
+    assert got_details is details
+
+
+def test_lookup_falls_back_to_gq_when_comicvine_misses_issue(monkeypatch):
+    monkeypatch.setattr(sources, "_comicvine_key", lambda: "key")
+    cv = [{"title": "Batman", "issue_number": "", "source": "comicvine",
+           "comicvine_id": "1"}]
+    gq = [{"title": "Batman 1ª Série", "source": "guia_dos_quadrinhos",
+           "url": "https://www.guiadosquadrinhos.com/capas/x/1"}]
+    gq_details = sources.SourceResult(title="Batman 1ª Série - n° 1",
+                                      issue_number="1",
+                                      source="guia_dos_quadrinhos")
+
+    def fake(name, query, browser=None, use_browser=True):
+        if name == "comicvine":
+            return cv
+        if name == "guia_dos_quadrinhos":
+            return gq
+        return []
+
+    monkeypatch.setattr(sources, "_provider_candidates", fake)
+    monkeypatch.setattr(sources, "_comicvine_details", lambda cid: None)
+
+    def fake_gq(cands, wanted, query, browser=None, use_browser=True):
+        return gq[0], gq_details
+
+    monkeypatch.setattr(sources, "_gq_details_for", fake_gq)
+    got_cands, got_details = sources.lookup(
+        "Batman #1", use_browser=False, language="en-US")
+    assert got_cands == gq
+    assert got_details is gq_details
+
+
+def test_get_details_comicvine_api_url(monkeypatch):
+    sentinel = sources.SourceResult(title="Batman #1")
+    monkeypatch.setattr(sources, "_comicvine_details", lambda cid: sentinel)
+    got = sources.get_details(
+        "https://comicvine.gamespot.com/api/issue/42/", use_browser=False)
+    assert got is sentinel

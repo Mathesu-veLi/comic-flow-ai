@@ -224,14 +224,22 @@ mkdir -p /mnt/HDD/Document/comics/.data/{input,cache/{research,covers},logs}
 
 ### External metadata sources (opt-in)
 
-`./scripts/cli/lookup.sh query "Batman"` searches Guia dos Quadrinhos and/or
-League of Comic Geeks and prints JSON candidates (edition title, publisher,
-cover date, URL, source). `./scripts/cli/lookup.sh lookup "Batman #1"` also
-fetches the best match: it picks the edition whose title best matches the query
-(preferring the exact series/periodical over variants), resolves the issue when
-the query contains `#1`, and prints its full metadata (creators, publisher,
-date, category, pages, format, price). `lookup.sh page <url>` extracts metadata
-from a single GQ/League page.
+`./scripts/cli/lookup.sh query "Batman"` searches the metadata providers and
+prints JSON candidates (title, publisher, cover date, URL, source).
+`./scripts/cli/lookup.sh lookup "Batman #1"` also fetches the best match: it
+picks the edition whose title best matches the query (preferring the exact
+series/periodical over variants), resolves the issue when the query contains
+`#1`, and prints its full metadata (creators, publisher, date, category, pages,
+format, price). `lookup.sh page <url>` extracts metadata from a single
+GQ/League/ComicVine page.
+
+Provider order is language-aware: **en-US** tries **ComicVine** first (original
+credits/synopses), then League of Comic Geeks, then Guia dos Quadrinhos;
+**pt-BR/unknown** tries Guia dos Quadrinhos first, then ComicVine, then League.
+Pass `--language en-US` (or `--provider comicvine`) to force it. ComicVine needs
+a free `COMICVINE_API_KEY` in `.env`; without it that provider is skipped.
+`lookup` falls through to the next provider when the requested issue is not in
+the first one.
 
 The Cloudflare bypass (`scripts/cloudflare.py`, Patchright headed under Xvfb) is
 modeled on `ps4-games-downloader/turnstile_solver.py`: no headless, no extra

@@ -414,12 +414,15 @@ spend more effort chasing digits.
    confirmation required. A 10-digit ISBN-10 in the sidecar converts to ISBN-13 before
    filling.
 2. **Web source**, when the file has no readable barcode or the digits fail the check digit:
+   - Structured lookup: `./scripts/cli/lookup.sh lookup "<series> #<N>" --language <edition language>`
+     (language-aware: en-US tries **ComicVine** first, pt-BR tries **Guia dos Quadrinhos**
+     first; League is the next fallback). It bypasses Cloudflare under Xvfb and caches results.
    - Local editions: the licensed publisher's site (e.g. **panini.com.br**, **panini.de**),
      or a `websearch` result snippet for `<title> ISBN`.
    - US editions: **leagueofcomicgeeks.com**, **comicvine.gamespot.com**, or a `websearch`
      result snippet for `<title> barcode`.
-   - `guiadosquadrinhos.com` and `amazon.com.br` currently return **HTTP 403** — do not
-     fetch them directly; rely on search snippets instead.
+   - If the lookup browser is unavailable, `guiadosquadrinhos.com` and `amazon.com.br` may
+     return **HTTP 403** — rely on `websearch` snippets instead.
 3. Still uncertain → `gtin: ""` and note it in `notes`.
 
 The sidecar barcode digits may also be used to locate the issue during research, but the
@@ -617,7 +620,12 @@ pt-BR library that means the Brazilian title when there is one.
 
 The edition language (`metadata.language`, or `LANGUAGE` in the brief) selects the source
 set. `locales/<tag>.json` → `research_sources` lists the same domains in machine-readable
-form.
+form. The structured fallback is
+`./scripts/cli/lookup.sh lookup "<series> #<N>" --language <tag>` — **en-US** tries the
+ComicVine API first (needs `COMICVINE_API_KEY` in `.env`), then League of Comic Geeks, then
+Guia dos Quadrinhos; **pt-BR/unknown** tries Guia dos Quadrinhos first, then ComicVine, then
+League. GQ/League run through the headed-Xvfb Cloudflare bypass; `lookup` moves to the next
+provider when the first one has no matching issue.
 
 ### Rules across all languages
 
@@ -638,16 +646,16 @@ form.
 |--------|---------|
 | dc.fandom.com | Credits, story title, characters, issue pages (use the **API/wikitext**; direct HTML is 403) |
 | dc.com | Publisher confirmation, official synopsis, solicitation headline |
-| comicvine.gamespot.com | Issue/volume data, credits, synopsis, UPC — **currently HTTP 403**; use `websearch` snippets |
+| comicvine.gamespot.com | Issue/volume data, credits, synopsis, UPC — first choice via `lookup.sh --language en-US` (API; needs `COMICVINE_API_KEY`); without the key use `websearch` snippets |
 | comics.org (Grand Comics Database) | Issue index, credits, publication dates, cover dates |
-| leagueofcomicgeeks.com | US UPC/barcode — **currently HTTP 403**; use `websearch` snippets |
+| leagueofcomicgeeks.com | US UPC/barcode — next fallback via `lookup.sh` (Cloudflare bypass); otherwise `websearch` snippets |
 | comicbookherald.com | Reading orders, crossover context |
 
 ### pt-BR
 
 | Domain | Use for |
 |--------|---------|
-| guiadosquadrinhos.com | Brazilian editions, publisher, GTIN — **currently HTTP 403**; use `websearch` snippets |
+| guiadosquadrinhos.com | Brazilian editions, publisher, GTIN — first choice via `lookup.sh --language pt-BR` (Cloudflare bypass); otherwise `websearch` snippets |
 | dc.fandom.com (including the `/pt-br` wiki) | Portuguese credits, titles, characters, synopses |
 | panini.com.br | Panini editions, GTIN |
 | amazon.com.br | GTIN, Brazilian edition confirmation — **currently HTTP 403**; use `websearch` snippets |

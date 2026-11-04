@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Look up metadata from external sources (Guia dos Quadrinhos / League of Comic Geeks).
-# Uses a headed browser under Xvfb (invisible) to solve Cloudflare challenges.
+# Look up metadata from external sources (Guia dos Quadrinhos / ComicVine /
+# League of Comic Geeks). Provider order is language-aware: en-US prefers
+# ComicVine, pt-BR prefers Guia dos Quadrinhos. ComicVine needs
+# COMICVINE_API_KEY in .env. GQ/League use a headed browser under Xvfb
+# (invisible) to solve Cloudflare challenges.
 # Requires: patchright installed and its Chromium available.
 set -euo pipefail
 export PYTHONUNBUFFERED=1
