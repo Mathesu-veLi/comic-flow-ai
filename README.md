@@ -71,6 +71,8 @@ pipeline ─ prepare_batch.sh ─ series_info ─ read_covers ─┬─ research
 │   ├── research_issue.py        ← research one issue + validate/fix/retry
 │   ├── series_info.py           ← cached series-level research
 │   ├── plan_order.py            ← reading-order proposals
+│   ├── cloudflare.py            ← headed Patchright Cloudflare Turnstile resolver
+│   ├── sources.py               ← Guia dos Quadrinhos / League metadata providers
 │   ├── wiki_prefix.py           ← Fandom prefix lookup (wikitext recovery)
 │   ├── fixers.py                ← deterministic tag fixers + download diagnosis
 │   ├── router.py                ← deterministic destination routing
@@ -219,6 +221,27 @@ mkdir -p /mnt/HDD/Document/comics/.data/{input,cache/{research,covers},logs}
 ```
 
 ---
+
+### External metadata sources (opt-in)
+
+`./scripts/cli/lookup.sh query "Batman"` searches Guia dos Quadrinhos and/or
+League of Comic Geeks and prints JSON candidates (edition title, publisher,
+cover date, URL, source). `./scripts/cli/lookup.sh lookup "Batman #1"` also
+fetches the best match: it picks the edition whose title best matches the query
+(preferring the exact series/periodical over variants), resolves the issue when
+the query contains `#1`, and prints its full metadata (creators, publisher,
+date, category, pages, format, price). `lookup.sh page <url>` extracts metadata
+from a single GQ/League page.
+
+The Cloudflare bypass (`scripts/cloudflare.py`, Patchright headed under Xvfb) is
+modeled on `ps4-games-downloader/turnstile_solver.py`: no headless, no extra
+Chromium args, persistent `cf_clearance` profile, and — if the widget does not
+solve itself — a real mouse movement + click on the iframe coordinates, with a
+`cf-turnstile-response` check before clicking. It is optional: without
+`patchright`/a browser the script tries plain HTTP and reports what it could not
+get. Scraping is best-effort, cached for 7 days, and the research pipeline still
+falls back to websearch when it fails. See
+`scripts/cli/README.md` → "External metadata sources".
 
 ## Usage
 

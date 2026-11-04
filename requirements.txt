@@ -11,6 +11,8 @@ curl_cffi>=0.7.0        # download.sh: MediaFire/4shared/TeraBox with a real bro
 spylls>=0.1.7           # pure-Python hunspell — pt_BR dictionary (accents.sh)
 pytesseract>=0.3.10     # OCR for edition-language detection (needs the system tesseract binary)
 langid>=1.1.6           # language identification of the OCR text, restricted to SUPPORTED_LANGUAGES
+beautifulsoup4>=4.12.0  # HTML parsing for scripts/sources.py (Guia / League scrapers)
+patchright>=1.64.0      # optional headed Cloudflare Turnstile bypass (scripts/cloudflare.py)
 
 # System dependencies (install via pacman on CachyOS / Arch):
 #   sudo pacman -S unrar poppler hunspell-pt-br
