@@ -81,10 +81,17 @@ class Settings:
 
     @staticmethod
     def _auth_headers(key: str, header: str) -> dict:
+        # A real User-Agent is required: Groq's Cloudflare edge rejects
+        # urllib's default "Python-urllib/x.y" with HTTP 403 (error 1010).
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "dc-comics-ai/1.0",
+        }
         if header.lower() == "authorization":
-            return {"Content-Type": "application/json",
-                    "Authorization": f"Bearer {key}"}
-        return {"Content-Type": "application/json", header: key}
+            headers["Authorization"] = f"Bearer {key}"
+        else:
+            headers[header] = key
+        return headers
 
     @property
     def auth_value(self) -> str:
@@ -128,6 +135,8 @@ def settings() -> Settings:
         vision_api_key = get("OPENROUTER_API_KEY")
     elif "generativelanguage.googleapis.com" in vision_base_url:
         vision_api_key = get("GOOGLE_GENERATIVE_AI_API_KEY")
+    elif "api.groq.com" in vision_base_url:
+        vision_api_key = get("GROQ_API_KEY")
     else:
         vision_api_key = api_key
     if get("LLM_VISION_AUTH_HEADER"):
@@ -135,7 +144,8 @@ def settings() -> Settings:
     elif vision_base_url == base_url:
         vision_auth_header = auth_header
     elif ("openrouter.ai" in vision_base_url
-          or "generativelanguage.googleapis.com" in vision_base_url):
+          or "generativelanguage.googleapis.com" in vision_base_url
+          or "api.groq.com" in vision_base_url):
         vision_auth_header = "authorization"
     else:
         vision_auth_header = auth_header
