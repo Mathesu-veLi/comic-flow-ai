@@ -50,44 +50,59 @@ class LLMError(RuntimeError):
         self.body = body
 
 
-def _post(payload: dict, timeout: int, cfg=None) -> dict:
+def _post(payload: dict, timeout: int, cfg=None, api_key: str | None = None) -> dict:
     cfg = cfg or settings_mod.settings()
-    if not cfg.api_key:
+    key = cfg.api_key if api_key is None else api_key
+    if not key:
         raise LLMError(
             "LLM_API_KEY is empty — copy .env.example to .env and fill it in "
-            "(or set LLM_VISION_API_KEY for vision)."
+            "(LLM_API_KEY_1, LLM_API_KEY_2, … or LLM_API_KEY; numbered "
+            "LLM_VISION_API_KEY_N for vision)."
         )
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         cfg.base_url + "/chat/completions",
         data=body,
-        headers=cfg.headers,
+        headers=cfg._auth_headers(key, cfg.auth_header),
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
 
 
+# A rejected/revoked key or a key at its quota/rate limit: rotate immediately.
+ROTATE_ON = {401, 402, 403}
+
+
 def _complete(cfg, payload: dict, timeout: int | None = None) -> dict:
+    keys = list(cfg.api_keys) or ([cfg.api_key] if cfg.api_key else [])
+    if not keys:
+        _post(payload, timeout or cfg.timeout, cfg)  # raises the empty-key error
     attempts = max(1, cfg.retries)
-    last: Exception | None = None
-    for attempt in range(attempts):
-        try:
-            return _post(payload, timeout or cfg.timeout, cfg)
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:500]
-            if exc.code in RETRYABLE and attempt < attempts - 1:
-                _sleep(attempt, exc.headers.get("Retry-After"))
+    last: LLMError | None = None
+    for index, key in enumerate(keys):
+        has_next = index < len(keys) - 1
+        for attempt in range(attempts):
+            try:
+                return _post(payload, timeout or cfg.timeout, cfg, api_key=key)
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")[:500]
                 last = LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail)
-                continue
-            raise LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail) from None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            if attempt < attempts - 1:
-                _sleep(attempt, None)
-                last = LLMError(str(exc))
-                continue
-            raise LLMError(f"network error: {exc}") from None
-    raise LLMError(f"exhausted retries: {last}")
+                if exc.code in ROTATE_ON or (exc.code == 429 and has_next):
+                    break
+                if exc.code in RETRYABLE and attempt < attempts - 1:
+                    _sleep(attempt, exc.headers.get("Retry-After"))
+                    continue
+                if exc.code in RETRYABLE:
+                    break
+                raise last from None
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last = LLMError(f"network error: {exc}")
+                if attempt < attempts - 1:
+                    _sleep(attempt, None)
+                    continue
+                break
+    raise last or LLMError(f"exhausted retries: {last}")
 
 
 def chat(

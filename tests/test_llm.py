@@ -6,6 +6,7 @@ is scripted, so the suite never touches the gateway.
 
 import io
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -361,3 +362,131 @@ def test_headers_include_user_agent(monkeypatch):
     cfg = settings_mod.settings()
     assert cfg.headers["User-Agent"] == "dc-comics-ai/1.0"
     assert cfg.headers["x-api-key"] == cfg.api_key
+
+
+# ----------------------------------------------------------- key rotation ----
+
+def _clear_keys(monkeypatch):
+    settings_mod._loaded = True
+    for name in list(os.environ):
+        if (name.startswith("LLM_API_KEY_") or name.startswith("LLM_VISION_API_KEY")
+                or name in ("LLM_API_KEY", "LLM_VISION_API_KEY", "OPENROUTER_API_KEY",
+                            "GOOGLE_GENERATIVE_AI_API_KEY", "GROQ_API_KEY")):
+            monkeypatch.delenv(name, raising=False)
+
+
+def test_numbered_text_keys_sorted_numeric_and_deduped(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_API_KEY_10", "k10")
+    monkeypatch.setenv("LLM_API_KEY_2", "k2")
+    monkeypatch.setenv("LLM_API_KEY_1", "k1")
+    monkeypatch.setenv("LLM_API_KEY", "legacy")
+    monkeypatch.setenv("LLM_API_KEY_3", "k1")  # duplicate ignored
+    cfg = settings_mod.settings()
+    assert cfg.api_keys == ("k1", "k2", "k10", "legacy")
+    assert cfg.api_key == "k1"
+
+
+def test_numbered_vision_keys_fall_back_to_text_key_at_same_index(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_BASE_URL", "https://ai-gateway.kilo.ai/api/v1")
+    monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
+    monkeypatch.setenv("LLM_VISION_BASE_URL", "https://api.groq.com/openai/v1")
+    monkeypatch.setenv("LLM_API_KEY_1", "text-1")
+    monkeypatch.setenv("LLM_API_KEY_2", "text-2")
+    monkeypatch.setenv("LLM_API_KEY_3", "text-3")
+    monkeypatch.setenv("LLM_VISION_API_KEY_1", "vision-1")
+    monkeypatch.setenv("LLM_VISION_API_KEY_2", "")
+    monkeypatch.setenv("GROQ_API_KEY", "provider-key")
+    cfg = settings_mod.settings()
+    assert cfg.api_keys == ("text-1", "text-2", "text-3")
+    assert cfg.vision_api_keys == (
+        "vision-1", "text-2", "text-3", "provider-key")
+    assert cfg.vision_api_key == "vision-1"
+    assert cfg.vision_auth_header == "authorization"
+    vcfg = cfg.vision_settings()
+    assert vcfg.api_keys == cfg.vision_api_keys
+    assert vcfg.api_key == "vision-1"
+    assert vcfg.headers["Authorization"] == "Bearer vision-1"
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_chat_rotates_key_on_rejected_or_rate_limited_key(monkeypatch, status):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_AUTH_HEADER", "authorization")
+    monkeypatch.setenv("LLM_API_KEY_1", "key-one")
+    monkeypatch.setenv("LLM_API_KEY_2", "key-two")
+    seen = []
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req.headers.get("Authorization"))
+        if len(seen) == 1:
+            raise _http_error(status, "key rejected")
+        return FakeResponse(b'{"choices":[{"message":{"content":"PONG"}}]}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(client.time, "sleep", lambda *_: None)
+    resp = client.chat([{"role": "user", "content": "hi"}])
+    assert client.content_of(resp) == "PONG"
+    assert seen == ["Bearer key-one", "Bearer key-two"]
+
+
+def test_chat_tries_all_keys_and_reports_last_error(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_AUTH_HEADER", "authorization")
+    monkeypatch.setenv("LLM_API_KEY_1", "key-one")
+    monkeypatch.setenv("LLM_API_KEY_2", "key-two")
+    seen = []
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req.headers.get("Authorization"))
+        raise _http_error(401, "bad key")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(client.LLMError) as excinfo:
+        client.chat([{"role": "user", "content": "hi"}])
+    assert excinfo.value.status == 401
+    assert seen == ["Bearer key-one", "Bearer key-two"]
+
+
+def test_chat_503_exhausts_retries_then_moves_to_next_key(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_AUTH_HEADER", "authorization")
+    monkeypatch.setenv("LLM_API_KEY_1", "key-one")
+    monkeypatch.setenv("LLM_API_KEY_2", "key-two")
+    monkeypatch.setenv("LLM_MAX_RETRIES", "2")
+    seen = []
+
+    def fake_urlopen(req, timeout=None):
+        seen.append(req.headers.get("Authorization"))
+        if len(seen) < 3:
+            raise _http_error(503, "down")
+        return FakeResponse(b'{"choices":[{"message":{"content":"PONG"}}]}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(client.time, "sleep", lambda *_: None)
+    resp = client.chat([{"role": "user", "content": "hi"}])
+    assert client.content_of(resp) == "PONG"
+    assert seen == ["Bearer key-one", "Bearer key-one", "Bearer key-two"]
+
+
+def test_vision_rotates_numbered_vision_keys(monkeypatch, tmp_path):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_VISION_BASE_URL", "https://api.groq.com/openai/v1")
+    monkeypatch.setenv("LLM_VISION_API_KEY_1", "gsk-one")
+    monkeypatch.setenv("LLM_VISION_API_KEY_2", "gsk-two")
+    img = tmp_path / "probe.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n")
+    seen = []
+
+    def fake_urlopen(req, timeout=None):
+        seen.append((req.full_url, req.headers.get("Authorization")))
+        if len(seen) == 1:
+            raise _http_error(429, "rate limited")
+        return FakeResponse(b'{"choices":[{"message":{"content":"OK"}}]}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(client.time, "sleep", lambda *_: None)
+    assert client.vision("read", [str(img)]) == "OK"
+    assert seen[0][0].startswith("https://api.groq.com/openai/v1/chat/completions")
+    assert [auth for _, auth in seen] == ["Bearer gsk-one", "Bearer gsk-two"]

@@ -6,6 +6,10 @@ committed, and the two concerns (library paths vs. model credentials) belong to
 different files. `config.py` stays untouched — a value there would still win if
 the owner prefers to set `LLM_*` attributes in it.
 
+Key fallback: numbered `LLM_API_KEY_1`, `_2`, … are tried in order and the
+legacy `LLM_API_KEY` last; vision uses `LLM_VISION_API_KEY_N` with
+`LLM_API_KEY_N` as the fallback for an empty slot.
+
 Precedence: real environment variable > `.env` file > default below.
 
 Stdout contract of `settings()`: a plain object; nothing is printed, so the
@@ -15,6 +19,7 @@ callers keep their own output format.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, replace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -65,6 +70,40 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _numbered(prefix: str) -> dict[int, str]:
+    """`PREFIX_1`, `PREFIX_2`, … from the environment, keyed by number."""
+    load_env()
+    pattern = re.compile(rf"^{re.escape(prefix)}_(\d+)$")
+    found: dict[int, str] = {}
+    for name, value in os.environ.items():
+        match = pattern.match(name)
+        if match and value and value.strip():
+            found[int(match.group(1))] = value.strip()
+    return found
+
+
+def _dedupe(values) -> tuple[str, ...]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for value in values:
+        value = (value or "").strip()
+        if value and value not in seen:
+            seen.add(value)
+            out.append(value)
+    return tuple(out)
+
+
+def _provider_key(base_url: str) -> str:
+    """Convenience env var for known hosted endpoints (empty when unknown)."""
+    if "openrouter.ai" in base_url:
+        return get("OPENROUTER_API_KEY")
+    if "generativelanguage.googleapis.com" in base_url:
+        return get("GOOGLE_GENERATIVE_AI_API_KEY")
+    if "api.groq.com" in base_url:
+        return get("GROQ_API_KEY")
+    return ""
+
+
 @dataclass(frozen=True)
 class Settings:
     base_url: str
@@ -78,6 +117,8 @@ class Settings:
     vision_base_url: str = ""
     vision_api_key: str = ""
     vision_auth_header: str = ""
+    api_keys: tuple[str, ...] = ()
+    vision_api_keys: tuple[str, ...] = ()
 
     @staticmethod
     def _auth_headers(key: str, header: str) -> dict:
@@ -110,35 +151,52 @@ class Settings:
 
     def vision_settings(self) -> "Settings":
         """A copy pointing at the vision endpoint/key (falls back to the main one)."""
+        keys = tuple(self.vision_api_keys) or self.api_keys
         return replace(
             self,
             base_url=self.vision_base_url or self.base_url,
             api_key=self.vision_api_key or self.api_key,
             auth_header=self.vision_auth_header or self.auth_header,
+            api_keys=keys,
         )
 
 
 def settings() -> Settings:
     base_url = get("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-    api_key = get("LLM_API_KEY")
     auth_header = get("LLM_AUTH_HEADER", DEFAULT_AUTH_HEADER)
+
+    # Numbered keys rotate on 401/403/429/5xx: LLM_API_KEY_1, _2, … and the
+    # legacy unnumbered LLM_API_KEY as the last fallback.
+    text_numbered = _numbered("LLM_API_KEY")
+    vision_numbered = _numbered("LLM_VISION_API_KEY")
+    legacy_text = get("LLM_API_KEY")
+    legacy_vision = get("LLM_VISION_API_KEY")
+
+    api_keys = _dedupe(
+        [text_numbered[i] for i in sorted(text_numbered)] + [legacy_text]
+    )
+    api_key = api_keys[0] if api_keys else ""
 
     # Optional separate endpoint for vision calls (e.g. OpenRouter free vision
     # models while text stays on the main gateway). Without these overrides it
     # falls back to LLM_BASE_URL / LLM_API_KEY / LLM_AUTH_HEADER.
     vision_base_url = (get("LLM_VISION_BASE_URL") or base_url).rstrip("/")
-    if get("LLM_VISION_API_KEY"):
-        vision_api_key = get("LLM_VISION_API_KEY")
-    elif vision_base_url == base_url:
-        vision_api_key = api_key
-    elif "openrouter.ai" in vision_base_url:
-        vision_api_key = get("OPENROUTER_API_KEY")
-    elif "generativelanguage.googleapis.com" in vision_base_url:
-        vision_api_key = get("GOOGLE_GENERATIVE_AI_API_KEY")
-    elif "api.groq.com" in vision_base_url:
-        vision_api_key = get("GROQ_API_KEY")
-    else:
-        vision_api_key = api_key
+
+    # Per number, LLM_VISION_API_KEY_N wins; if it is empty, LLM_API_KEY_N is
+    # used at that same position. Legacy/provider-specific keys come after.
+    vision_keys: list[str] = []
+    for index in sorted(set(vision_numbered) | set(text_numbered)):
+        vision_keys.append(
+            vision_numbered.get(index) or text_numbered.get(index, "")
+        )
+    vision_keys.extend([
+        legacy_vision,
+        _provider_key(vision_base_url),
+        legacy_text,
+    ])
+    vision_api_keys = _dedupe(vision_keys)
+    vision_api_key = vision_api_keys[0] if vision_api_keys else ""
+
     if get("LLM_VISION_AUTH_HEADER"):
         vision_auth_header = get("LLM_VISION_AUTH_HEADER")
     elif vision_base_url == base_url:
@@ -162,6 +220,8 @@ def settings() -> Settings:
         vision_base_url=vision_base_url,
         vision_api_key=vision_api_key,
         vision_auth_header=vision_auth_header,
+        api_keys=api_keys,
+        vision_api_keys=vision_api_keys,
     )
 
 
