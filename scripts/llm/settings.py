@@ -93,15 +93,7 @@ def _dedupe(values) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _provider_key(base_url: str) -> str:
-    """Convenience env var for known hosted endpoints (empty when unknown)."""
-    if "openrouter.ai" in base_url:
-        return get("OPENROUTER_API_KEY")
-    if "generativelanguage.googleapis.com" in base_url:
-        return get("GOOGLE_GENERATIVE_AI_API_KEY")
-    if "api.groq.com" in base_url:
-        return get("GROQ_API_KEY")
-    return ""
+
 
 
 @dataclass(frozen=True)
@@ -183,17 +175,13 @@ def settings() -> Settings:
     vision_base_url = (get("LLM_VISION_BASE_URL") or base_url).rstrip("/")
 
     # Per number, LLM_VISION_API_KEY_N wins; if it is empty, LLM_API_KEY_N is
-    # used at that same position. Legacy/provider-specific keys come after.
+    # used at that same position. Legacy unnumbered keys come after.
     vision_keys: list[str] = []
     for index in sorted(set(vision_numbered) | set(text_numbered)):
         vision_keys.append(
             vision_numbered.get(index) or text_numbered.get(index, "")
         )
-    vision_keys.extend([
-        legacy_vision,
-        _provider_key(vision_base_url),
-        legacy_text,
-    ])
+    vision_keys.extend([legacy_vision, legacy_text])
     vision_api_keys = _dedupe(vision_keys)
     vision_api_key = vision_api_keys[0] if vision_api_keys else ""
 

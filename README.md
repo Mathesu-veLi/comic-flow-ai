@@ -191,10 +191,9 @@ LLM_MAX_TOKENS=8192
 
 For vision, `LLM_VISION_API_KEY_1`, `_2`, … rotate the same way; when a
 numbered vision key is empty or absent, `LLM_API_KEY_<same number>` is used.
-The legacy `LLM_VISION_API_KEY` and provider-specific variables
-(`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`) remain
-as fallbacks. Keys are deduplicated, so repeating a value across variables does
-not cause the same key to be tried twice.
+The legacy unnumbered `LLM_VISION_API_KEY` remains as a fallback. Keys are
+deduplicated, so repeating a value across variables does not cause the same
+key to be tried twice.
 
 Real environment variables override `.env`; `config.py` stays untouched (paths and library
 settings only). `.env` is chmod 600 when written by `switch_model.sh`.

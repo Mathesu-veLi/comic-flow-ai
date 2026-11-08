@@ -280,14 +280,14 @@ def test_agent_loop_raises_on_empty_turn(monkeypatch):
 
 # --------------------------------------------------------------- vision cfg ----
 
-def test_vision_uses_openrouter_endpoint_and_key(monkeypatch, tmp_path):
+def test_vision_uses_openrouter_endpoint_and_numbered_key(monkeypatch, tmp_path):
     settings_mod._loaded = True
     monkeypatch.setenv("LLM_BASE_URL", "https://main.example/v1")
     monkeypatch.setenv("LLM_API_KEY", "main-key")
     monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
     monkeypatch.setenv("LLM_VISION_BASE_URL", "https://openrouter.ai/api/v1/")
     monkeypatch.setenv("LLM_VISION_MODEL", "google/gemma-4-31b-it:free")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    monkeypatch.setenv("LLM_VISION_API_KEY_1", "or-key")
     monkeypatch.delenv("LLM_VISION_API_KEY", raising=False)
     monkeypatch.delenv("LLM_VISION_AUTH_HEADER", raising=False)
 
@@ -327,14 +327,14 @@ def test_vision_falls_back_to_main_endpoint(monkeypatch):
     assert cfg.vision_headers["x-api-key"] == "main-key"
 
 
-def test_vision_uses_groq_endpoint_and_key(monkeypatch, tmp_path):
+def test_vision_uses_groq_endpoint_and_numbered_key(monkeypatch, tmp_path):
     settings_mod._loaded = True
     monkeypatch.setenv("LLM_BASE_URL", "https://main.example/v1")
     monkeypatch.setenv("LLM_API_KEY", "main-key")
     monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
     monkeypatch.setenv("LLM_VISION_BASE_URL", "https://api.groq.com/openai/v1")
     monkeypatch.setenv("LLM_VISION_MODEL", "qwen/qwen3.8-27b")
-    monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
+    monkeypatch.setenv("LLM_VISION_API_KEY_1", "gsk-test")
     monkeypatch.delenv("LLM_VISION_API_KEY", raising=False)
     monkeypatch.delenv("LLM_VISION_AUTH_HEADER", raising=False)
 
@@ -397,17 +397,28 @@ def test_numbered_vision_keys_fall_back_to_text_key_at_same_index(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY_3", "text-3")
     monkeypatch.setenv("LLM_VISION_API_KEY_1", "vision-1")
     monkeypatch.setenv("LLM_VISION_API_KEY_2", "")
-    monkeypatch.setenv("GROQ_API_KEY", "provider-key")
     cfg = settings_mod.settings()
     assert cfg.api_keys == ("text-1", "text-2", "text-3")
-    assert cfg.vision_api_keys == (
-        "vision-1", "text-2", "text-3", "provider-key")
+    assert cfg.vision_api_keys == ("vision-1", "text-2", "text-3")
     assert cfg.vision_api_key == "vision-1"
     assert cfg.vision_auth_header == "authorization"
     vcfg = cfg.vision_settings()
     assert vcfg.api_keys == cfg.vision_api_keys
     assert vcfg.api_key == "vision-1"
     assert vcfg.headers["Authorization"] == "Bearer vision-1"
+
+
+def test_provider_specific_key_variables_are_ignored(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("LLM_VISION_BASE_URL", "https://api.groq.com/openai/v1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    monkeypatch.setenv("GOOGLE_GENERATIVE_AI_API_KEY", "google-key")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-key")
+    cfg = settings_mod.settings()
+    assert cfg.api_keys == ()
+    assert cfg.vision_api_keys == ()
+    assert cfg.api_key == ""
+    assert cfg.vision_api_key == ""
 
 
 @pytest.mark.parametrize("status", [401, 403, 429])
