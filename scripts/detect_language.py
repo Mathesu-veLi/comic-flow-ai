@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from scripts import config_compat # noqa: E402
 from scripts import extract_page, locales # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 SAMPLE_PERCENTS = (20, 35, 50, 65, 80)
 MIN_LETTERS = 20
@@ -238,15 +239,20 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
     page is usable, or the best guess with `needs_review=True`. A guess is
     diagnostic only; callers must not write it as the edition language.
     """
+    log = get_logger()
     if override is not None:
+        tag = require_language(override)
+        log.step(f"language override: {tag} ({os.path.basename(cbz_path)})", console=False)
         return {
-            "language": require_language(override),
+            "language": tag,
             "confidence": 1.0,
             "pages": [],
             "source": "override",
             "needs_review": False,
         }
 
+    log.step(f"detect_language start: {os.path.basename(cbz_path)} "
+             f"pages={pages}", console=False)
     supported = _supported()
     _ensure_tesseract(supported)
     ocr_langs = "+".join(sorted(locales.tesseract_map(supported).values()))
@@ -260,6 +266,7 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
     usable: list[int] = []
     votes: dict[str, int] = {}
     scores: dict[str, list[float]] = {}
+    log.note(f"sampling {pages} of {total} page(s) for OCR")
     with tempfile.TemporaryDirectory(prefix="dc-lang-") as out_dir:
         for page_no in _sample_pages(total, pages):
             try:
@@ -270,15 +277,19 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
             except Exception: # noqa: BLE001
                 continue
             if not _usable_text(text, markers):
+                log.note(f"page {page_no}: no usable text")
                 continue
             tag, score = _identify(text, supported)
             if not tag:
+                log.note(f"page {page_no}: language not identified")
                 continue
             usable.append(page_no)
             votes[tag] = votes.get(tag, 0) + 1
             scores.setdefault(tag, []).append(score)
+            log.note(f"page {page_no}: candidate={tag} score={score:.2f}")
 
     if not usable:
+        log.warn("language detection inconclusive: no usable page", console=False)
         return _default_outcome()
 
     order = {tag: index for index, tag in enumerate(supported)}
@@ -286,6 +297,7 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
     best_tag, best_votes = ranked[0]
     tied = len(ranked) > 1 and ranked[1][1] == best_votes
     if tied:
+        log.warn(f"language detection tied: {dict(ranked)}", console=False)
         return {
             "language": "",
             "confidence": 0.0,
@@ -297,6 +309,8 @@ def detect_language(cbz_path: str, pages: int = 5, override: str | None = None) 
     confidence = round(statistics.mean(scores[best_tag]), 2)
     required = 3 if len(usable) >= 5 else len(usable) // 2 + 1
     accepted = len(usable) >= MIN_PAGES and best_votes >= required and confidence >= MIN_SCORE
+    log.ok(f"language detection: {best_tag} confidence={confidence} "
+           f"accepted={accepted} pages={usable}", console=False)
     return {
         "language": best_tag,
         "confidence": confidence,
@@ -367,14 +381,18 @@ def load_probe(slug: str) -> dict | None:
 
 
 def main() -> None:
+    log = get_logger()
     parser = argparse.ArgumentParser(description="Detect the edition language of a raw comic.")
     parser.add_argument("file", help="Path to the raw comic file")
     parser.add_argument("--pages", type=int, default=5, help="Pages to sample (default 5)")
     parser.add_argument("--language", default="", help="Supported BCP 47 override")
     args = parser.parse_args()
+    log.step(f"detect_language CLI: file={args.file} pages={args.pages} "
+             f"override={args.language or '-'}", console=False)
     try:
         result = detect_language(args.file, pages=args.pages, override=args.language or None)
     except LanguageDetectionError as exc:
+        log.error(str(exc), console=False)
         print(f"ERRO: {exc}", file=sys.stderr)
         sys.exit(1)
     print(json.dumps(result, ensure_ascii=False, indent=2))

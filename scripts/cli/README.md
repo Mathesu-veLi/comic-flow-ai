@@ -345,6 +345,32 @@ for i, folder in enumerate(folders, 1):
     beat(i, len(folders), "folder")   # 1, every N, last
 ```
 
+### Persistent log files
+
+Every run is also saved to disk under `LOGS_DIR` (from `config.py`,
+`/mnt/HDD/Document/comics/.data/logs` in production; override with
+`DC_LOGS_DIR` for tests):
+
+```
+<LOGS_DIR>/YYYY-MM-DD/HHMMSS_<pid>_<script>.log
+```
+
+- **Shell scripts** source `scripts/cli/log.sh` automatically: it tees the
+  script's entire stdout/stderr into its log file, appends a start header and
+  an exit-code line, and exports `DC_LOG_NAME` for embedded Python heredocs.
+  Add phase markers with `log_step`, `log_ok`, `log_warn`, `log_error`; use
+  `log_note "..."` for file-only lines so machine-readable stdout (JSON,
+  `KEY=value`) is never polluted. It prints nothing extra on startup and does
+  not hijack the caller when a script is itself sourced (`setup_venv.sh`).
+- **Python scripts** use `scripts.logger.get_logger()`: files get timestamped
+  `STEP`/`OK`/`WARN`/`ERROR`/`INFO` lines; `log.note(...)` / `log.file(...)`
+  (or `console=False`) write only to the log file. `progress.log`/`beat()` keep
+  stdout unchanged and copy every line to the process log. Uncaught exceptions
+  are appended to the log before the normal traceback.
+- Each process writes its own file (a shell wrapper and its child Python have
+  different PIDs), and all of them land in the same date folder. Inspect the
+  latest with `ls -t <LOGS_DIR>/$(date +%F)/ | head`.
+
 If you must write a throwaway script anyway, give it the same logging — a
 silent temporary script has exactly the same timeout problem.
 

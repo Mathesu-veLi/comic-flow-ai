@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import config # noqa: E402
 from scripts import config_compat, locales # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 INDEX_VERSION = 1
 YEAR_SUFFIX_RE = re.compile(r"\s*\((\d{4})(?:-(\d{0,4}))?\)\s*$")
@@ -367,7 +368,13 @@ def sync(apply: bool = False) -> tuple[list, list, dict]:
     if not library_root or not os.path.isdir(library_root):
         return plans, problems, index
     library_language = config_compat.library_language()
+    log = get_logger()
+    log.step(f"series_registry sync (apply={apply}) in {library_root}", console=False)
+    folders = 0
     for relative, absolute, _cbz, _other in library.iter_series(library_root):
+        folders += 1
+        if folders % 250 == 0:
+            log.note(f"checked {folders} folder(s)...")
         parts = relative.split(os.sep)
         if parts[-1].startswith("_") or "_oneshots" in parts:
             continue
@@ -405,6 +412,8 @@ def sync(apply: bool = False) -> tuple[list, list, dict]:
         plans.append((relative, action))
     if apply and any(action != "unchanged" for _relative, action in plans):
         save_index(index)
+    log.ok(f"series_registry sync done: {folders} folder(s), "
+           f"{len(plans)} plan(s), {len(problems)} problem(s)", console=False)
     return plans, problems, index
 
 
@@ -414,6 +423,7 @@ def _safe_fs_name(name: str) -> str:
 
 
 def cmd_list(_args) -> int:
+    get_logger().step("series_registry list", console=False)
     index = load_index()
     for record in sorted(index["series"].values(), key=lambda r: display_name(r).casefold()):
         print(
@@ -425,6 +435,7 @@ def cmd_list(_args) -> int:
 
 
 def cmd_show(args) -> int:
+    get_logger().step(f"series_registry show {args.record}", console=False)
     index = load_index()
     record = index["series"].get(args.record) or find(index, args.record)
     if record is None:
@@ -435,6 +446,8 @@ def cmd_show(args) -> int:
 
 
 def cmd_lookup(args) -> int:
+    get_logger().step(f"series_registry lookup {args.name!r} volume={args.volume or '-'}",
+                      console=False)
     record = lookup(args.name, args.volume)
     if record is None:
         print("NOT_FOUND")
@@ -444,6 +457,8 @@ def cmd_lookup(args) -> int:
 
 
 def cmd_sync(args) -> int:
+    log = get_logger()
+    log.step(f"series_registry sync command (apply={args.apply})", console=False)
     plans, problems, _index = sync(apply=args.apply)
     for relative, action in plans:
         print(f"{'OK  ' if args.apply else 'DRY '} {action:<6} {relative}")
@@ -461,6 +476,8 @@ def cmd_sync(args) -> int:
 
 
 def cmd_add_name(args) -> int:
+    log = get_logger()
+    log.step(f"series_registry add-name {args.record} {args.language}", console=False)
     try:
         record = add_name(args.record, args.language, args.name)
     except (SeriesRegistryError, config_compat.ConfigError, locales.LocaleError) as exc:
@@ -497,8 +514,12 @@ def main() -> int:
     p_add.set_defaults(func=cmd_add_name)
 
     args = parser.parse_args()
+    log = get_logger()
+    log.step(f"series_registry command={args.command}", console=False)
     try:
-        return args.func(args)
+        rc = args.func(args)
+        log.ok(f"series_registry {args.command} exit={rc}", console=False)
+        return rc
     except (SeriesRegistryError, config_compat.ConfigError, locales.LocaleError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

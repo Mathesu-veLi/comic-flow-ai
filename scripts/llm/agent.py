@@ -32,6 +32,7 @@ if ROOT not in sys.path:
 
 from scripts.llm import client  # noqa: E402
 from scripts.llm import tools as tools_mod  # noqa: E402
+from scripts.logger import get_logger as _get_logger  # noqa: E402
 
 
 class AgentError(RuntimeError):
@@ -76,6 +77,9 @@ def run(
         {"role": "system", "content": system},
         {"role": "user", "content": prompt},
     ]
+    alog = _get_logger("llm_agent")
+    alog.step(f"agent start model={model or 'default'} max_steps={max_steps}",
+              console=False)
     _emit(on_event, "start", {"model": model, "steps": max_steps})
     _append(transcript, {"event": "start", "model": model, "prompt": prompt[:4000]})
 
@@ -95,15 +99,19 @@ def run(
             ],
             "finish_reason": client.finish_reason(resp),
         })
+        alog.note(f"step {step}: {len(calls)} tool call(s), {len(content)} chars")
         _emit(on_event, "step", {"step": step, "tools": len(calls),
                                  "chars": len(content)})
 
         if not calls:
             if content.strip():
+                alog.ok(f"agent finished in {step} step(s), "
+                        f"{time.time() - started:.1f}s", console=False)
                 _emit(on_event, "end", {"seconds": round(time.time() - started, 1),
                                         "steps": step})
                 _append(transcript, {"event": "end", "seconds": time.time() - started})
                 return content
+            alog.error(f"agent empty turn at step {step}", console=False)
             raise AgentError(
                 f"model returned neither content nor tool calls "
                 f"(finish_reason={client.finish_reason(resp)!r}, step {step})"
@@ -119,6 +127,7 @@ def run(
                              else (raw_args or {}))
             except ValueError:
                 arguments = {"__raw__": raw_args}
+            alog.note(f"step {step} tool={name}")
             _emit(on_event, "tool", {"step": step, "name": name})
             try:
                 output = executor(name, arguments)
@@ -126,9 +135,11 @@ def run(
             except tools_mod.ToolError as exc:
                 output = f"ERROR: {exc}"
                 status = "refused"
+                alog.warn(f"step {step} tool={name} refused: {exc}", console=False)
             except Exception as exc:  # noqa: BLE001 - failures are model feedback
                 output = f"ERROR: {type(exc).__name__}: {exc}"
                 status = "failed"
+                alog.error(f"step {step} tool={name} failed: {exc}", console=False)
             _append(transcript, {"event": "tool", "step": step, "name": name,
                                  "status": status, "output": output[:4000]})
             _emit(on_event, "tool_result", {"step": step, "name": name,
@@ -140,4 +151,5 @@ def run(
                 "content": output,
             })
 
+    alog.error(f"agent step limit reached ({max_steps})", console=False)
     raise AgentError(f"step limit reached ({max_steps}) without a final answer")

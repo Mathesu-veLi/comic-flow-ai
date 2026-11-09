@@ -37,6 +37,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts import library as bib# noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 BR_PUBLISHERS = {"Panini Comics", "Editora Abril", "Eaglemoss Collections"}
 IMG_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif")
@@ -124,6 +125,8 @@ def suggest(entries: list) -> tuple[dict, str]:
 
 
 def collect(root: str, with_cover: bool) -> list:
+    log = get_logger()
+    log.step(f"loading hash cache", console=False)
     cache, entries, fresh = load_cache(), [], {}
     for rel, abspath, cbz, _ in bib.iter_series(root):
         for f in cbz:
@@ -136,28 +139,38 @@ def collect(root: str, with_cover: bool) -> list:
                 e.update({k: c.get(k) for k in ("sha", "ahash", "pages", "publisher")})
             entries.append(e)
             fresh[key] = e
+            if len(entries) % 250 == 0:
+                log.note(f"scanned {len(entries)} CBZ...")
+    log.step(f"indexed {len(entries)} CBZ; computing hashes", console=False)
     by_size = defaultdict(list)
     for e in entries:
         by_size[e["size"]].append(e)
+    hashed = 0
     for group in by_size.values():
         if len(group) > 1:
             for e in group:
                 if not e.get("sha"):
                     e["sha"] = sha256_of(os.path.join(root, e["rel"]))
+                    hashed += 1
+    log.step(f"sha256 computed for {hashed} file(s)", console=False)
+    facts_n = 0
     for e in entries:
         if (e.get("pages") is None or (with_cover and e.get("ahash") is None and not e.get("_tried"))) :
             facts = zip_facts(os.path.join(root, e["rel"]))
             e.update(facts)
             e["_tried"] = True
+            facts_n += 1
         e.setdefault("sha", None)
         e["pages"] = e.get("pages") or 0
         e["publisher"] = e.get("publisher") or ""
+    log.step(f"cover/metadata facts read for {facts_n} CBZ", console=False)
     try:
         with open(cache_path(), "w", encoding="utf-8") as fh:
             json.dump({k: {f: v.get(f) for f in ("size", "mtime", "sha", "ahash", "pages", "publisher")}
                        for k, v in fresh.items()}, fh)
+        log.ok("hash cache saved", console=False)
     except OSError:
-        pass
+        log.warn("could not save hash cache", console=False)
     return entries
 
 
@@ -227,6 +240,7 @@ def report(groups: list, limit: int) -> int:
 
 
 def main() -> None:
+    log = get_logger()
     p = argparse.ArgumentParser(description="Duplicate audit (read-only).")
     p.add_argument("--lib", default=None)
     p.add_argument("--fast", action="store_true", help="skip cover look-alike detection")
@@ -235,11 +249,17 @@ def main() -> None:
     p.add_argument("--strict", action="store_true")
     args = p.parse_args()
     root = bib.library_root(args.lib)
+    log.step(f"audit_duplicates start: library={root} fast={args.fast} dist={args.dist}", console=False)
     if not os.path.isdir(root):
+        log.error(f"library not found: {root}", console=False)
         print(f"ERRO: biblioteca não encontrada: {root}", file=sys.stderr)
         sys.exit(1)
     entries = collect(root, with_cover=not args.fast)
-    n = report(find_groups(entries, not args.fast, args.dist), args.limit)
+    log.step("detecting duplicate groups", console=False)
+    groups = find_groups(entries, not args.fast, args.dist)
+    log.step(f"rendering report ({len(groups)} group(s))", console=False)
+    n = report(groups, args.limit)
+    log.ok(f"duplicate audit done: {len(entries)} CBZ, {n} group(s)", console=False)
     print(f"\n{len(entries)} CBZ analisados. Nada foi alterado.")
     sys.exit(1 if (args.strict and n) else 0)
 

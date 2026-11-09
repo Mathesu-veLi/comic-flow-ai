@@ -29,6 +29,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config # noqa: F401  (ensures project-relative constants/venv sanity)
+from scripts.logger import get_logger  # noqa: E402
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 DEFAULT_OUT_DIR = "/tmp/dc-comics-ai/paginas"
@@ -118,9 +119,12 @@ def page_count(raw_file: str) -> int:
 
 
 def extract_page(raw_file: str, page, out_dir: str) -> str:
+    log = get_logger()
+    log.step(f"extract_page: {os.path.basename(raw_file)} page={page}", console=False)
     names = _list_names(raw_file)
     if not names:
         raise RuntimeError("Sem imagens no arquivo.")
+    log.note(f"archive has {len(names)} page(s)")
 
     if page in ("last", -1):
         idx = len(names)
@@ -131,7 +135,10 @@ def extract_page(raw_file: str, page, out_dir: str) -> str:
 
     name = names[idx - 1]
     os.makedirs(out_dir, exist_ok=True)
-    return _extract(raw_file, name, out_dir)
+    log.note(f"extracting index {idx}/{len(names)}: {name}")
+    out = _extract(raw_file, name, out_dir)
+    log.ok(f"page extracted: {out}", console=False)
+    return out
 
 
 def main():
@@ -142,13 +149,18 @@ def main():
     parser.add_argument("--info", action="store_true", help="Print image count and exit")
     args = parser.parse_args()
 
+    log = get_logger()
+    log.step(f"extract_page CLI: {args.file} page={args.page} "
+             f"{'--info' if args.info else ''}".rstrip(), console=False)
     if not os.path.exists(args.file):
+        log.error(f"file not found: {args.file}", console=False)
         print(f"ERRO: File not found: {args.file}")
         sys.exit(1)
 
     try:
         if args.info:
             names = _list_names(args.file)
+            log.ok(f"info: {len(names)} image(s)", console=False)
             print(f"IMAGENS: {len(names)}")
             for n in names:
                 print(n)
@@ -156,6 +168,7 @@ def main():
         path = extract_page(args.file, args.page, args.out)
         print(path)
     except Exception as e:
+        log.error(f"{type(e).__name__}: {e}", console=False)
         print(f"ERRO: {e}")
         sys.exit(1)
 

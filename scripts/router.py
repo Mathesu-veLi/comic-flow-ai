@@ -19,6 +19,7 @@ from scripts import library as bib# noqa: E402
 from scripts import series_registry # noqa: E402
 from scripts import vocabulary # noqa: E402
 from scripts.schema import normalize_research # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 
 
@@ -277,24 +278,39 @@ def resolve(pesquisa: dict) -> dict:
 
 
 def _cmd_resolve(args):
+    log = get_logger()
     path = args.json
+    log.step(f"router resolve: {path}", console=False)
     with open(path) as f:
         pesquisa = normalize_research(json.load(f))
+    log.note(f"metadata: series={pesquisa.get('metadata', {}).get('series')!r} "
+             f"number={pesquisa.get('metadata', {}).get('number')!r}")
     result = resolve(pesquisa)
+    if result.get("error"):
+        log.warn(f"resolve error: {result['error']}", console=False)
+    else:
+        log.ok(f"destination: {result.get('destination')}", console=False)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def _cmd_list_nuclei(args):
+    log = get_logger()
+    log.step("router list-nuclei", console=False)
     nuclei = _discover_nuclei()
+    log.ok(f"found {len(nuclei)} nuclei", console=False)
     print(json.dumps(nuclei, ensure_ascii=False, indent=2))
 
 
 def _cmd_list_characters(args):
+    log = get_logger()
+    log.step(f"router list-characters nucleus={args.nucleus}", console=False)
     chars = _discover_characters(args.nucleus)
+    log.ok(f"found {len(chars)} character(s)", console=False)
     print(json.dumps(chars, ensure_ascii=False, indent=2))
 
 
 def main():
+    log = get_logger()
     parser = argparse.ArgumentParser(description="Deterministic folder router for dc-comics-ai.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -310,6 +326,7 @@ def main():
     p_chars.set_defaults(func=_cmd_list_characters)
 
     args = parser.parse_args()
+    log.step(f"router command={args.command}", console=False)
     args.func(args)
 
 

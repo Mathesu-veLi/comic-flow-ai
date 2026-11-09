@@ -51,6 +51,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 log = logging.getLogger("dc-comics-ai.sources")
 
+from scripts.logger import get_logger as _get_logger  # noqa: E402
+
+
+def _plog():
+    return _get_logger("sources")
+
 GQ_BASE = "https://www.guiadosquadrinhos.com"
 LOG_BASE = "https://leagueofcomicgeeks.com"
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -212,13 +218,17 @@ def fetch_html(url: str, use_browser: bool = True, browser=None,
     challenge is non-deterministic, so the caller should reuse a single browser
     instance (lookup() does) instead of spawning several per request.
     """
+    slog = _plog()
     cached = _cache_get(url)
     if cached is not None and not _looks_challenge(cached):
         log.info("source cache hit for %s", url)
+        slog.note(f"fetch cache hit: {url}")
         return cached
+    slog.note(f"fetch plain HTTP: {url}")
     html = _http_get(url)
     if html and not _looks_challenge(html):
         _cache_put(url, html)
+        slog.note(f"fetch plain HTTP ok: {url}")
         return html
     if not use_browser:
         return None
@@ -234,9 +244,11 @@ def fetch_html(url: str, use_browser: bool = True, browser=None,
             return None
     try:
         for attempt in range(max(1, attempts)):
+            slog.note(f"fetch browser attempt {attempt + 1}: {url}")
             r = browser.get(url)
             if r.ok and r.html and not _looks_challenge(r.html):
                 _cache_put(url, r.html)
+                slog.note(f"fetch browser ok: {url}")
                 return r.html
             log.warning("browser fetch attempt %d failed for %s: %s",
                         attempt + 1, url, r.error)
@@ -922,7 +934,9 @@ def search(query: str, use_browser: bool = True, provider: str = "auto",
     tries Guia dos Quadrinhos first. An explicit `provider` restricts the search
     to that provider. Returns deduplicated candidate dicts.
     """
+    slog = _plog()
     order = provider_order(provider, language)
+    slog.step(f"sources search query={query!r} providers={order}", console=False)
     results: list[dict] = []
     own_browser = browser is None
     b = _resolve_browser(browser, use_browser) if use_browser else None
@@ -931,9 +945,11 @@ def search(query: str, use_browser: bool = True, provider: str = "auto",
             if name == "comicvine" and not _comicvine_key():
                 log.info("ComicVine skipped: %s not set", CV_KEY_ENV)
                 continue
+            slog.note(f"provider {name}: searching {query!r}")
             parsed = _provider_candidates(name, query, b, use_browser)
             if parsed:
                 results = parsed
+                slog.ok(f"provider {name}: {len(parsed)} candidate(s)", console=False)
                 break
             log.info("provider %s returned no candidates for %r", name, query)
     finally:
@@ -943,6 +959,8 @@ def search(query: str, use_browser: bool = True, provider: str = "auto",
             except Exception:
                 pass
     if not results:
+        slog.warn(f"search failed for {query!r} (language={language}, providers={order})",
+                  console=False)
         log.warning("search failed for %r (language=%s, providers=%s)",
                     query, language, order)
     return _dedupe(results)
@@ -1123,6 +1141,9 @@ def lookup(query: str, provider: str = "auto", use_browser: bool = True,
     cannot supply that issue is skipped so the next source can answer.
     Returns (candidates, details_or_none).
     """
+    slog = _plog()
+    slog.step(f"sources lookup query={query!r} provider={provider} language={language}",
+              console=False)
     browser = _resolve_browser(None, use_browser) if use_browser else None
     try:
         title_query, wanted = _split_query(query)
@@ -1150,9 +1171,12 @@ def lookup(query: str, provider: str = "auto", use_browser: bool = True,
             if details is None:
                 continue
             if _contains_issue(details, wanted):
+                slog.ok(f"lookup matched issue in {name}", console=False)
                 return candidates, details
             if fallback_details is None:
                 fallback_cands, fallback_details = candidates, details
+        if fallback_details is None:
+            slog.warn(f"lookup found no details for {query!r}", console=False)
         return fallback_cands, fallback_details
     finally:
         if browser is not None:
@@ -1186,6 +1210,8 @@ if __name__ == "__main__":
     page.add_argument("url")
     page.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
+    slog = _plog()
+    slog.step(f"sources CLI command={args.cmd}", console=False)
 
     if args.cmd == "query":
         cands = search(args.query, use_browser=not args.no_browser,
@@ -1201,3 +1227,4 @@ if __name__ == "__main__":
     else:
         d = get_details(args.url, use_browser=not args.no_browser)
         print(json.dumps(d.as_dict() if d else None, ensure_ascii=False, indent=2))
+    slog.ok(f"sources CLI {args.cmd} finished", console=False)

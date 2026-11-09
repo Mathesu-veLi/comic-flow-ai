@@ -17,6 +17,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from scripts.llm import settings as settings_mod  # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 TARGETS = ("text", "vision", "all")
 
@@ -34,6 +35,7 @@ def updates_for(model: str, target: str) -> dict:
 
 
 def main() -> None:
+    log = get_logger()
     args = sys.argv[1:]
     allow_paid = "--permitir-pago" in args
     args = [a for a in args if a != "--permitir-pago"]
@@ -52,12 +54,16 @@ def main() -> None:
               "Use --permitir-pago to force.", file=sys.stderr)
         sys.exit(1)
 
+    log.step(f"switch_model model={model} target={target}", console=False)
     updates = updates_for(model, target)
     settings_mod.update_env(updates, settings_mod.ENV_PATH)
+    log.ok(f".env updated: {', '.join(f'{k}={v}' for k, v in updates.items())}",
+           console=False)
     for key, value in updates.items():
         print(f"{key}={value}")
 
     if "LLM_VISION_MODEL" in updates:
+        log.step("re-checking vision capability (--refresh)", console=False)
         res = subprocess.run(
             [sys.executable, os.path.join(ROOT, "scripts", "vision_check.py"),
              "--refresh"],
@@ -70,6 +76,7 @@ def main() -> None:
         elif res.returncode == 3:
             print("AVISO: vision not cached for this model yet — the pipeline will "
                   "run the probe next session.")
+        log.ok(f"vision_check finished (exit {res.returncode})", console=False)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from scripts.logger import get_logger  # noqa: E402
+
 CACHE_TTL = 12 * 3600
 PROBE_DIR = "/tmp/dc-comics-ai/vision_probe"
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I ambiguity
@@ -91,12 +93,16 @@ def _cache_get(model: str) -> str | None:
 
 
 def check(model: str, refresh: bool) -> tuple[str, str]:
+    log = get_logger()
     if model.strip().lower() in DISABLED:
+        log.ok("vision disabled by settings (LLM_VISION_MODEL empty/none)", console=False)
         return "none", "settings"
     if not refresh:
         cached = _cache_get(model)
         if cached:
+            log.ok(f"vision cached for {model}: {cached}", console=False)
             return cached, "cache"
+    log.step(f"vision not cached for {model}: probe required", console=False)
     return "unknown", "none"
 
 
@@ -142,11 +148,16 @@ def main() -> None:
            if not a.startswith("--") and (i == 0 or args[i - 1] != "--model")]
     cmd = pos[0] if pos else "check"
 
+    log = get_logger()
+    log.step(f"vision_check command={cmd} refresh={refresh}", console=False)
     if cmd == "probe-make":
-        print(probe_make())
+        path = probe_make()
+        log.ok(f"probe image created: {path}", console=False)
+        print(path)
         return
 
     model = resolve_model(cli_model)
+    log.note(f"resolved vision model: {model!r}")
     if model is None:
         print("ERRO: cannot resolve the vision model (LLM_VISION_MODEL in .env)",
               file=sys.stderr)
@@ -157,12 +168,14 @@ def main() -> None:
             print("Usage: vision_check.py probe-verify <code you read>", file=sys.stderr)
             sys.exit(1)
         ok = probe_verify(pos[1], model)
+        log.ok(f"probe verify: {'native' if ok else 'none'}", console=False)
         print(f"VISION_MODE={'native' if ok else 'none'}")
         print(f"VISION_MODEL={model}")
         print("VISION_SOURCE=probe")
         sys.exit(0 if ok else 2)
 
     vision, source = check(model, refresh)
+    log.ok(f"VISION_MODE={vision} source={source} model={model}", console=False)
     print(f"VISION_MODE={vision}")
     print(f"VISION_MODEL={model}")
     print(f"VISION_SOURCE={source}")

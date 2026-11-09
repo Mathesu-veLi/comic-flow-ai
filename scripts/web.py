@@ -19,8 +19,13 @@ import html as htmlmod
 import io
 import re
 import sys
+import os
+import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts.logger import get_logger  # noqa: E402
 
 UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -32,6 +37,8 @@ DEFAULT_MAX_BYTES = 400_000
 
 def fetch(url: str, timeout: int = 25, max_bytes: int = DEFAULT_MAX_BYTES) -> str:
     """GET `url` and decode the body as text (gzip-aware)."""
+    log = get_logger()
+    log.step(f"web fetch: {url}", console=False)
     req = urllib.request.Request(
         url,
         headers={
@@ -43,11 +50,13 @@ def fetch(url: str, timeout: int = 25, max_bytes: int = DEFAULT_MAX_BYTES) -> st
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read(max_bytes)
+        log.note(f"HTTP {getattr(resp, 'status', '?')}: {len(raw)} byte(s)")
         if resp.headers.get("Content-Encoding") == "gzip" or raw[:2] == b"\x1f\x8b":
             try:
                 raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read()
             except OSError:
                 pass
+    log.ok(f"web fetch decoded: {len(raw)} byte(s)", console=False)
     return raw.decode("utf-8", "replace")
 
 
@@ -72,6 +81,7 @@ def fetch_text(url: str, max_bytes: int = DEFAULT_MAX_BYTES, limit: int = 20000)
 
 
 def main(argv: list[str]) -> int:
+    log = get_logger()
     args = [a for a in argv if not a.startswith("--")]
     if not args:
         print("Usage: web.py <url> [--max-bytes N] [--raw]", file=sys.stderr)
@@ -84,11 +94,15 @@ def main(argv: list[str]) -> int:
             max_bytes = int(argv[argv.index("--max-bytes") + 1])
         except (IndexError, ValueError):
             pass
+    log.step(f"web.py start: url={url} raw={raw} max_bytes={max_bytes}", console=False)
     try:
         body = fetch(url, max_bytes=max_bytes)
-        print(body if raw else html_to_text(body))
+        text = body if raw else html_to_text(body)
+        log.ok(f"web.py done: {len(text)} char(s) output", console=False)
+        print(text)
         return 0
     except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError) as exc:
+        log.error(f"{url}: {exc}", console=False)
         print(f"[ERROR] {url}: {exc}", file=sys.stderr)
         return 2
 

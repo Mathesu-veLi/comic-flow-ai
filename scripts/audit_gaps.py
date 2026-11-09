@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts import library as bib# noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 
 IGNORE_FILE = "ignored_gaps.json"
@@ -58,9 +59,14 @@ def load_ignored() -> dict:
 
 
 def analyse(root: str, min_run: int = 5, ignored: dict | None = None) -> dict:
+    log = get_logger()
     ignored = ignored or {}
     res = {"gaps": [], "hidden": 0, "mixed": [], "narrow": [], "odd": [], "no_json": [], "stray": []}
+    folders = 0
     for rel, abspath, cbz, other in bib.iter_series(root):
+        folders += 1
+        if folders % 250 == 0:
+            log.note(f"analysed {folders} folder(s)...")
         is_oneshots = os.path.basename(rel) == "_oneshots"
         stray = [f for f in other if f != "series.json"]
         if stray:
@@ -100,6 +106,7 @@ def analyse(root: str, min_run: int = 5, ignored: dict | None = None) -> dict:
             (w, fs), = widths.items()
             if w != 3:
                 res["narrow"].append((rel, w, len(fs)))
+    log.step(f"analysis complete: {folders} folder(s), {len(res['gaps'])} gap(s)", console=False)
     return res
 
 
@@ -131,6 +138,7 @@ def report(res: dict) -> int:
 
 
 def main() -> None:
+    log = get_logger()
     p = argparse.ArgumentParser(description="Library gap/consistency audit (read-only).")
     p.add_argument("--lib", default=None)
     p.add_argument("--min", type=int, default=5, help="min numbered issues for a series to be gap-checked")
@@ -141,6 +149,7 @@ def main() -> None:
 
     if args.ignore:
         rel, spec = args.ignore
+        log.step(f"recording ignored gap: {rel} {spec}", console=False)
         bib.parse_ranges(spec) # validates
         data = load_ignored()
         data.setdefault(rel, [])
@@ -149,14 +158,21 @@ def main() -> None:
         os.makedirs(os.path.dirname(ignore_path()), exist_ok=True)
         with open(ignore_path(), "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2, ensure_ascii=False)
+        log.ok(f"ignored gap saved: {ignore_path()}", console=False)
         print(f"ignorado: {rel} -> {spec}  ({ignore_path()})")
         return
 
     root = bib.library_root(args.lib)
+    log.step(f"audit_gaps start: library={root} min={args.min}", console=False)
     if not os.path.isdir(root):
+        log.error(f"library not found: {root}", console=False)
         print(f"ERRO: biblioteca não encontrada: {root}", file=sys.stderr)
         sys.exit(1)
-    n = report(analyse(root, args.min, load_ignored()))
+    log.step("scanning series folders", console=False)
+    res = analyse(root, args.min, load_ignored())
+    log.step("rendering report", console=False)
+    n = report(res)
+    log.ok(f"gap audit done: {n} item(s) to review", console=False)
     sys.exit(1 if (args.strict and n) else 0)
 
 

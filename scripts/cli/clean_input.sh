@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -euo pipefail
 
 DRY_RUN=0
@@ -20,6 +22,7 @@ import sys
 sys.path.insert(0, os.getcwd())
 import config
 import scripts.router as router
+from scripts.cli.progress import log, beat
 
 VERIFICAR = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "verify_cbz.sh")
 
@@ -55,11 +58,15 @@ for root_dir, _dirs, files in os.walk(INPUT_DIR):
         if os.path.splitext(name)[1].lower() in PROCESSABLE:
             raws.append(os.path.join(root_dir, name))
 raws.sort()
+log(f"[-->] limpar_input: {len(raws)} raw(s) em {INPUT_DIR} ({'dry-run' if DRY_RUN else 'delete'})")
+if not raws:
+    log("[WARN] nenhum raw encontrado em INPUT_DIR")
 
 deleted = kept = errors_n = 0
 lines = []
 
-for raw in raws:
+for ri, raw in enumerate(raws, 1):
+    beat(ri, len(raws), "raw")
     real_raw = os.path.realpath(raw)
     if not real_raw.startswith(INPUT_DIR + os.sep):
         lines.append(f"KEEP  {os.path.basename(raw)} | outside INPUT_DIR")
@@ -111,6 +118,7 @@ for raw in raws:
             lines.append(f"ERROR {os.path.basename(raw)} | delete failed: {e}")
             errors_n += 1
 
+log(f"[-->] limpar_input: verificações concluídas ({len(raws)} raw(s))")
 for line in lines:
     print(line)
 
@@ -123,4 +131,5 @@ print(f"kept:       {kept}")
 print(f"errors:     {errors_n}")
 remaining = len(raws) - deleted if not DRY_RUN else len(raws)
 print(f"remaining:  {remaining if not DRY_RUN else len(raws)} (re-run check)")
+log(f"[ OK] limpar_input: deleted={deleted} kept={kept} errors={errors_n}")
 PYEOF

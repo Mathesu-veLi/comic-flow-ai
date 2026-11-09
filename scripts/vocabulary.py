@@ -43,6 +43,9 @@ import os
 import re
 import sys
 import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts.logger import get_logger  # noqa: E402
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -790,6 +793,8 @@ def _emit(payload) -> None:
 
 
 def cmd_lookup(args) -> int:
+    vlog = get_logger()
+    vlog.step(f"vocabulary lookup {args.name!r} pack={args.pack}", console=False)
     entry = story_arc_lookup(args.name, pack_id=args.pack)
     index: dict = {"version": INDEX_VERSION, "entries": {}}
     if entry is None:
@@ -799,12 +804,14 @@ def cmd_lookup(args) -> int:
             index = {"version": INDEX_VERSION, "entries": {}}
         entry = story_arc_lookup(args.name, index, args.pack)
     if entry is None:
+        vlog.warn(f"story arc not found: {args.name!r}", console=False)
         _emit({"known": False, "id": None, "name": args.name,
                "slug": slugify(args.name),
                "suggestions": [name for _id, name, _ratio in
                                near_matches(args.name, index,
                                             pack_id=args.pack)]})
         return 1
+    vlog.ok(f"story arc resolved: {entry.id}", console=False)
     _emit({"known": True, "id": entry.id, "name": entry.display(args.language),
            "names": entry.names, "aliases": list(entry.aliases),
            "suggestions": []})
@@ -825,6 +832,9 @@ def cmd_index(args) -> int:
     import config
     from scripts import config_compat
 
+    vlog = get_logger()
+    vlog.step("vocabulary index: building story arc, tags and codenames indexes",
+              console=False)
     research_dir = config_compat.cache_research()
     library_dir = getattr(config, "LIBRARY_DIR", "")
     warn = lambda message: print(f"[WARN] {message}", file=sys.stderr)
@@ -837,6 +847,9 @@ def cmd_index(args) -> int:
     codenames_path = save_codenames_index(codenames_index,
                                           getattr(args, "codenames_index", "")
                                           or default_codenames_index_path())
+    vlog.ok(f"indexes written: {len(index['entries'])} arc(s), "
+            f"{len(tags_index['entries'])} tag(s), "
+            f"{len(codenames_index['entries'])} codename(s)", console=False)
     print(f"{len(index['entries'])} story arc(s) indexed in {path}")
     print(f"{len(tags_index['entries'])} tag(s) indexed in {tags_path}")
     print(f"{len(codenames_index['entries'])} codename(s) indexed in {codenames_path}")
@@ -844,7 +857,9 @@ def cmd_index(args) -> int:
 
 
 def cmd_add(args) -> int:
+    vlog = get_logger()
     path = args.file or story_arc_aliases_path(args.pack)
+    vlog.step(f"vocabulary add id={args.id or args.id_opt!r} file={path}", console=False)
     data = _read_json(path)
     entry_id = slugify(args.id) if args.id else ""
     if not entry_id:
@@ -870,6 +885,7 @@ def cmd_add(args) -> int:
         json.dump(data, fh, ensure_ascii=False, indent=2, sort_keys=True)
         fh.write("\n")
     clear_caches()
+    vlog.ok(f"vocabulary entry written: {entry_id}", console=False)
     print(f"{entry_id} written to {os.path.relpath(path)}")
     return 0
 
@@ -885,7 +901,13 @@ def cmd_packs(args) -> int:
 def cmd_check(args) -> int:
     from scripts import config_compat
 
+    vlog = get_logger()
+    vlog.step(f"vocabulary check pack={args.pack}", console=False)
     errors = validate_data_files(config_compat.supported_languages(), args.pack)
+    if errors:
+        vlog.error(f"taxonomy check failed: {len(errors)} error(s)", console=False)
+    else:
+        vlog.ok("taxonomy check passed", console=False)
     for error in errors:
         print(f"[ERROR] {error}", file=sys.stderr)
     if errors:
@@ -938,6 +960,8 @@ def main() -> int:
     p_check.set_defaults(func=cmd_check)
 
     args = parser.parse_args()
+    vlog = get_logger()
+    vlog.step(f"vocabulary command={args.command}", console=False)
     if getattr(args, "id_opt", ""):
         args.id = args.id_opt
     if getattr(args, "language", "") == "":
@@ -948,8 +972,11 @@ def main() -> int:
         except Exception:
             args.language = "en-US"
     try:
-        return args.func(args)
+        rc = args.func(args)
+        vlog.ok(f"vocabulary {args.command} exit={rc}", console=False)
+        return rc
     except VocabularyError as exc:
+        vlog.error(str(exc), console=False)
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
 

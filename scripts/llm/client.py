@@ -37,6 +37,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from scripts.llm import settings as settings_mod  # noqa: E402
+from scripts.logger import get_logger as _get_logger  # noqa: E402
 
 RETRYABLE = {429, 500, 502, 503, 504}
 
@@ -80,14 +81,22 @@ def _complete(cfg, payload: dict, timeout: int | None = None) -> dict:
         _post(payload, timeout or cfg.timeout, cfg)  # raises the empty-key error
     attempts = max(1, cfg.retries)
     last: LLMError | None = None
+    clog = _get_logger("llm_client")
+    clog.step(f"LLM request model={payload.get('model')} messages={len(payload.get('messages') or [])}",
+              console=False)
     for index, key in enumerate(keys):
         has_next = index < len(keys) - 1
         for attempt in range(attempts):
             try:
-                return _post(payload, timeout or cfg.timeout, cfg, api_key=key)
+                resp = _post(payload, timeout or cfg.timeout, cfg, api_key=key)
+                clog.ok(f"LLM response ok (key #{index + 1}, attempt {attempt + 1})",
+                        console=False)
+                return resp
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", "replace")[:500]
                 last = LLMError(f"HTTP {exc.code}: {detail}", exc.code, detail)
+                clog.warn(f"LLM HTTP {exc.code} (key #{index + 1}, attempt {attempt + 1})",
+                          console=False)
                 if exc.code in ROTATE_ON or (exc.code == 429 and has_next):
                     break
                 if exc.code in RETRYABLE and attempt < attempts - 1:
@@ -98,10 +107,13 @@ def _complete(cfg, payload: dict, timeout: int | None = None) -> dict:
                 raise last from None
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last = LLMError(f"network error: {exc}")
+                clog.warn(f"LLM network error (key #{index + 1}, attempt {attempt + 1}): {exc}",
+                          console=False)
                 if attempt < attempts - 1:
                     _sleep(attempt, None)
                     continue
                 break
+    clog.error(f"LLM request failed: {last}", console=False)
     raise last or LLMError(f"exhausted retries: {last}")
 
 
@@ -222,6 +234,9 @@ def vision(
     """One vision call: `prompt` plus local image paths. Returns the text."""
     cfg = settings_mod.settings()
     vcfg = cfg.vision_settings()
+    _get_logger("llm_client").step(
+        f"vision request model={model or cfg.vision_model} images={len(images)}",
+        console=False)
     content: list = [{"type": "text", "text": prompt}]
     for path in images:
         media = "image/png" if path.lower().endswith(".png") else "image/jpeg"

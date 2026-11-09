@@ -1,8 +1,13 @@
 """
-logger.py — Centralized logger for dc-comics-ai.
+logger.py — Centralized, persistent logger for dc-comics-ai.
 
-Writes timestamped, leveled log lines to both stdout (for the agent's
-shell to see, keeping it alive) and to a dated log file under LOGS_DIR.
+Every invocation of a script writes its own log file under
+`LOGS_DIR/YYYY-MM-DD/` (one file per process, named with time, pid and
+script) and keeps the existing human-readable stdout output.
+
+Why: scripts used to print progress only, so once a terminal/agent call
+ended the steps were gone. Now every phase and every error stays on disk,
+even when the script runs inside the pipeline or in the background.
 
 Usage:
     from scripts.logger import get_logger
@@ -11,14 +16,27 @@ Usage:
     log.ok("Done — 24 pages")
     log.warn("No GTIN found")
     log.error("Corrupt archive")
+    log.note("file-only diagnostic line")
+
+`note()` writes only to the log file (useful for scripts whose stdout is a
+machine-readable payload such as JSON).
+
+The file itself is opened lazily on the first log call. Set `DC_LOGS_DIR`
+to override `config.LOGS_DIR` (used by tests/CLI wrappers). Uncaught
+exceptions are appended to the log file before the normal traceback.
 """
+
+from __future__ import annotations
 
 import datetime
 import os
+import re
 import sys
+import traceback
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import config
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
 LEVELS = {
     "STEP":  "-->",
@@ -28,39 +46,161 @@ LEVELS = {
     "INFO":  "   ",
 }
 
+_STATE: dict = {"initialized": False, "path": None, "name": None}
+
+
+def _sanitize(name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(name or "")).strip("-.")
+    return cleaned or "python"
+
+
+def _script_name() -> str:
+    """Name for the log file: script basename, or DC_LOG_NAME for heredocs."""
+    env_name = os.environ.get("DC_LOG_NAME", "").strip()
+    argv0 = sys.argv[0] if sys.argv else ""
+    base = os.path.basename(argv0) if argv0 else ""
+    if base and base not in ("-", "-c", "python", "python3") and not argv0.startswith("-"):
+        if base.endswith(".py"):
+            base = base[:-3]
+        return _sanitize(base)
+    return _sanitize(env_name or "python")
+
+
+def logs_dir() -> str:
+    """Directory holding all log files (env override, config.LOGS_DIR, fallback)."""
+    env = os.environ.get("DC_LOGS_DIR", "").strip()
+    if env:
+        return env
+    try:
+        import config  # late import: tests install a fake config module
+        path = getattr(config, "LOGS_DIR", "") or ""
+        if path:
+            return path
+    except Exception:  # noqa: BLE001 - logging must never break a script
+        pass
+    return os.path.join(ROOT, ".data", "logs")
+
+
+def _install_excepthook() -> None:
+    old = sys.excepthook
+    if getattr(old, "_dc_logging_hook", False):
+        return
+
+    def hook(exc_type, exc, tb):  # pragma: no cover - only on crashes
+        path = _STATE.get("path")
+        if path:
+            try:
+                ts = datetime.datetime.now().strftime("%H:%M:%S")
+                with open(path, "a", encoding="utf-8") as fh:
+                    fh.write(f"[{ts}] ERR [logger] uncaught {exc_type.__name__}: {exc}\n")
+                    fh.write("".join(traceback.format_exception(exc_type, exc, tb)))
+            except OSError:
+                pass
+        old(exc_type, exc, tb)
+
+    hook._dc_logging_hook = True  # type: ignore[attr-defined]
+    sys.excepthook = hook
+
+
+def _ensure_file(hint: str | None = None) -> str | None:
+    """Create the per-process log file once and return its path."""
+    if _STATE["initialized"]:
+        return _STATE["path"]
+    _STATE["initialized"] = True
+
+    name = _script_name()
+    if name == "python" and hint:
+        name = _sanitize(hint)
+    _STATE["name"] = name
+
+    now = datetime.datetime.now()
+    day_dir = os.path.join(logs_dir(), now.strftime("%Y-%m-%d"))
+    filename = f"{now.strftime('%H%M%S')}_{os.getpid()}_{name}.log"
+    path = os.path.join(day_dir, filename)
+    try:
+        os.makedirs(day_dir, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(
+                f"# {now.strftime('%F %T')} start script={name} "
+                f"pid={os.getpid()} cwd={os.getcwd()}\n"
+            )
+    except OSError:
+        _STATE["path"] = None
+        return None
+    _STATE["path"] = path
+    _install_excepthook()
+    return path
+
 
 class Logger:
-    def __init__(self, name: str):
-        self.name = name
-        self._file = None
-        self._open_log_file()
+    def __init__(self, name: str | None = None):
+        self.name = _sanitize(name) if name else _script_name()
+        self.path = _ensure_file(name)
 
-    def _open_log_file(self):
-        now = datetime.datetime.now()
-        day_dir = os.path.join(config.LOGS_DIR, now.strftime("%Y-%m-%d"))
-        os.makedirs(day_dir, exist_ok=True)
-        log_path = os.path.join(day_dir, now.strftime("%H%M%S") + f"_{self.name}.log")
-        self._file = open(log_path, "a", buffering=1) # line-buffered
-
-    def _write(self, level: str, message: str):
+    def _line(self, level: str, message: str) -> str:
         ts = datetime.datetime.now().strftime("%H:%M:%S")
         tag = LEVELS.get(level, "   ")
-        line = f"[{ts}] {tag} [{self.name}] {message}"
-        print(line, flush=True)
-        if self._file:
-            print(line, file=self._file, flush=True)
+        return f"[{ts}] {tag} [{self.name}] {message}"
 
-    def step(self, msg: str):  self._write("STEP", msg)
-    def ok(self, msg: str):    self._write("OK",   msg)
-    def warn(self, msg: str):  self._write("WARN", msg)
-    def error(self, msg: str): self._write("ERROR", msg)
-    def info(self, msg: str):  self._write("INFO", msg)
+    def _append(self, line: str) -> None:
+        path = _STATE.get("path")
+        if not path:
+            return
+        try:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        except OSError:
+            pass
+
+    def _write(self, level: str, message: str, console: bool = True,
+               raw_console: bool = False) -> None:
+        line = self._line(level, message)
+        if console:
+            print(message if raw_console else line, flush=True)
+        self._append(line)
+
+    def step(self, msg: str, console: bool = True):
+        self._write("STEP", msg, console=console)
+
+    def ok(self, msg: str, console: bool = True):
+        self._write("OK", msg, console=console)
+
+    def warn(self, msg: str, console: bool = True):
+        self._write("WARN", msg, console=console)
+
+    def error(self, msg: str, console: bool = True):
+        self._write("ERROR", msg, console=console)
+
+    def info(self, msg: str, console: bool = True):
+        self._write("INFO", msg, console=console)
+
+    def note(self, msg: str):
+        """File-only informational line (never pollutes stdout)."""
+        self._write("INFO", msg, console=False)
+
+    def raw(self, msg: str = ""):
+        """Print `msg` unchanged and persist a timestamped copy."""
+        self._write("INFO", msg, console=True, raw_console=True)
+
+    def file(self, msg: str = ""):
+        """Persist a line without printing it to stdout."""
+        self._write("INFO", msg, console=False)
 
     def close(self):
-        if self._file:
-            self._file.close()
-            self._file = None
+        # We append per line, so there is no handle to close; kept for API
+        # compatibility with existing callers.
+        return None
 
 
-def get_logger(name: str) -> Logger:
+def get_logger(name: str | None = None) -> Logger:
     return Logger(name)
+
+
+# Convenience helpers for scripts that do not need a named logger object.
+def step(msg: str, console: bool = True): return get_logger().step(msg, console=console)
+def ok(msg: str, console: bool = True): return get_logger().ok(msg, console=console)
+def warn(msg: str, console: bool = True): return get_logger().warn(msg, console=console)
+def error(msg: str, console: bool = True): return get_logger().error(msg, console=console)
+def info(msg: str, console: bool = True): return get_logger().info(msg, console=console)
+def note(msg: str): return get_logger().note(msg)
+def raw(msg: str = ""): return get_logger().raw(msg)

@@ -30,6 +30,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
+from scripts.logger import get_logger  # noqa: E402
 
 
 ALLOWED_DOMAINS = {
@@ -270,11 +271,20 @@ def lookup(image_path: str, scan_group: bool = False) -> dict:
     Before calling this in a batch loop, run preflight() once.
     If preflight()["any"] is False, skip this call entirely.
     """
-    for strategy in (_try_serpapi, _try_stealth, _try_ocr):
+    log = get_logger()
+    log.step(f"cover_lookup start: image={os.path.basename(image_path)} "
+             f"scan_group={scan_group}", console=False)
+    for name, strategy in (("serpapi", _try_serpapi), ("stealth", _try_stealth),
+                           ("ocr", _try_ocr)):
+        log.step(f"trying strategy: {name}", console=False)
         result = strategy(image_path, scan_group)
         if result is not None:
+            log.ok(f"strategy {name} succeeded (confidence={result.get('confidence')})",
+                   console=False)
             return result
+        log.note(f"strategy {name} unavailable/failed")
 
+    log.warn("all cover lookup strategies failed; returning none", console=False)
     return {
         "source_used": "none",
         "source_urls": [],
@@ -302,8 +312,13 @@ def main():
 
     args = parser.parse_args(argv)
 
+    log = get_logger()
+    log.step(f"cover_lookup command={args.command}", console=False)
     if args.command == "preflight":
-        print(json.dumps(preflight(), ensure_ascii=False))
+        result = preflight()
+        log.ok(f"preflight: any={result['any']} serpapi={result['serpapi']} "
+               f"scraper={result['scraper']}", console=False)
+        print(json.dumps(result, ensure_ascii=False))
         return
 
     image_path = getattr(args, "image", None)
@@ -312,6 +327,7 @@ def main():
         sys.exit(1)
 
     if not os.path.exists(image_path):
+        log.warn(f"cover image not found: {image_path}", console=False)
         print(json.dumps({"source_used": "none", "source_urls": [], "raw_ocr": None,
                           "confidence": "none", "scan_group_logo": False}))
         sys.exit(0)

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -euo pipefail
 
 MODE=""
@@ -43,10 +45,12 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.getcwd())
 import config
+from scripts.cli.progress import log
 
 MODE, CBZ, BACKUP, APAGAR = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
 LIBRARY = os.path.realpath(config.LIBRARY_DIR)
 
+log(f"[-->] restaurar_cbz ({MODE}): cbz={CBZ} backup={BACKUP}")
 lines = []
 errors = []
 
@@ -171,6 +175,7 @@ if problems:
     fail("pós-verificação: " + "; ".join(problems))
 
 os.replace(tmp, cbz)
+log(f"[-->] restaurar_cbz: backup publicado sobre o cbz ({len(imgs_bak)} imagens)")
 lines.append(f"[OK]         restaurado: {len(imgs_bak)} imagens, "
              f"{os.path.getsize(cbz) / 2**20:.1f} MiB")
 
@@ -191,5 +196,6 @@ print(f"cbz:         {os.path.relpath(cbz, LIBRARY)}")
 print(f"backup:      {os.path.relpath(bak, LIBRARY)}")
 print("restaurado:  sim")
 print(f"erros:       {len(errors)}")
+log(f"[ OK] restaurar_cbz: concluído ({len(imgs_bak)} imagens)")
 sys.exit(0)
 PYEOF

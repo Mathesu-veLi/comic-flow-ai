@@ -32,6 +32,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from scripts.cli.progress import log  # noqa: E402
+from scripts.logger import note as log_note  # noqa: E402
 
 MAX_BATCH = 10
 MAX_TRIES = 2
@@ -42,11 +43,15 @@ MAX_TRIES = 2
 def cli(name: str, *args: str, timeout: int = 3600) -> tuple[int, str]:
     """Run one `scripts/cli/<name>.sh` call; returns (exit code, combined output)."""
     cmd = ["bash", os.path.join(ROOT, "scripts", "cli", name), *args]
+    started = time.time()
+    log_note(f"cli start: {name} {' '.join(args)}".rstrip())
     try:
         proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                               timeout=timeout)
     except subprocess.TimeoutExpired:
+        log_note(f"cli timeout: {name} after {timeout}s")
         return 124, f"[ERROR] {name} timed out after {timeout}s"
+    log_note(f"cli end: {name} exit={proc.returncode} in {time.time() - started:.1f}s")
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 
 
@@ -213,6 +218,8 @@ class Pipeline:
         return group_name, files
 
     def run(self) -> int:
+        log(f"[-->] pipeline start: process (batches max={self.args.max_batches or 'all'}, "
+            f"jobs={self.args.jobs}, dry_run={self.args.dry_run})")
         self.vision_mode()
         self.status()
 

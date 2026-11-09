@@ -119,6 +119,7 @@ pipeline ─ prepare_batch.sh ─ series_info ─ read_covers ─┬─ research
     │   ├── research/            ← research JSONs (<slug>.json)
     │   └── covers/              ← extracted covers (<slug>.jpg)
     └── logs/
+        └── YYYY-MM-DD/          ← one <HHMMSS>_<pid>_<script>.log per process run
 ```
 
 ---

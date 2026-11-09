@@ -35,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts import config_compat, schema # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 EXTS = (".cbz", ".cbr", ".zip", ".rar", ".pdf")
 RANK = {"new": 0, "cover_read": 1, "research_partial": 2, "researched": 3, "converted": 4}
@@ -288,11 +289,13 @@ def cmd_history() -> int:
 
 
 def main() -> None:
+    log = get_logger()
     a = sys.argv[1:]
     if not a:
         print(__doc__)
         sys.exit(1)
     cmd, rest = a[0], a[1:]
+    log.step(f"download_queue {cmd} {' '.join(rest)}".rstrip(), console=False)
     only = None
     if "--download-only" in rest:
         k = rest.index("--download-only")
@@ -303,24 +306,32 @@ def main() -> None:
             sys.exit(2)
         print(f"FILTRO: somente o download {rest[k + 1]} ({len(only)} item(ns) na fonte)")
     if cmd == "status":
+        log.step("building queue snapshot", console=False)
         rc = cmd_status(only)
     elif cmd == "next":
         n = int(rest[rest.index("--n") + 1]) if "--n" in rest else 10
+        log.step(f"selecting next batch (n={n}, retry={'--retry' in rest})", console=False)
         rc = cmd_next(n, "--retry" in rest, only)
     elif cmd == "error" and len(rest) >= 2:
+        log.step(f"recording error for {rest[0]}", console=False)
         rc = cmd_error(rest[0], " ".join(rest[1:]))
     elif cmd == "clear-errors":
+        log.step("clearing queue errors", console=False)
         save_errors({})
+        log.ok("queue errors cleared", console=False)
         print("erros limpos")
         rc = 0
     elif cmd == "time" and len(rest) == 3:
+        log.step(f"recording timing: {rest[0]} {rest[1]} {rest[2]}s", console=False)
         record_timing(rest[0], rest[1], float(rest[2]))
         rc = 0
     elif cmd == "history":
+        log.step("reading timing history", console=False)
         rc = cmd_history()
     else:
         print(__doc__)
         rc = 1
+    log.ok(f"download_queue {cmd} finished (exit {rc})", console=False)
     sys.exit(rc)
 
 

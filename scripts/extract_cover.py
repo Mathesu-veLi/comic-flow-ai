@@ -33,6 +33,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from scripts import config_compat
 from scripts.research import slug_for
+from scripts.logger import get_logger  # noqa: E402
 
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff"}
 
@@ -163,18 +164,24 @@ def extract_cover(raw_file: str) -> str:
     Returns the absolute cache path.
     Idempotent: returns the cached path if it already exists.
     """
+    log = get_logger()
     slug = slug_for(raw_file)
     cache_path = os.path.join(config_compat.cache_covers(), f"{slug}.jpg")
+    log.step(f"extract_cover: {os.path.basename(raw_file)} -> {slug}.jpg", console=False)
 
     if os.path.exists(cache_path):
+        log.ok(f"cover already cached: {cache_path}", console=False)
         return cache_path
 
     os.makedirs(config_compat.cache_covers(), exist_ok=True)
+    log.note(f"extracting first page from {os.path.basename(raw_file)}")
 
     with tempfile.TemporaryDirectory() as tmp:
         image_path, _all_names, _archive_type = _extract_first_image(raw_file, tmp)
+        log.note(f"archive type={_archive_type}, first image={os.path.basename(image_path)}")
         _save_jpeg(image_path, cache_path)
 
+    log.ok(f"cover saved: {cache_path}", console=False)
     return cache_path
 
 
@@ -185,13 +192,18 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
     re-extracts the second image as the real cover, updates the cache.
     Returns the new cache path.
     """
+    log = get_logger()
     slug = slug_for(raw_file)
     cache_path = os.path.join(config_compat.cache_covers(), f"{slug}.jpg")
     new_ad_name = "zzz_scan_ad_" + os.path.basename(ad_name)
+    log.step(f"rename ad '{os.path.basename(ad_name)}' -> '{new_ad_name}' "
+             f"in {os.path.basename(raw_file)}", console=False)
 
     if _is_zip_file(raw_file):
+        log.note("repacking ZIP/CBZ with renamed ad page")
         _rename_ad_in_zip(raw_file, ad_name, new_ad_name)
     else:
+        log.note("repacking RAR/CBR as ZIP with renamed ad page")
         _rename_ad_in_rar(raw_file, ad_name, new_ad_name)
 
     if _is_zip_file(raw_file):
@@ -218,6 +230,7 @@ def rename_ad_and_reextract(raw_file: str, ad_name: str) -> str:
                 raise RuntimeError(f"Failed to extract cover {names[0]} from RAR archive.")
             _save_jpeg(img_path, cache_path)
 
+    log.ok(f"cover re-extracted: {cache_path}", console=False)
     return cache_path
 
 
@@ -234,7 +247,12 @@ def main():
     )
     args = parser.parse_args()
 
+    log = get_logger()
+    log.step(f"extract_cover CLI: {args.file} "
+             f"{'(--rename-ad ' + args.rename_ad + ')' if args.rename_ad else ''}".rstrip(),
+             console=False)
     if not os.path.exists(args.file):
+        log.error(f"file not found: {args.file}", console=False)
         print(f"ERRO: File not found: {args.file}")
         sys.exit(1)
 
@@ -245,6 +263,7 @@ def main():
             cover_path = extract_cover(args.file)
         print(cover_path)
     except Exception as e:
+        log.error(f"{type(e).__name__}: {e}", console=False)
         print(f"ERRO: {e}")
         sys.exit(1)
 

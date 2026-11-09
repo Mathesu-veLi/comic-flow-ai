@@ -30,6 +30,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from scripts.cli.progress import log  # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 TAG_CODES = ("TAG_UNSOURCED", "TAG_ARC_ECHO", "TAG_ARC_KNOWN", "TAG_ARC_FUZZY",
              "TAG_ERA", "TAG_TITLE_ECHO")
@@ -123,12 +124,16 @@ FIXERS = {code: _tag_handler for code in TAG_CODES}
 def apply_fixers(json_path: str, dry_run: bool = False,
                  max_rounds: int = 3) -> tuple[bool, list[str], list[dict]]:
     """Validate → apply deterministic fixers → validate again."""
+    flog = get_logger()
+    flog.step(f"fixers start: {os.path.basename(json_path)} dry_run={dry_run}",
+              console=False)
     applied: list[str] = []
     ok, findings = validate(json_path)
     if ok and not any(f["severity"] == "error" for f in findings):
         return True, applied, findings
-    for _ in range(max_rounds):
+    for round_no in range(1, max_rounds + 1):
         actionable = [f for f in findings if f["code"] in FIXERS]
+        flog.note(f"round {round_no}: {len(actionable)} actionable finding(s)")
         if not actionable:
             break
         data = _load(json_path)
@@ -143,8 +148,14 @@ def apply_fixers(json_path: str, dry_run: bool = False,
         _save(json_path, data, dry_run)
         ok, findings = validate(json_path) if not dry_run else (False, findings)
         if ok and not any(f["severity"] == "error" for f in findings):
+            flog.ok(f"fixers clean after {len(applied)} change(s)", console=False)
             return True, applied, findings
     remaining = [f for f in findings if f["severity"] == "error"]
+    if remaining:
+        flog.warn(f"fixers finished with {len(remaining)} remaining error(s)",
+                  console=False)
+    else:
+        flog.ok(f"fixers clean ({len(applied)} change(s))", console=False)
     return not remaining, applied, findings
 
 
@@ -190,6 +201,7 @@ def diagnose_download(output: str) -> list[dict]:
 # ------------------------------------------------------------------ main ----
 
 def main(argv: list[str]) -> int:
+    flog = get_logger()
     parser = argparse.ArgumentParser(description="Automatic fixers for research JSONs.")
     parser.add_argument("json", nargs="?", help="research artifact to fix")
     parser.add_argument("--dry-run", action="store_true")
@@ -200,9 +212,11 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     if args.diagnose_download:
+        flog.step(f"fixers diagnose-download: {args.diagnose_download}", console=False)
         text = (sys.stdin.read() if args.diagnose_download == "-"
                 else open(args.diagnose_download, encoding="utf-8").read())
         rows = diagnose_download(text)
+        flog.ok(f"diagnosed {len(rows)} download error(s)", console=False)
         if args.as_json:
             print(json.dumps(rows, ensure_ascii=False, indent=2))
         else:
@@ -213,6 +227,8 @@ def main(argv: list[str]) -> int:
     if not args.json:
         print(f"Usage: {sys.argv[0]} <research.json>", file=sys.stderr)
         return 1
+    flog.step(f"fixers command: {args.json} dry_run={args.dry_run} json={args.as_json}",
+              console=False)
     ok, applied, findings = apply_fixers(args.json, dry_run=args.dry_run)
     if args.as_json:
         print(json.dumps({"ok": ok, "applied": applied, "findings": findings},

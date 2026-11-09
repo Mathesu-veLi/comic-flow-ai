@@ -4,6 +4,8 @@
 #        ./scripts/cli/plan_order.sh --mode backfill --track <id> --until <unit> --proposal <path>
 #        ./scripts/cli/plan_order.sh --mode extend --track <id> --from <unit> --proposal <path>
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -uo pipefail
 
 source .venv/bin/activate 2>/dev/null || true

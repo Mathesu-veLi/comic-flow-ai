@@ -22,6 +22,7 @@ import config
 import scripts.router as router
 from scripts import config_compat, locales, schema, tag_rules, vocabulary
 from scripts.schema import normalize_research
+from scripts.logger import get_logger  # noqa: E402
 from scripts.constants import (
     VALID_FORMATS, VALID_STATUS,
     COLLECTED_FORMATS,
@@ -442,8 +443,10 @@ def cmd_create(args):
     `--language` records a manual override; otherwise the detection probe written
     by `prepare` is copied into the new artifact.
     """
+    rlog = get_logger()
     original = args.file
     dest = json_path_for(original)
+    rlog.step(f"research create: {os.path.basename(original)} -> {dest}", console=False)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     fmt = getattr(args, "formato", None)
     override = _language_override(args)
@@ -480,9 +483,11 @@ def cmd_create(args):
             if changed:
                 with open(dest, "w") as f:
                     json.dump(existing, f, ensure_ascii=False, indent=2)
+            rlog.ok(f"pristine template updated: {dest}", console=False)
             print(dest)
             sys.exit(0)
 
+        rlog.warn(f"research JSON already exists: {dest}", console=False)
         print(f"EXISTENTE: {dest}", file=sys.stderr)
         sys.exit(1)
 
@@ -503,6 +508,7 @@ def cmd_create(args):
     with open(dest, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
+    rlog.ok(f"research template created: {dest}", console=False)
     print(dest)
 
 
@@ -679,7 +685,9 @@ def cmd_validate(args):
     JSONs of the current batch instead of `--batch <cache dir>`, whose legacy
     files (older filename/series/tags problems) would block Phase D.
     """
+    rlog = get_logger()
     paths = list(args.json)
+    rlog.step(f"research validate: {len(paths)} file(s)", console=False)
     override = _language_override(args)
     if override:
         print(
@@ -701,10 +709,12 @@ def cmd_validate(args):
             _apply_override(data, override)
         errors = _run_validate(data, path, override or None)
         if errors:
+            rlog.warn(f"validation failed: {len(errors)} error(s) in {path}", console=False)
             for e in errors:
                 print(f"ERROR: {e}", file=sys.stderr)
             sys.exit(1)
 
+        rlog.ok(f"validation passed: {path}", console=False)
         print("OK")
         return
 
@@ -734,6 +744,10 @@ def cmd_validate(args):
     if len(paths) > 1 and items and not _report_cross_checks(items):
         all_ok = False
 
+    if all_ok:
+        rlog.ok(f"validated {len(paths)} file(s): all OK", console=False)
+    else:
+        rlog.warn(f"validated {len(paths)} file(s): errors found", console=False)
     sys.exit(0 if all_ok else 1)
 
 
@@ -747,10 +761,13 @@ def cmd_validate_batch(args):
     internally inconsistent, 0 if all pass.
     """
     import glob
+    rlog = get_logger()
     pattern = os.path.join(args.dir, "*.json")
     files = sorted(glob.glob(pattern))
+    rlog.step(f"research validate-batch: {args.dir} ({len(files)} file(s))", console=False)
 
     if not files:
+        rlog.error(f"no JSON found in {args.dir}", console=False)
         print(f"No JSON found in: {args.dir}", file=sys.stderr)
         sys.exit(1)
 
@@ -778,6 +795,10 @@ def cmd_validate_batch(args):
     if items and not _report_cross_checks(items):
         all_ok = False
 
+    if all_ok:
+        rlog.ok(f"batch validation passed ({len(files)} file(s))", console=False)
+    else:
+        rlog.warn(f"batch validation failed ({len(files)} file(s))", console=False)
     sys.exit(0 if all_ok else 1)
 
 
@@ -789,7 +810,10 @@ def cmd_cache(args):
     research.py cache set <serie> <number>   — read JSON from stdin and store it
     research.py cache list                   — list all cached (serie, number) keys
     """
+    rlog = get_logger()
     subcmd = args.subcmd
+    rlog.step(f"research cache {subcmd} {args.series if hasattr(args, 'series') else ''}",
+              console=False)
 
     if subcmd == "get":
         data = cache_get(args.series, args.number)
@@ -805,6 +829,7 @@ def cmd_cache(args):
             print(f"ERROR: invalid JSON on stdin: {e}", file=sys.stderr)
             sys.exit(1)
         cache_set(args.series, args.number, data)
+        rlog.ok(f"cache stored: {_cache_key(args.series, args.number)}", console=False)
         print(f"CACHE: {_cache_key(args.series, args.number)}")
 
     elif subcmd == "list":
@@ -823,8 +848,10 @@ def cmd_verify(args):
     Exit 0: not yet processed (or no research JSON).
     Exit 2: already processed (file exists at destination).
     """
+    rlog = get_logger()
     original = args.file
     json_path = json_path_for(original)
+    rlog.step(f"research verify: {os.path.basename(original)}", console=False)
 
     if not os.path.exists(json_path):
         print("SEM REGISTRO")
@@ -848,9 +875,11 @@ def cmd_verify(args):
     result = router.resolve(pesquisa)
 
     if result.get("error") == "already_processed":
+        rlog.ok(f"already processed: {result['destination']}", console=False)
         print(f"JA PROCESSADO: {result['destination']}")
         sys.exit(2)
 
+    rlog.ok("raw file not processed yet", console=False)
     print("NAO PROCESSADO")
     sys.exit(0)
 
@@ -862,6 +891,9 @@ def cmd_set_language(args):
     result the user explicitly consented to, produced by the agent's vision
     check. Detection itself never calls a vision model.
     """
+    rlog = get_logger()
+    rlog.step(f"research set-language: {args.json} -> {args.lang} ({args.source})",
+              console=False)
     from scripts.detect_language import LanguageDetectionError, require_language
     try:
         tag = require_language(args.lang)
@@ -897,6 +929,7 @@ def cmd_set_language(args):
     )
     with open(path, "w") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
+    rlog.ok(f"language recorded: {tag} ({args.source})", console=False)
     print(f"OK: {path} language={tag} source={args.source}")
     return 0
 
@@ -1632,6 +1665,8 @@ def cmd_migrate(args):
     import time
 
     dry_run = not getattr(args, "apply", False)
+    rlog = get_logger()
+    rlog.step(f"research migrate dry_run={dry_run}", console=False)
     roots = [
         ("research", config_compat.cache_research(), _research_files, _research_normalizer),
         ("covers", config_compat.cache_covers(), _cover_files, schema.normalize_cover),
@@ -1681,6 +1716,8 @@ def cmd_migrate(args):
     if dry_run:
         for label, root, path, _normalized in plans:
             print(f"DRY  {label}/{os.path.relpath(path, root)}")
+        rlog.ok(f"migration dry run: {len(plans)} file(s) need normalization",
+                console=False)
         print(summary("need normalization") + " (dry run; use --apply)")
         return 0
 
@@ -1698,6 +1735,7 @@ def cmd_migrate(args):
                 json.dump(normalized, f, ensure_ascii=False, indent=2)
             print(f"OK   {label}/{relative}")
         print(f"BACKUP: {backup}")
+    rlog.ok(f"migration applied: {len(plans)} file(s) rewritten", console=False)
     print(summary("rewritten") + (f" (backup {backup})" if backup else ""))
     return 0
 
@@ -1780,9 +1818,14 @@ def main():
     p_cache.set_defaults(func=cmd_cache)
 
     args = parser.parse_args()
+    rlog = get_logger()
+    rlog.step(f"research command={args.command}", console=False)
     try:
-        sys.exit(args.func(args))
+        rc = args.func(args)
+        rlog.ok(f"research {args.command} exit={rc}", console=False)
+        sys.exit(rc)
     except config_compat.ConfigError as exc:
+        rlog.error(str(exc), console=False)
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
 

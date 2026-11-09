@@ -34,6 +34,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from scripts.cli.progress import log  # noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 from scripts.llm import client  # noqa: E402
 from scripts.llm.settings import settings  # noqa: E402
 
@@ -206,6 +207,8 @@ def fallback_one(entry: dict, batch_id: str, model: str | None) -> tuple[bool, s
 
 
 def main(argv: list[str]) -> int:
+    rlog = get_logger()
+    rlog.step("read_covers start", console=False)
     parser = argparse.ArgumentParser(description="Vision cover reading for one batch.")
     parser.add_argument("manifest", nargs="?", help="manifest.json path")
     parser.add_argument("--manifest", dest="manifest_opt", default="")
@@ -219,6 +222,8 @@ def main(argv: list[str]) -> int:
         return 1
     manifest = load_manifest(path)
     entries = pending(manifest)
+    rlog.step(f"manifest={path} batch={manifest.get('id', '')} pending={len(entries)}",
+              console=False)
     if not entries:
         log("READ_MONTAGES: none — every cover already has a sidecar")
         print("COVERS DONE")
@@ -233,10 +238,12 @@ def main(argv: list[str]) -> int:
     try:
         covers, reads = read_one(manifest, model)
     except VisionUnavailable as exc:
+        rlog.error(f"vision unavailable: {exc}", console=False)
         print(f"VISION_ERROR={exc}", file=sys.stderr)
         log("[ERROR] vision unavailable — run with COVER_MODE=none (no sidecars)")
         return 3
     except ValueError as exc:
+        rlog.error(f"vision error: {exc}", console=False)
         print(f"VISION_ERROR={exc}", file=sys.stderr)
         log(f"[ERROR] {exc}")
         return 3
@@ -247,6 +254,7 @@ def main(argv: list[str]) -> int:
                   indent=2, ensure_ascii=False)
     log(f"[-->] covers.json: {covers_path}")
 
+    rlog.step("writing sidecars via write_sidecars.sh", console=False)
     code, lines = run_sidecars(path, covers_path)
     for line in lines:
         log(line)
@@ -283,6 +291,10 @@ def main(argv: list[str]) -> int:
                        or "none"))
     print("Scan groups seen: " + (", ".join(scans) or "none"))
     print(f"Reads: {reads} (barcode: {1 if (manifest.get('montages') or {}).get('barcode') else 0})")
+    if errors:
+        rlog.warn(f"read_covers finished with {len(errors)} error(s)", console=False)
+    else:
+        rlog.ok(f"read_covers finished: {len(ok_idx)} cover(s) OK", console=False)
     return 0 if not errors else 2
 
 

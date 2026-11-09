@@ -2,6 +2,8 @@
 # webfetch for the LLM scripts: fetch a URL and print readable text.
 # Exit 0 = ok, 2 = fetch failed (reason on stderr).
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -uo pipefail
 
 source .venv/bin/activate 2>/dev/null || true

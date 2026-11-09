@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -euo pipefail
 
 MODE="dry"
@@ -28,6 +30,7 @@ import sys
 
 sys.path.insert(0, os.getcwd())
 import config
+from scripts.cli.progress import log, beat
 
 MODE = sys.argv[1]
 COM_BAK = sys.argv[2] == "1"
@@ -69,6 +72,7 @@ def cbz_passes(cbz_path):
 
 files = []          # (path, category)
 dirs = []
+log(f"[-->] limpar_orfaos: varrendo {LIBRARY} ({'apply' if APPLY else 'dry-run'})")
 for root, _dirs, names in os.walk(LIBRARY):
     for n in names:
         p = os.path.join(root, n)
@@ -92,7 +96,9 @@ dirs.sort(key=lambda d: -d.count(os.sep))
 removed = kept = found = 0
 total_bytes = 0.0
 
-for path, cat in sorted(files, key=lambda x: (x[1], x[0])):
+log(f"[-->] limpar_orfaos: {len(files)} candidato(s), {len(dirs)} pasta(s)")
+for oi, (path, cat) in enumerate(sorted(files, key=lambda x: (x[1], x[0])), 1):
+    beat(oi, len(files), "arquivo")
     if cat == "OUTRO" and not COM_DESC:
         print(f"[MANTIDO] OUTRO {os.path.relpath(path, LIBRARY)} "
               "| extensão desconhecida — não toco em nada que não reconheço "
@@ -149,6 +155,7 @@ else:
             found += 1
             print(f"[ACHOU   ] DIR {os.path.relpath(d, LIBRARY)}/ (vazio)")
 
+log(f"[ OK] limpar_orfaos: found={found} removed={removed} kept={kept}")
 print()
 print("=== limpar_orfaos ===")
 print(f"modo:       {'aplicar' if APPLY else 'dry-run (nada foi apagado)'}")

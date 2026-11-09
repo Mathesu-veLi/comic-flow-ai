@@ -31,6 +31,8 @@ BASH_TIMEOUT = 600           # seconds
 
 DENY_RE = re.compile(r"(^|[/\s])(config\.py|\.env)\b(?!\.example)")
 
+from scripts.logger import get_logger as _get_logger  # noqa: E402
+
 SCHEMAS = [
     {
         "type": "function",
@@ -132,6 +134,7 @@ class ToolError(RuntimeError):
 
 def _deny(path: str) -> None:
     if DENY_RE.search(path.replace("\\", "/")):
+        _get_logger("llm_tools").warn(f"tool access denied: {path}", console=False)
         raise ToolError(f"access denied: {path}")
 
 
@@ -243,6 +246,17 @@ def execute(name: str, arguments: dict | str) -> str:
             arguments = json.loads(arguments or "{}")
         except ValueError:
             raise ToolError(f"invalid JSON arguments: {arguments[:200]}") from None
+    tlog = _get_logger("llm_tools")
+    preview = ""
+    if name == "bash":
+        preview = str(arguments.get("command", ""))[:160]
+    elif "url" in arguments:
+        preview = str(arguments.get("url", ""))[:160]
+    elif "query" in arguments:
+        preview = str(arguments.get("query", ""))[:160]
+    elif "path" in arguments:
+        preview = str(arguments.get("path", ""))[:160]
+    tlog.step(f"tool {name} {preview}".rstrip(), console=False)
     try:
         if name == "bash":
             return _run_bash(arguments["command"])
@@ -263,5 +277,7 @@ def execute(name: str, arguments: dict | str) -> str:
         if name == "webfetch":
             return _webfetch(arguments["url"])
     except KeyError as exc:
+        tlog.error(f"tool {name} missing argument {exc}", console=False)
         raise ToolError(f"{name}: missing argument {exc}") from None
+    tlog.error(f"unknown tool: {name}", console=False)
     raise ToolError(f"unknown tool: {name}")

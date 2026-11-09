@@ -30,6 +30,8 @@ DEFAULT_AUTH_HEADER = "x-api-key"
 DEFAULT_MODEL = "kilo-auto/free"
 DEFAULT_VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 
+from scripts.logger import get_logger as _get_logger  # noqa: E402
+
 _loaded = False
 
 
@@ -238,6 +240,8 @@ def update_env(updates: dict, path: str = ENV_PATH) -> list[str]:
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.writelines(out)
     os.replace(tmp, path)
+    _get_logger("llm_settings").ok(
+        f"updated {path}: {', '.join(sorted(updates))}", console=False)
     try:
         os.chmod(path, 0o600)
     except OSError:

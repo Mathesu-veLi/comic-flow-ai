@@ -41,6 +41,9 @@ import argparse
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from scripts.logger import get_logger  # noqa: E402
+
 DEFAULT_OUT_DIR = "/tmp/dc-comics-ai/marcas"
 
 COLORS = {
@@ -219,6 +222,9 @@ def _resize_to_width(img, target_w):
 
 
 def cmd_mark(args):
+    log = get_logger()
+    log.step(f"mark_image mark: {os.path.basename(args.image)} label={args.label} "
+             f"color={args.color}", console=False)
     img = _load_image(args.image)
     img = _apply_ranges(img, args.range, 0)
     if args.crop:
@@ -229,11 +235,14 @@ def cmd_mark(args):
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, f"{args.label}.png")
     marked.save(out_path, "PNG")
+    log.ok(f"marked image saved: {out_path}", console=False)
     print(out_path)
 
 
 def cmd_montage(args):
+    log = get_logger()
     images = args.image
+    log.step(f"mark_image montage: {len(images)} image(s)", console=False)
     labels = [l.strip() for l in args.labels.split(",") if l.strip()]
     cores = [c.strip() for c in args.colors.split(",") if c.strip()]
     if len(labels) != len(images):
@@ -273,6 +282,7 @@ def cmd_montage(args):
     else:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     canvas.save(out_path, "PNG")
+    log.ok(f"montage saved: {out_path} ({target_w}x{total_h})", console=False)
     print(out_path)
 
 
@@ -299,9 +309,12 @@ def main():
     p2.set_defaults(func=cmd_montage)
 
     args = parser.parse_args()
+    log = get_logger()
+    log.step(f"mark_image CLI cmd={args.cmd}", console=False)
     try:
         args.func(args)
     except Exception as e:
+        log.error(f"{type(e).__name__}: {e}", console=False)
         print(f"ERRO: {e}")
         sys.exit(1)
 

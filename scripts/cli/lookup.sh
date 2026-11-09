@@ -5,6 +5,8 @@
 # COMICVINE_API_KEY in .env. GQ/League use a headed browser under Xvfb
 # (invisible) to solve Cloudflare challenges.
 # Requires: patchright installed and its Chromium available.
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -euo pipefail
 export PYTHONUNBUFFERED=1
 
@@ -12,10 +14,9 @@ source .venv/bin/activate 2>/dev/null || true
 
 # Run under Xvfb when possible so the browser stays in the background
 # (no visible window). xvfb-run overrides DISPLAY for the child process.
-if [ -z "${DC_NOSCRAPER_XVFB:-}" ]; then
-    if command -v xvfb-run >/dev/null 2>&1; then
-        exec xvfb-run -a python3 scripts/sources.py "$@"
-    fi
+if [ -z "${DC_NOSCRAPER_XVFB:-}" ] && command -v xvfb-run >/dev/null 2>&1; then
+    xvfb-run -a python3 scripts/sources.py "$@"
+    exit $?
 fi
 
-exec python3 scripts/sources.py "$@"
+python3 scripts/sources.py "$@"

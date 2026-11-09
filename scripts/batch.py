@@ -32,6 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts import config_compat # noqa: E402
+from scripts.cli.progress import log  # noqa: E402
 
 LOTES_DIR = "/tmp/dc-comics-ai/lotes"
 FANDOM_API = "https://dc.fandom.com/api.php"
@@ -40,9 +41,6 @@ COLORS = ["red", "blue", "green", "orange", "purple", "cyan", "magenta", "yellow
 MONTAGE_MAX_W = 1200
 MAX_FILES = 10
 
-
-def log(msg: str) -> None:
-    print(msg, flush=True)
 
 
 def _record(lote: str, fase: str, seconds: float, **extra) -> None:
@@ -248,6 +246,7 @@ def collection_sheet(prefix: str, numbers: list, overrides: dict, out_dir: str, 
 
 
 def cmd_wikitext(args) -> int:
+    log(f"[-->] wikitext: {len(args.numbers)} issue(s) · prefix={args.prefix}")
     out_dir = args.out or os.path.join(LOTES_DIR, "wikitext-" + time.strftime("%H%M%S"))
     overrides = _parse_overrides(args.title)
     with cf.ThreadPoolExecutor(max_workers=6) as pool:
@@ -379,6 +378,7 @@ def _set_sidecar_section(brief_path: str, blob: str) -> None:
 
 def cmd_prepare(args) -> int:
     t_all = time.time()
+    log(f"[-->] prepare: {len(args.files)} file(s)")
     from scripts import research
     from scripts.extract_cover import extract_cover
 
@@ -565,6 +565,7 @@ def cmd_prepare(args) -> int:
 
 
 def cmd_sidecars(args) -> int:
+    log(f"[-->] sidecars: manifest={os.path.abspath(args.manifest)}")
     from scripts import research
     with open(args.manifest, encoding="utf-8") as fh:
         manifest = json.load(fh)
@@ -746,6 +747,7 @@ def expand_batch_zips(root=None, dry_run=False) -> dict:
 
 
 def cmd_extract(args) -> int:
+    log("[-->] extract: expanding batch zips" + (" (dry-run)" if getattr(args, "dry_run", False) else ""))
     res = expand_batch_zips(dry_run=getattr(args, "dry_run", False))
     log("--- zips-lote ---")
     log(f"expandidos: {res['expandidos']} · mantidos (só imagens): {res['mantidos']} · "
@@ -806,6 +808,7 @@ def convert_all(pairs: list, jobs: int, convert=_convert_one) -> list:
 
 
 def cmd_convert(args) -> int:
+    log(f"[-->] convert: {len(args.jsons)} JSON(s) · jobs={args.jobs}")
     from scripts import research
     jsons = [os.path.abspath(j) for j in args.jsons]
     t0 = time.time()
@@ -872,9 +875,13 @@ def main() -> None:
     d.set_defaults(fn=cmd_extract)
 
     args = p.parse_args()
+    log(f"[-->] batch {args.cmd}")
     try:
-        sys.exit(args.fn(args))
+        code = args.fn(args)
+        log(f"[{' OK' if code == 0 else 'WARN'}] batch {args.cmd} finished (exit {code})")
+        sys.exit(code)
     except Exception as exc: # noqa: BLE001
+        log(f"[ERROR] batch {args.cmd}: {type(exc).__name__}: {exc}")
         print(f"ERRO: {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(1)
 

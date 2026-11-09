@@ -37,6 +37,7 @@ from scripts import order_era as era_mod# noqa: E402
 from scripts import order_graph as grafo# noqa: E402
 from scripts import order_komga as komga# noqa: E402
 from scripts import order_outputs as saidas# noqa: E402
+from scripts.logger import get_logger  # noqa: E402
 
 GRUPO_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 PROPOSAL_NAMES = ("proposal.json", "proposta.json", "PROPOSTA.json")
@@ -55,8 +56,12 @@ def resolve_proposal(path: str) -> str:
 
 
 def _load_validated(args) -> dict | None:
+    rlog = get_logger()
+    rlog.step(f"loading reading order from {args.order_dir or '<default>'}", console=False)
     dados = grafo.load(args.order_dir)
     erros, avisos = grafo.validate(dados)
+    if erros:
+        rlog.error(f"reading order validation failed: {len(erros)} error(s)", console=False)
     for a in avisos:
         print(f"[WARN] {a}", file=sys.stderr)
     if erros:
@@ -197,11 +202,14 @@ def cmd_generate(args) -> int:
     ids = _requested_targets(dados, args.targets) if dados else None
     if ids is None:
         return 1
+    rlog = get_logger()
+    rlog.step(f"reading_order generate -> {_saida_dir(args)}", console=False)
     res = _resolver(disco.index(bib.library_root(args.lib)))
     destino = _saida_dir(args)
     todos = list(dados["alvos"])
     pares = _pares(dados, todos, res)
     escritos = saidas.generate_all(pares, destino)
+    rlog.ok(f"generated {len(escritos)} file(s)", console=False)
     for nome in escritos:
         if nome == "index.html" or os.path.splitext(nome)[0] in ids:
             print(f"OK {os.path.join(destino, nome)}")
@@ -213,6 +221,8 @@ def cmd_sync_komga(args) -> int:
     ids = _requested_targets(dados, args.targets) if dados else None
     if ids is None:
         return 1
+    rlog = get_logger()
+    rlog.step(f"reading_order sync-komga apply={args.apply}", console=False)
     res = _resolver(disco.index(bib.library_root(args.lib)))
     pares = _pares(dados, ids, res)
     try:
@@ -221,8 +231,10 @@ def cmd_sync_komga(args) -> int:
         for linha in komga.sync(cliente, pares, mapa, aplicar=args.apply):
             print(linha)
     except komga.KomgaErro as exc:
+        rlog.error(str(exc), console=False)
         print(f"ERRO: {exc}", file=sys.stderr)
         return 2
+    rlog.ok("reading_order sync-komga finished", console=False)
     if not args.apply:
         print("Dry-run: nada foi gravado. Use --apply para criar/atualizar as listas.")
     return 0
@@ -448,6 +460,8 @@ def cmd_apply(args) -> int:
     if not GRUPO_RE.match(grupo):
         print("ERRO: proposta precisa de \"destino\" (slug do arquivo em order/unidades/)", file=sys.stderr)
         return 1
+    rlog = get_logger()
+    rlog.step(f"reading_order apply proposal={proposal} dry_run={args.dry_run}", console=False)
     novo, rel = _apply_proposal(dados, prop, grupo)
     erros, avisos = grafo.validate(novo)
     for a in avisos:
@@ -466,6 +480,8 @@ def cmd_apply(args) -> int:
         return 0
     grupos = {novo["unidades"][u]["_arquivo"] for u in rel["unidades"] + rel["editados"]}
     grafo.write_all(novo, args.order_dir, grupos, rel["trilhas"], bool(rel["alvos"]))
+    rlog.ok(f"proposal applied: {len(rel['unidades'])} unit(s), {len(rel['editados'])} edit(s)",
+            console=False)
     print("OK gravado (status: proposto). Aprove com: reading_order.py aprovar <id> ...")
     return 0
 
@@ -484,11 +500,14 @@ def cmd_approve(args) -> int:
         print(f"ERRO: sem fonte verificável (só '{grafo.FONTE_FRACA}'): {', '.join(fracas)}. "
               "Peça pesquisa ao plan_order.sh ou use --force.", file=sys.stderr)
         return 1
+    rlog = get_logger()
+    rlog.step(f"reading_order approve {len(ids)} unit(s)", console=False)
     grupos = set()
     for uid in ids:
         dados["unidades"][uid]["status"] = "aprovado"
         grupos.add(dados["unidades"][uid]["_arquivo"])
     grafo.write_all(dados, args.order_dir, grupos)
+    rlog.ok(f"approved {len(ids)} unit(s)", console=False)
     print(f"OK {len(ids)} unidade(s) aprovada(s)")
     return 0
 
@@ -501,11 +520,15 @@ def cmd_complete(args) -> int:
     if aid is None:
         print(f"ERRO: alvo '{args.target}' não existe.", file=sys.stderr)
         return 1
+    rlog = get_logger()
+    rlog.step(f"reading_order complete {aid} unmark={args.unmark}", console=False)
     if args.unmark:
         dados["alvos"][aid].pop("completa", None)
     else:
         dados["alvos"][aid]["completa"] = True
     grafo.write_all(dados, args.order_dir, alvos=True)
+    rlog.ok(f"target {aid} marked {'incomplete' if args.unmark else 'complete'}",
+            console=False)
     print(f"OK trilha '{aid}' marcada como {'incompleta' if args.unmark else 'completa'}")
     return 0
 
@@ -678,10 +701,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    rlog = get_logger()
+    rlog.step(f"reading_order command={args.cmd}", console=False)
     if args.cmd == "approve" and not (args.ids or args.all):
+        rlog.error("approve requires ids or --all", console=False)
         print("ERRO: informe ids ou --all", file=sys.stderr)
         sys.exit(1)
-    sys.exit(args.fn(args))
+    rc = args.fn(args)
+    rlog.ok(f"reading_order {args.cmd} exit={rc}", console=False)
+    sys.exit(rc)
 
 
 if __name__ == "__main__":

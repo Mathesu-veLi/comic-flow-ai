@@ -60,7 +60,7 @@ def main(argv: list[str]) -> int:
     except Exception:  # noqa: BLE001
         language = "en-US"
 
-    log(f"[-->] looking for the Fandom prefix of {args.series!r}")
+    log(f"[-->] looking for the Fandom prefix of {args.series!r} (language={language})")
     try:
         final = agent.run(
             system=SYSTEM_PROMPT,

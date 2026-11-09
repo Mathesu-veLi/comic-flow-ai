@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -euo pipefail
 
 MODE=""
@@ -26,6 +28,7 @@ import sys
 
 sys.path.insert(0, os.getcwd())
 import config
+from scripts.cli.progress import log, beat
 
 MODE = sys.argv[1]
 MANIFEST = sys.argv[2]
@@ -90,6 +93,7 @@ def safe_path(rel):
 
 
 
+log(f"[-->] migrar_pastas ({MODE}): library={LIBRARY}")
 if MODE == "audit":
     checked = mismatches = 0
     lines = []
@@ -129,6 +133,7 @@ if MODE == "audit":
             )
             mismatches += 1
 
+    log(f"[-->] migrar_pastas audit: {checked} pasta(s) verificada(s), {mismatches} divergente(s)")
     for line in lines:
         print(line)
     if not lines:
@@ -285,7 +290,8 @@ for i, it in enumerate(items):
 n_rename = n_series = n_same = 0
 out = []
 
-for p in plan:
+for pi, p in enumerate(plan, 1):
+    beat(pi, len(plan), "item")
     if p["rename"]:
         n_rename += 1
         out.append(f"[RENOMEAR]  {p['rel']} -> {p['newrel']}")
@@ -334,6 +340,7 @@ for p in plan:
     if p["rename"] and not p["has_series"]:
         out.append(f"[WARN]     {p['newrel']} | sem series.json (nada para gravar)")
 
+log(f"[ OK] migrar_pastas: renames={n_rename} series={n_series} sem_mudanca={n_same} erros={len(errors)}")
 for line in out:
     print(line)
 for line in errors:

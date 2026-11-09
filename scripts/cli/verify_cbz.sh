@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+source "$(dirname "${BASH_SOURCE[0]}")/log.sh" "$(basename "${BASH_SOURCE[0]}" .sh)"
+log_note "invoked: $0 $*"
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
@@ -23,12 +25,15 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.getcwd())
+from scripts.logger import get_logger
 from scripts.constants import VALID_FORMATS
 from scripts.locales import (
     canonical_publishers_any_market, known_publisher_any_market,
 )
 
 cbz_path = sys.argv[1]
+vlog = get_logger("verify_cbz")
+vlog.step(f"verify_cbz: {cbz_path}", console=False)
 errors = []
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
 
@@ -145,11 +150,13 @@ except zipfile.BadZipFile as e:
     errors.append(f"Not a valid ZIP/CBZ: {e}")
 
 if errors:
+    vlog.warn(f"verification failed: {len(errors)} error(s) in {cbz_path}", console=False)
     print(f"VERIFICAÇÃO FALHOU: {cbz_path}")
     for e in errors:
         print(f"  - {e}")
     sys.exit(1)
 else:
+    vlog.ok(f"CBZ valid: {cbz_path}", console=False)
     print(f"OK: {cbz_path}")
     sys.exit(0)
 PYEOF
