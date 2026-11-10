@@ -156,7 +156,6 @@ def parse(page, engine):
     return hits
 
 
-import time
 log(f"[-->] buscando: {QUERY!r}")
 for name, tpl in ENGINES:
     url = tpl.format(q=urllib.parse.quote_plus(QUERY))
@@ -167,19 +166,15 @@ for name, tpl in ENGINES:
             page = fetch(url)
             break
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 3:
-                wait = 20 * attempt
-                log(f"[WARN] {name} 429 (rate limit), aguardando {wait}s "
-                    f"(tentativa {attempt}/3)…")
-                time.sleep(wait)
-                continue
-            log(f"[WARN] {name} falhou: HTTP {e.code}")
+            if e.code == 429:
+                log(f"[WARN] {name} 429 (rate limit) — tentando o próximo motor")
+            else:
+                log(f"[WARN] {name} falhou: HTTP {e.code}")
             break
         except (urllib.error.URLError, OSError) as e:
             log(f"[WARN] {name} falhou: {type(e).__name__}: {e}")
             break
     if page is None:
-        time.sleep(5)
         continue
     hits = parse(page, name)
     if hits:
@@ -194,7 +189,6 @@ for name, tpl in ENGINES:
         print(f"[ OK] {min(MAX, len(hits))} resultados via {name}", flush=True)
         sys.exit(0)
     log(f"[WARN] {name}: nenhum resultado aproveitável")
-    time.sleep(2)
 
 print("[ERROR] nenhum motor retornou resultados", file=sys.stderr, flush=True)
 sys.exit(2)
