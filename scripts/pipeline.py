@@ -86,6 +86,7 @@ class Pipeline:
         self.download_id = ""
         self.needs_attention: list[str] = []
         self.converted: list[str] = []
+        self.series_info_attempted: set[str] = set()
         self.batches = 0
         self.counts = {"researched": 0, "converted": 0, "skipped": 0, "errors": 0}
 
@@ -177,6 +178,10 @@ class Pipeline:
         if code == 0 and out.strip() and "NAO_ENCONTRADO" not in out:
             log(f"[-->] series_info cached for {series!r}")
             return True
+        if series in self.series_info_attempted:
+            log(f"[WARN] series_info already failed this run for {series!r} — continuing without it")
+            return False
+        self.series_info_attempted.add(series)
         log(f"[-->] series_info missing for {series!r} — researching it once")
         code, out = self.cli("series_info.sh", series, timeout=900)
         log(out.strip())
@@ -271,6 +276,9 @@ class Pipeline:
         t_prepare = time.time() - t0
         if code not in (0, 2) or not manifest:
             self.counts["errors"] += 1
+            reason = f"prepare failed (exit {code})"
+            for raw in files:
+                self.cli("queue.sh", "error", raw, reason)
             self.needs_attention.append(f"prepare_batch failed (exit {code})")
             return
 

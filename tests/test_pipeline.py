@@ -246,6 +246,50 @@ def test_convert_runs_fixers_and_retries_when_blocked():
     assert "CONVERTED=1" in out
 
 
+def test_prepare_failure_records_queue_error_for_each_file(tmp_path):
+    lote = tmp_path / "lote"
+    lote.mkdir()
+    calls = []
+
+    def router(name, *a, **k):
+        calls.append((name, list(a)))
+        if name == "research_cache.sh":
+            return 0, '{"series": "Batman"}\n'
+        if name == "prepare_batch.sh":
+            return 1, "ERRO: Tesseract language pack(s) missing\n"
+        return 0, "ERRO registrado\n"
+
+    pipe = pl.Pipeline(_args())
+    pipe.vision = "none"
+    pipe.cli = router
+    raw_a, raw_b = str(tmp_path / "a.cbr"), str(tmp_path / "b.cbr")
+    pipe.run_batch("Batman", [raw_a, raw_b])
+
+    errors = [a for n, a in calls if n == "queue.sh" and a[:1] == ["error"]]
+    assert errors == [["error", raw_a, "prepare failed (exit 1)"],
+                      ["error", raw_b, "prepare failed (exit 1)"]]
+    assert pipe.counts["errors"] == 1
+    assert any("prepare_batch failed" in item for item in pipe.needs_attention)
+
+
+def test_ensure_series_info_researches_a_failing_series_once():
+    pipe = pl.Pipeline(_args())
+    calls = []
+
+    def router(name, *a, **k):
+        calls.append(name)
+        if name == "research_cache.sh":
+            return 0, "NAO_ENCONTRADO\n"
+        if name == "series_info.sh":
+            return 2, "[ERROR] no answer\n"
+        return 0, ""
+
+    pipe.cli = router
+    assert pipe.ensure_series_info("Btmn - Sprmn") is False
+    assert pipe.ensure_series_info("Btmn - Sprmn") is False
+    assert calls.count("series_info.sh") == 1
+
+
 def test_run_batch_reruns_prepare_with_guessed_prefix(tmp_path):
     lote = tmp_path / "lote"
     lote.mkdir()
