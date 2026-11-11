@@ -21,6 +21,31 @@ SAMPLE = """{{Comic
 }}"""
 
 
+def test_run_montage_calls_mark_image_with_supported_flags(monkeypatch, tmp_path):
+    captured = {}
+
+    class Failed:
+        returncode = 1
+        stdout = ""
+        stderr = "boom"
+
+    def fake_run(cmd, **kwargs):
+        captured["cmd"] = cmd
+        return Failed()
+
+    monkeypatch.setattr(batch.subprocess, "run", fake_run)
+    try:
+        batch._run_montage(["a.jpg"], ["01"], "top:0.20", str(tmp_path / "out.png"))
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("expected RuntimeError when mark_image fails")
+    cmd = captured["cmd"]
+    assert cmd[2] == "montage"
+    assert "--colors" in cmd
+    assert "--colores" not in cmd
+
+
 def test_parse_issue_fields():
     p = batch.parse_issue(SAMPLE)
     assert p["story_title"] == "Dick Grayson's Bad Day"

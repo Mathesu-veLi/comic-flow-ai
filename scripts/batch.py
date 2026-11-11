@@ -278,8 +278,8 @@ def _already_processed(raw: str) -> str:
 
 
 def _run_montage(images: list, labels: list, faixa: str, out_png: str) -> str:
-    cmd = [sys.executable, os.path.join(ROOT, "scripts", "mark_image.py"), "montagem", *images,
-           "--labels", ",".join(labels), "--colores", ",".join(COLORS[i % len(COLORS)] for i in range(len(images))),
+    cmd = [sys.executable, os.path.join(ROOT, "scripts", "mark_image.py"), "montage", *images,
+           "--labels", ",".join(labels), "--colors", ",".join(COLORS[i % len(COLORS)] for i in range(len(images))),
            "--range", faixa, "--out", out_png]
     res = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
     if res.returncode != 0 or not os.path.exists(out_png):
