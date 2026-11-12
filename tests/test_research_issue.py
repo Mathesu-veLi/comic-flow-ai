@@ -1,11 +1,13 @@
 """Tests for scripts/research_issue.py — brief parsing, exit codes, result flow.
 
-The agent loop and the validator are faked; nothing here reaches the network.
+The model call is faked (`client.chat`); nothing here reaches the network or
+runs the real validator/fixers.
 """
 
 import json
 
 from scripts import research_issue as ri
+from scripts.llm import client
 
 
 def _brief(tmp_path, json_path="", extra=""):
@@ -20,6 +22,10 @@ def _brief(tmp_path, json_path="", extra=""):
     )
     path.write_text(body, encoding="utf-8")
     return str(path)
+
+
+def _fake_chat_response(text: str):
+    return {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
 
 
 def test_json_path_of_reads_the_brief(tmp_path):
@@ -40,105 +46,88 @@ def test_main_requires_a_brief(capsys):
 
 def test_main_success_prints_result_and_validator(tmp_path, monkeypatch, capsys):
     brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
-    monkeypatch.setattr(ri.agent, "run", lambda **kw: "RESULT brief_01.md\nJSON: x | VALID")
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat_response(""))
+    monkeypatch.setattr(ri, "write_artifact", lambda a, p: None)
     monkeypatch.setattr(ri, "validate", lambda path: (0, ""))
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
-
     assert ri.main(["--brief", brief]) == 0
     out = capsys.readouterr().out
-    assert "RESULT brief_01.md" in out
     assert "VALIDATOR: ok" in out
-
-
-def test_main_fails_when_researcher_reports_error(tmp_path, monkeypatch, capsys):
-    brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
-    monkeypatch.setattr(ri.agent, "run",
-                        lambda **kw: "RESULT brief_01.md\nJSON: ERROR | no source")
-    monkeypatch.setattr(ri, "validate", lambda path: (0, ""))
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
-
-    assert ri.main(["--brief", brief]) == 2
-    assert "VALIDATOR" not in capsys.readouterr().out
 
 
 def test_main_fails_when_validator_rejects(tmp_path, monkeypatch, capsys):
     brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
-    monkeypatch.setattr(ri.agent, "run",
-                        lambda **kw: "RESULT brief_01.md\nJSON: x | VALID")
-    monkeypatch.setattr(ri, "validate", lambda path: (2, "[ERROR] TAG_UNSOURCED: Foo"))
-    monkeypatch.setattr(ri, "run_fixers", lambda path: (2, ""))
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat_response(""))
+    monkeypatch.setattr(ri, "write_artifact", lambda a, p: None)
+    validates = iter([(2, "[ERROR] TAG_UNSOURCED: Foo"), (2, "[ERROR] still bad")])
+    monkeypatch.setattr(ri, "validate", lambda path: next(validates))
+    fixers_called = []
+    monkeypatch.setattr(ri, "run_fixers", lambda path: fixers_called.append(1) or (0, "removed tag 'Foo'"))
 
     assert ri.main(["--brief", brief]) == 2
     captured = capsys.readouterr()
     assert "VALIDATOR: fail" in captured.out
-    assert "TAG_UNSOURCED" in captured.out
+    assert "still bad" in captured.out
+    assert fixers_called == [1]
 
 
-def test_main_retries_researcher_with_validator_text(tmp_path, monkeypatch):
+def test_main_fixes_artifact_without_second_model_run(tmp_path, monkeypatch, capsys):
     brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
-    prompts = []
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat_response(""))
+    monkeypatch.setattr(ri, "write_artifact", lambda a, p: None)
     validates = iter([(2, "[ERROR] TAG_UNSOURCED: Foo"), (0, "")])
-
-    def fake_run(**kw):
-        prompts.append(kw["prompt"])
-        return "RESULT brief_01.md\nJSON: x | VALID"
-
-    monkeypatch.setattr(ri.agent, "run", fake_run)
     monkeypatch.setattr(ri, "validate", lambda path: next(validates))
-    monkeypatch.setattr(ri, "run_fixers", lambda path: (2, ""))
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
+    fixers_called = []
+    monkeypatch.setattr(ri, "run_fixers", lambda path: fixers_called.append(1) or (0, "removed tag 'Foo'"))
+    rebuilds = []
+    orig_create = ri.create_artifact
+    def counting_create(*a, **k):
+        rebuilds.append(1)
+        return orig_create(*a, **k)
+    monkeypatch.setattr(ri, "create_artifact", counting_create)
 
     assert ri.main(["--brief", brief]) == 0
-    assert len(prompts) == 2
-    assert "TAG_UNSOURCED" in prompts[1]
-
-
-def test_main_fixes_artifact_without_second_run(tmp_path, monkeypatch, capsys):
-    brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
-    runs = []
-    validates = iter([(2, "[ERROR] TAG_UNSOURCED: Foo"), (0, "")])
-
-    def fake_run(**kw):
-        runs.append(kw["prompt"])
-        return "RESULT brief_01.md\nJSON: x | VALID"
-
-    monkeypatch.setattr(ri.agent, "run", fake_run)
-    monkeypatch.setattr(ri, "validate", lambda path: next(validates))
-    monkeypatch.setattr(ri, "run_fixers", lambda path: (0, "removed tag 'Foo'"))
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
-
-    assert ri.main(["--brief", brief]) == 0
-    assert len(runs) == 1
     assert "VALIDATOR: ok" in capsys.readouterr().out
+    assert fixers_called == [1]
+    assert len(rebuilds) == 2  # initial + rebuild after fixers
 
 
 def test_main_no_retry_fails_on_first_validation_error(tmp_path, monkeypatch):
     brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
-    calls = []
-
-    def fake_run(**kw):
-        calls.append(1)
-        return "RESULT brief_01.md\nJSON: x | VALID"
-
-    monkeypatch.setattr(ri.agent, "run", fake_run)
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat_response(""))
+    monkeypatch.setattr(ri, "write_artifact", lambda a, p: None)
     monkeypatch.setattr(ri, "validate", lambda path: (2, "[ERROR] TAG_UNSOURCED: Foo"))
     monkeypatch.setattr(ri, "run_fixers", lambda path: (2, ""))
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
 
     assert ri.main(["--brief", brief, "--no-retry"]) == 2
-    assert len(calls) == 1
 
 
-def test_main_fails_on_agent_error(tmp_path, monkeypatch):
+def test_filename_guard_when_cover_none_and_missing_info(tmp_path, monkeypatch, capsys):
     brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json")
+    # No series in series_info, no issue number, wiki not usable.
+    extra = (
+        "## series_info\n{}\n"
+        "## WIKITEXT_SHEET\nNOT USABLE\n"
+    )
+    brief = _brief(tmp_path, json_path="/tmp/cache/batman_001.json", extra=extra)
+    # Overwrite issue number to empty
+    path = tmp_path / "brief_01.md"
+    body = (
+        "# Brief 01 — Batman #001.cbr\n"
+        "RAW_FILE: /tmp/raw/Btmn - Sprmn #20 (2019) DarkseidClub.cbr\n"
+        "JSON_PATH: /tmp/cache/x.json\n"
+        "ISSUE_NUMBER_IN_FILENAME: \n"
+        "SCAN_BY_FILENAME: no\n"
+        "## series_info\n{}\n"
+        "## WIKITEXT_SHEET\nNOT USABLE\n"
+    )
+    path.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat_response(""))
 
-    def boom(**kwargs):
-        raise ri.agent.AgentError("step limit reached (3)")
-
-    monkeypatch.setattr(ri.agent, "run", boom)
-    monkeypatch.setattr(ri, "transcript_path", lambda b: "")
-    assert ri.main(["--brief", brief]) == 2
+    code = ri.main(["--brief", str(path), "--cover-mode", "none"])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "Renomeie o arquivo" in err or "rename" in err.lower()
+    assert "Batman e Superman Vol 20 (2019) - 20" in err
 
 
 def test_validate_reports_missing_artifact(tmp_path):
