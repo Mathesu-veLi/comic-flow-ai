@@ -11,12 +11,11 @@ On error:
     ERRO: <message>
 
 This script only extracts and caches the first image as a JPEG.
-Classification (cover vs. ad, scan group logo detection) is done by the
-cover-reader agent with OpenCode's built-in `read` tool (the model's
-native vision), only when the orchestrator's `VISION_MODE=native`
-(see scripts/vision_check.py).
+Classification (cover vs. ad page, scan-group logo detection) is done by
+`scripts/read_covers.py` with the configured vision model, only when
+`VISION_MODE=native` (see scripts/vision_check.py).
 
-If the agent determines the first image is an ad page, it calls:
+If the cover reader determines the first image is an ad page, it calls:
     python3 scripts/extract_cover.py --rename-ad <ad_name> <raw_file>
 to rename the ad inside the archive (zzz_scan_ad_ prefix) and re-extract
 the real cover, updating the cache.

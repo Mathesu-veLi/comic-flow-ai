@@ -1,16 +1,16 @@
 """
-export_thinking.py — Dump one agent transcript (JSONL) to Markdown.
+export_thinking.py — Dump one run transcript (JSONL) to Markdown.
 
-Why: an issue-researcher run can take 10+ minutes with nothing visible of where
-the time goes. `scripts/llm/agent.py` writes one JSONL transcript per run
-(start, every step's content/tool calls, every tool result, end); this reads
-ONE transcript and prints it in chronological order.
+Why: an issue-research run can take 10+ minutes with nothing visible of where
+the time goes. A run writes one JSONL transcript (start, every step's content,
+every step result, end); this reads ONE transcript and prints it in
+chronological order.
 
 Usage:
     python3 scripts/export_thinking.py <transcript.jsonl> [--out FILE] [--full]
     python3 scripts/export_thinking.py --latest [--out FILE]
 
-    <transcript>   a `.jsonl` file written by scripts/llm/agent.py
+    <transcript>   a `.jsonl` file written by a research run
     --latest       most recently modified transcript under <LOGS_DIR>/transcripts
     --dir DIR      directory used by --latest (default: <LOGS_DIR>/transcripts)
     --out FILE     write here instead of stdout

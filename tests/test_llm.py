@@ -1,7 +1,8 @@
-"""Regression tests for scripts/llm — settings, client retries, tool loop.
+"""Regression tests for scripts/llm — settings, client retries, vision, keys.
 
-Every test is offline: `urllib.request.urlopen` is faked and the tool executor
-is scripted, so the suite never touches the gateway.
+Every test is offline: `urllib.request.urlopen` is faked, so the suite never
+touches the gateway. The tool-calling agent (`agent`/`tools`) has been removed;
+there is no tool loop anymore — scripts call `client.chat` directly.
 """
 
 import io
@@ -13,8 +14,7 @@ import urllib.request
 
 import pytest
 
-from scripts.llm import agent, client, settings as settings_mod
-from scripts.llm import tools as tools_mod
+from scripts.llm import client, settings as settings_mod
 
 
 class FakeResponse(io.BytesIO):
@@ -116,7 +116,7 @@ def test_chat_does_not_retry_client_errors(monkeypatch):
     assert len(calls) == 1
 
 
-def test_chat_posts_auth_header_model_and_tools(monkeypatch):
+def test_chat_posts_auth_header_and_model(monkeypatch):
     seen_headers = {}
     captured = []
 
@@ -129,13 +129,12 @@ def test_chat_posts_auth_header_model_and_tools(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "secret-123")
     monkeypatch.setenv("LLM_AUTH_HEADER", "x-api-key")
 
-    client.chat([{"role": "user", "content": "hi"}], model="some/model",
-                tools=[{"type": "function"}])
+    client.chat([{"role": "user", "content": "hi"}], model="some/model")
     assert any(v == "secret-123" for v in seen_headers.values())
     body = json.loads(captured[0])
     assert body["model"] == "some/model"
     assert body["messages"][0]["role"] == "user"
-    assert body["tools"] == [{"type": "function"}]
+    assert "tools" not in body
 
 
 def test_chat_without_key_raises_before_any_request(monkeypatch):
@@ -166,119 +165,7 @@ def test_extract_json_raises_on_garbage():
         client.extract_json("no json here")
 
 
-# -------------------------------------------------------------------- tools ----
-
-def test_tools_refuse_config_py(tmp_path):
-    with pytest.raises(tools_mod.ToolError, match="denied"):
-        tools_mod.execute("read", {"path": str(tmp_path / "config.py")})
-    with pytest.raises(tools_mod.ToolError, match="denied"):
-        tools_mod.execute("bash", {"command": "cat config.py"})
-    with pytest.raises(tools_mod.ToolError, match="denied"):
-        tools_mod.execute("write", {"path": "/tmp/x/config.py", "content": "x"})
-
-
-def test_tools_refuse_dotenv_but_allow_example(tmp_path):
-    with pytest.raises(tools_mod.ToolError, match="denied"):
-        tools_mod.execute("read", {"path": "/project/.env"})
-    with pytest.raises(tools_mod.ToolError, match="denied"):
-        tools_mod.execute("bash", {"command": "cat .env"})
-    with pytest.raises(tools_mod.ToolError, match="denied"):
-        tools_mod.execute("write", {"path": "/project/.env", "content": "x"})
-    example = tmp_path / ".env.example"
-    example.write_text("LLM_MODEL=x\n", encoding="utf-8")
-    assert "LLM_MODEL" in tools_mod.execute("read", {"path": str(example)})
-
-
-def test_tools_write_then_read(tmp_path):
-    path = str(tmp_path / "sub" / "artifact.json")
-    out = tools_mod.execute("write", {"path": path, "content": '{"ok": true}'})
-    assert "wrote" in out
-    assert tools_mod.execute("read", {"path": path}) == '{"ok": true}'
-
-
-def test_tools_unknown_and_missing_args():
-    with pytest.raises(tools_mod.ToolError, match="unknown tool"):
-        tools_mod.execute("nope", {})
-    with pytest.raises(tools_mod.ToolError, match="missing argument"):
-        tools_mod.execute("read", {})
-
-
-def test_tools_bash_reports_exit_code():
-    out = tools_mod.execute("bash", {"command": "echo out; echo err >&2; exit 3"})
-    assert "out" in out and "err" in out and "exit code 3" in out
-
-
-# -------------------------------------------------------------------- agent ----
-
-def test_agent_loop_calls_tool_then_answers(monkeypatch):
-    turns = [
-        {"choices": [{
-            "message": {"content": None, "tool_calls": [{
-                "id": "call_1", "type": "function",
-                "function": {"name": "bash", "arguments": '{"command": "echo hi"}'},
-            }]},
-            "finish_reason": "tool_calls",
-        }]},
-        {"choices": [{"message": {"content": "RESULT ok"}, "finish_reason": "stop"}]},
-    ]
-    seen = []
-
-    def fake_chat(messages, **kwargs):
-        seen.append([dict(m) for m in messages])
-        return turns.pop(0)
-
-    executed = []
-
-    def fake_exec(name, args):
-        executed.append((name, args))
-        return "hi"
-
-    monkeypatch.setattr(client, "chat", fake_chat)
-    final = agent.run(system="sys", prompt="do it", executor=fake_exec,
-                       schemas=[])
-    assert final == "RESULT ok"
-    assert executed == [("bash", {"command": "echo hi"})]
-    # the tool output went back as a role=tool message
-    assert seen[-1][-1]["role"] == "tool"
-    assert seen[-1][-1]["content"] == "hi"
-
-
-def test_agent_loop_writes_transcript(tmp_path, monkeypatch):
-    path = str(tmp_path / "t.jsonl")
-    monkeypatch.setattr(client, "chat", lambda *a, **k: {
-        "choices": [{"message": {"content": "done"}, "finish_reason": "stop"}]
-    })
-    agent.run(system="s", prompt="p", executor=lambda n, a: "", schemas=[],
-              transcript=path)
-    lines = [json.loads(l) for l in open(path, encoding="utf-8")]
-    assert lines[0]["event"] == "start"
-    assert lines[-1]["event"] == "end"
-
-
-def test_agent_loop_raises_on_step_limit(monkeypatch):
-    monkeypatch.setattr(client, "chat", lambda *a, **k: {
-        "choices": [{
-            "message": {"content": None, "tool_calls": [{
-                "id": "c", "type": "function",
-                "function": {"name": "bash", "arguments": "{}"},
-            }]},
-            "finish_reason": "tool_calls",
-        }]
-    })
-    with pytest.raises(agent.AgentError, match="step limit"):
-        agent.run(system="s", prompt="p", executor=lambda n, a: "ok",
-                  schemas=[], max_steps=3)
-
-
-def test_agent_loop_raises_on_empty_turn(monkeypatch):
-    monkeypatch.setattr(client, "chat", lambda *a, **k: {
-        "choices": [{"message": {"content": "  "}, "finish_reason": "length"}]
-    })
-    with pytest.raises(agent.AgentError, match="neither content nor tool calls"):
-        agent.run(system="s", prompt="p", executor=lambda n, a: "", schemas=[])
-
-
-# --------------------------------------------------------------- vision cfg ----
+# ----------------------------------------------------------- vision cfg ----
 
 def test_vision_uses_openrouter_endpoint_and_numbered_key(monkeypatch, tmp_path):
     settings_mod._loaded = True

@@ -1,10 +1,11 @@
 """
-scripts.llm — the project's own LLM layer (no OpenCode dependency).
+scripts.llm — the project's own LLM layer (no agent runtime dependency).
 
   settings  — `.env` / environment settings for any OpenAI-compatible endpoint
   client    — chat + vision calls, retries, JSON extraction
-  tools     — bash / read / write / websearch / webfetch for the tool loop
-  agent     — the tool-calling loop that replaces an agent run
+
+The scripts gather every input deterministically and call the model as a
+function; there is no tool-calling agent.
 """
 
 from scripts.llm.client import (  # noqa: F401
@@ -13,7 +14,6 @@ from scripts.llm.client import (  # noqa: F401
     content_of,
     extract_json,
     finish_reason,
-    tool_calls_of,
     vision,
 )
 # NOTE: the submodule `scripts.llm.settings` keeps the package attribute

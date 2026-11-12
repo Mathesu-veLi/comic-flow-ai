@@ -12,9 +12,6 @@ Usage:
                  {"role": "user", "content": "…"}])
     text = content_of(resp)
 
-    resp = chat(messages, tools=[{…function schema…}])   # input of a tool loop
-    calls = tool_calls_of(resp)
-
 Behaviour:
   * retries 429/5xx and network errors with exponential backoff (LLM_MAX_RETRIES);
   * raises LLMError with the provider body on anything else (400, 401, …);
@@ -120,7 +117,6 @@ def _complete(cfg, payload: dict, timeout: int | None = None) -> dict:
 def chat(
     messages: list,
     model: str | None = None,
-    tools: list | None = None,
     max_tokens: int | None = None,
     temperature: float | None = None,
     timeout: int | None = None,
@@ -133,8 +129,6 @@ def chat(
         "messages": messages,
         "max_tokens": max_tokens or cfg.max_tokens,
     }
-    if tools:
-        payload["tools"] = tools
     if temperature is not None:
         payload["temperature"] = temperature
     if extra:
@@ -168,10 +162,6 @@ def content_of(resp: dict) -> str:
     """The assistant text (reasoning-only turns come back as '')."""
     content = message_of(resp).get("content")
     return content or ""
-
-
-def tool_calls_of(resp: dict) -> list:
-    return message_of(resp).get("tool_calls") or []
 
 
 def finish_reason(resp: dict) -> str:
