@@ -345,6 +345,32 @@ for i, folder in enumerate(folders, 1):
     beat(i, len(folders), "folder")   # 1, every N, last
 ```
 
+## Uso no Windows (sem depender de `.sh`)
+
+Os arquivos `scripts/cli/*.sh` são **wrappers finos de shell**: ativam o venv e chamam os scripts Python por baixo. Eles não rodam nativamente no CMD/PowerShell — precisam de Git Bash, WSL ou similar.
+
+A lógica está toda em Python e funciona multiplataforma. No Windows, chame os scripts Python diretamente:
+
+```
+python .\scripts\download.py <fonte> [--series "Nome"] [--volume AAAA] ...
+python .\scripts\lookup.sh lookup "Batman #1" --language en-US   # não, .sh não roda
+python .\scripts\pipeline.py process [--max-batches N] [--jobs 3]
+python .\scripts\sources.py lookup "Batman #1" --language en-US
+python .\scripts\research.py create <original_file> [--language pt-BR]
+python .\scripts\research_issue.py --brief <brief.md> --cover-mode sidecar --language pt-BR
+python .\scripts\cli\convert_batch.sh   # também é .sh; use python scripts/cli/convert_batch.py se existir
+```
+
+Em resumo: tudo o que um `.sh` faz é `source .venv/bin/activate` + `python3 scripts/<algo.py> "$@"`. Qualquer parâmetro documentado para o `.sh` funciona igual passando para o script Python correspondente.
+
+Se quiser evitar o `.sh` inteiramente, ative o venv uma vez e rode os módulos Python:
+
+```
+.venv\Scripts\activate
+python scripts\download.py ...
+python scripts\pipeline.py process
+```
+
 ### Persistent log files
 
 Every run is also saved to disk under `LOGS_DIR` (from `config.py`,
