@@ -207,13 +207,20 @@ def test_fetch_html_ignores_stale_challenge_cache(tmp_path, monkeypatch):
 # --------------------------------------------------------------- ComicVine
 
 def test_provider_order_language_aware():
-    assert sources.provider_order("auto", "en-US")[0] == "comicvine"
-    assert sources.provider_order("auto", "en")[0] == "comicvine"
+    # English / scan-first: DC Fandom is the authoritative source.
+    assert sources.provider_order("auto", "en-US")[0] == "fandom"
+    assert sources.provider_order("auto", "en")[0] == "fandom"
+    # Scan rips use the English-variant order even without a language tag.
+    assert sources.provider_order("auto", None, is_scan=True)[0] == "fandom"
+    # pt-BR / unknown: Guia dos Quadrinhos first, Fandom as fallback.
     assert sources.provider_order("auto", "pt-BR")[0] == "guia_dos_quadrinhos"
     assert sources.provider_order("auto", None)[0] == "guia_dos_quadrinhos"
+    # Fandom is second for pt-BR.
+    assert sources.provider_order("auto", "pt-BR")[1] == "fandom"
     assert sources.provider_order("gq", "en-US") == ["guia_dos_quadrinhos"]
     assert sources.provider_order("league", "en-US") == ["league_of_comic_geeks"]
     assert sources.provider_order("cv", "pt-BR") == ["comicvine"]
+    assert sources.provider_order("fandom", "pt-BR") == ["fandom"]
 
 
 def test_dedupe_and_contains_issue():
@@ -298,11 +305,13 @@ def test_search_prefers_comicvine_for_en(monkeypatch):
         if name == "comicvine":
             return [{"title": "Batman #1", "source": "comicvine",
                      "comicvine_id": "1"}]
-        return [{"title": "wrong", "source": name}]
+        return []
 
     monkeypatch.setattr(sources, "_provider_candidates", fake)
     res = sources.search("Batman #1", use_browser=False, language="en-US")
-    assert calls == ["comicvine"]
+    # en-US order: fandom → GQ → ComicVine → League; fandom/GQ return empty,
+    # ComicVine answers.
+    assert calls == ["fandom", "guia_dos_quadrinhos", "comicvine"]
     assert res[0]["title"] == "Batman #1"
 
 
@@ -319,7 +328,9 @@ def test_search_falls_through_without_comicvine_key(monkeypatch):
 
     monkeypatch.setattr(sources, "_provider_candidates", fake)
     res = sources.search("Batman", use_browser=False, language="en-US")
-    assert calls == ["league_of_comic_geeks", "guia_dos_quadrinhos"]
+    # en-US order: fandom → GQ → (ComicVine skipped, no key) → League.
+    # GQ answers first.
+    assert calls == ["fandom", "guia_dos_quadrinhos"]
     assert res[0]["title"] == "Batman"
 
 

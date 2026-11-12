@@ -2,11 +2,16 @@
 sources.py — external metadata sources for dc-comics-ai.
 
 Priority is language-aware (configurable with `provider`/`language`):
-    en-US: 1. ComicVine API (original credits/synopses), 2. League of Comic
-           Geeks (UPC/variants), 3. Guia dos Quadrinhos (Brazilian editions)
-    pt-BR: 1. Guia dos Quadrinhos (Brazilian editions/GTIN),
-           2. ComicVine API, 3. League of Comic Geeks
-    unknown: same as pt-BR (library default)
+    en-US (or any English edition): 1. DC Fandom wiki (scan/English first),
+                                   2. ComicVine API (original credits),
+                                   3. League of Comic Geeks (UPC/variants),
+                                   4. Guia dos Quadrinhos (Brazilian editions)
+    pt-BR (or unknown / scan-free Brazilian): 1. Guia dos Quadrinhos
+                                               2. DC Fandom wiki (fallback)
+                                               3. ComicVine API
+                                               4. League of Comic Geeks
+    A scan-group rip (Darkseid Club, Zona Fantasma, …) always uses the
+    English-variant order because scans are English-language originals.
 
 ComicVine needs `COMICVINE_API_KEY` in `.env` (or the environment); without it
 that provider is skipped silently. Every provider returns a list of candidate
@@ -21,6 +26,8 @@ Design:
   Challenge pages are never cached.
 - ComicVine calls the JSON API directly (no browser) and caches search/detail
   responses for 7 days.
+- DC Fandom queries the MediaWiki search API directly (no browser, no key).
+- Guia dos Quadrinhos and League need a browser for Cloudflare Turnstile.
 - Results are cached on disk under `.data/cache/sources/<sha1>.json` for a
   configurable TTL, so a failed re-run doesn't burn another browser session.
 - Parsers are best-effort: each provider returns a dict with whatever it could
@@ -52,6 +59,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 log = logging.getLogger("dc-comics-ai.sources")
 
 from scripts.logger import get_logger as _get_logger  # noqa: E402
+from scripts import web  # noqa: E402
 
 
 def _plog():
@@ -67,7 +75,8 @@ CV_API_BASE = "https://comicvine.gamespot.com/api"
 CV_KEY_ENV = "COMICVINE_API_KEY"
 CV_MIN_INTERVAL_SEC = 1.0       # be polite to the API; it is not free
 CV_LAST_CALL = 0.0
-PROVIDERS = ("guia_dos_quadrinhos", "comicvine", "league_of_comic_geeks")
+PROVIDERS = ("guia_dos_quadrinhos", "comicvine", "league_of_comic_geeks",
+             "fandom")
 
 
 @dataclass
@@ -829,14 +838,16 @@ def _gq_search_results(browser, query: str) -> tuple[str, str]:
 
 
 def provider_order(provider: str = "auto",
-                   language: str | None = None) -> list[str]:
+                   language: str | None = None,
+                   is_scan: bool = False) -> list[str]:
     """Provider names in priority order for a query.
 
-    `en-US` (or any English variant) prefers ComicVine because it has the
-    original credits/synopses; Brazilian editions still fall through to GQ.
-    `pt-BR`/unknown (the library default) prefers GQ for Brazilian editions,
-    then ComicVine, then League. An explicit `provider` restricts the search
-    to that one provider (aliases `gq`, `guia`, `log`, `league` are accepted).
+    `en-US` (or any English variant) **and** scan-group rips prefer DC Fandom
+    first because scans are English-language originals and the wiki carries
+    the canonical titles/creators. Brazilian non-scan editions prefer Guia dos
+    Quadrinhos first, then fall through to Fandom, ComicVine and League.
+    An explicit `provider` restricts the search to that one provider
+    (aliases `gq`, `guia`, `log`, `league`, `fandom` are accepted).
     """
     if provider and provider != "auto":
         aliases = {
@@ -848,16 +859,21 @@ def provider_order(provider: str = "auto",
             "log": "league_of_comic_geeks",
             "league": "league_of_comic_geeks",
             "league_of_comic_geeks": "league_of_comic_geeks",
+            "fandom": "fandom",
         }
         key = provider.strip().lower()
         return [aliases.get(key, key)]
 
     lang = (language or "").lower().replace("_", "-")
-    if lang.startswith("en"):
-        # Original-language credits/synopses live in ComicVine; League adds
-        # UPC/variants; GQ is the last resort for Brazilian editions.
-        return ["comicvine", "league_of_comic_geeks", "guia_dos_quadrinhos"]
-    return ["guia_dos_quadrinhos", "comicvine", "league_of_comic_geeks"]
+    if lang.startswith("en") or is_scan:
+        # Scans and English-language editions: Fandom is the authoritative
+        # source for DC titles/creators; ComicVine and League add variants.
+        return ["fandom", "guia_dos_quadrinhos", "comicvine",
+                "league_of_comic_geeks"]
+    # pt-BR / unknown: Guia dos Quadrinhos first (Brazilian editions/GTIN),
+    # then Fandom as a fallback for titles GQ does not index.
+    return ["guia_dos_quadrinhos", "fandom", "comicvine",
+            "league_of_comic_geeks"]
 
 
 def _provider_candidates(name: str, query: str, browser=None,
@@ -879,6 +895,16 @@ def _provider_candidates(name: str, query: str, browser=None,
             return _parse_gq_editions(html, url)
         except Exception as exc:
             log.warning("GQ search failed for %r: %s", query, exc)
+            return []
+    if name == "fandom":
+        # Fandom needs no browser and no API key — direct MediaWiki search.
+        try:
+            hits = web.fandom_search(query, limit=10)
+            return [{"title": h.get("title", ""), "issue_number": "",
+                     "url": h.get("url", ""), "source": "fandom",
+                     "snippet": h.get("snippet", "")} for h in hits]
+        except Exception as exc:
+            log.warning("Fandom search failed for %r: %s", query, exc)
             return []
     log.warning("unknown provider %r", name)
     return []
@@ -927,15 +953,16 @@ def _resolve_browser(browser=None, use_browser: bool = True):
 
 
 def search(query: str, use_browser: bool = True, provider: str = "auto",
-           browser=None, language: str | None = None) -> list[dict]:
+           browser=None, language: str | None = None,
+           is_scan: bool = False) -> list[dict]:
     """Search providers in priority order and return the first non-empty list.
 
-    `language` drives the default order: en-US tries ComicVine first, pt-BR/unknown
-    tries Guia dos Quadrinhos first. An explicit `provider` restricts the search
-    to that provider. Returns deduplicated candidate dicts.
+    `language` drives the default order: en-US or scan tries Fandom first,
+    pt-BR/unknown tries Guia dos Quadrinhos first. An explicit `provider`
+    restricts the search to that provider. Returns deduplicated candidate dicts.
     """
     slog = _plog()
-    order = provider_order(provider, language)
+    order = provider_order(provider, language, is_scan=is_scan)
     slog.step(f"sources search query={query!r} providers={order}", console=False)
     results: list[dict] = []
     own_browser = browser is None
@@ -949,7 +976,8 @@ def search(query: str, use_browser: bool = True, provider: str = "auto",
             parsed = _provider_candidates(name, query, b, use_browser)
             if parsed:
                 results = parsed
-                slog.ok(f"provider {name}: {len(parsed)} candidate(s)", console=False)
+                slog.ok(f"provider {name}: {len(parsed)} candidate(s)",
+                        console=False)
                 break
             log.info("provider %s returned no candidates for %r", name, query)
     finally:
@@ -959,8 +987,8 @@ def search(query: str, use_browser: bool = True, provider: str = "auto",
             except Exception:
                 pass
     if not results:
-        slog.warn(f"search failed for {query!r} (language={language}, providers={order})",
-                  console=False)
+        slog.warn(f"search failed for {query!r} (language={language}, "
+                  f"providers={order}, is_scan={is_scan})", console=False)
         log.warning("search failed for %r (language=%s, providers=%s)",
                     query, language, order)
     return _dedupe(results)
@@ -1131,25 +1159,56 @@ def _league_details_for(candidates: list[dict], wanted: str, title_query: str,
     return fallback
 
 
+def _fandom_details_for(candidates: list[dict], wanted: str,
+                        title_query: str) -> tuple[dict | None,
+                                                   Optional[SourceResult]]:
+    """Best Fandom wiki page for the query.
+
+    Fandom search returns title pages (e.g. "Absolute Batman: Ark M Vol 1 1")
+    with no separate issue field, so the issue number is taken from `wanted`
+    when present and the title is used as-is. Returns (candidate, details).
+    """
+    pool = list(candidates)
+    if wanted:
+        matching = [c for c in pool if wanted in (c.get("title") or "")]
+        if matching:
+            pool = matching
+    if not pool:
+        return None, None
+    pool = sorted(pool, key=lambda c: _candidate_rank(c.get("title", ""),
+                                                      title_query))
+    cand = pool[0]
+    details = SourceResult(
+        source="fandom",
+        title=cand.get("title", ""),
+        issue_number=wanted or "",
+        url=cand.get("url", ""),
+        raw_title=cand.get("snippet", "")[:2000],
+        notes="DC Fandom wiki",
+    )
+    return cand, details
+
+
 def lookup(query: str, provider: str = "auto", use_browser: bool = True,
-           language: str | None = None):
+           language: str | None = None, is_scan: bool = False):
     """Search then fetch details for the best candidate, language-aware.
 
-    en-US queries try ComicVine first (original credits/synopses), then League,
-    then GQ. pt-BR/unknown queries try GQ first, then ComicVine, then League.
+    en-US queries try DC Fandom first (scan/English authoritative source),
+    then ComicVine, League, GQ. pt-BR/unknown queries try Guia dos Quadrinhos
+    first, then Fandom as fallback, then ComicVine and League.
     When the query contains an issue number (e.g. "Batman #1"), a provider that
     cannot supply that issue is skipped so the next source can answer.
     Returns (candidates, details_or_none).
     """
     slog = _plog()
-    slog.step(f"sources lookup query={query!r} provider={provider} language={language}",
-              console=False)
+    slog.step(f"sources lookup query={query!r} provider={provider} "
+              f"language={language} is_scan={is_scan}", console=False)
     browser = _resolve_browser(None, use_browser) if use_browser else None
     try:
         title_query, wanted = _split_query(query)
         fallback_cands: list[dict] = []
         fallback_details: Optional[SourceResult] = None
-        for name in provider_order(provider, language):
+        for name in provider_order(provider, language, is_scan=is_scan):
             if name == "comicvine" and not _comicvine_key():
                 log.info("ComicVine skipped: %s not set", CV_KEY_ENV)
                 continue
@@ -1165,6 +1224,9 @@ def lookup(query: str, provider: str = "auto", use_browser: bool = True,
             elif name == "guia_dos_quadrinhos":
                 cand, details = _gq_details_for(
                     candidates, wanted, title_query, browser, use_browser)
+            elif name == "fandom":
+                cand, details = _fandom_details_for(
+                    candidates, wanted, title_query)
             else:
                 cand, details = _league_details_for(
                     candidates, wanted, title_query, browser, use_browser)
@@ -1196,16 +1258,20 @@ if __name__ == "__main__":
     q.add_argument("query")
     q.add_argument("--no-browser", action="store_true")
     q.add_argument("--language", default=None,
-                   help="edition language (e.g. en-US picks ComicVine first)")
+                   help="edition language (e.g. en-US picks Fandom first)")
     q.add_argument("--provider", default="auto",
-                   help="auto (default), gq, comicvine, log/league")
+                   help="auto (default), gq, comicvine, log/league, fandom")
+    q.add_argument("--scan", action="store_true",
+                   help="treat as a scan-group rip (English/Fandom first)")
     l = sub.add_parser("lookup", help="search and fetch details for the best match")
     l.add_argument("query")
     l.add_argument("--no-browser", action="store_true")
     l.add_argument("--language", default=None,
-                   help="edition language (e.g. en-US picks ComicVine first)")
+                   help="edition language (e.g. en-US picks Fandom first)")
     l.add_argument("--provider", default="auto",
-                   help="auto (default), gq, comicvine, log/league")
+                   help="auto (default), gq, comicvine, log/league, fandom")
+    l.add_argument("--scan", action="store_true",
+                   help="treat as a scan-group rip (English/Fandom first)")
     page = sub.add_parser("page", help="extract metadata from one page")
     page.add_argument("url")
     page.add_argument("--no-browser", action="store_true")
@@ -1215,11 +1281,13 @@ if __name__ == "__main__":
 
     if args.cmd == "query":
         cands = search(args.query, use_browser=not args.no_browser,
-                       provider=args.provider, language=args.language)
+                       provider=args.provider, language=args.language,
+                       is_scan=args.scan)
         print(json.dumps(cands, ensure_ascii=False, indent=2))
     elif args.cmd == "lookup":
         cands, details = lookup(args.query, use_browser=not args.no_browser,
-                                provider=args.provider, language=args.language)
+                                provider=args.provider, language=args.language,
+                                is_scan=args.scan)
         print(json.dumps({
             "candidates": cands,
             "details": details.as_dict() if details else None,
