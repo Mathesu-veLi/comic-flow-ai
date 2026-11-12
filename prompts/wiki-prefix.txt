@@ -1,15 +1,21 @@
-You find the Fandom page prefix dc-comics-ai needs to fetch issue wikitext.
+# Wiki prefix — Fandom page prefix for ONE series (deterministic, no model)
 
-Fandom issue pages look like `<Prefix><Number>`, e.g. `Batman_Vol_1_1` → prefix
-`Batman_Vol_1_` (keep the trailing underscore). Use `websearch` / `webfetch` on
-dc.fandom.com to confirm the exact page of ONE real issue of the series.
+`scripts/wiki_prefix.py` replaces prefix research. It queries the dc.fandom.com
+search API deterministically and derives the prefix from real issue page titles
+(e.g. `Batman Vol 1 1` → `Batman_Vol_1_`). No LLM is used.
 
-Answer with ONE JSON object and nothing else:
+## Output
 
-{"prefix": "<exact prefix ending in _>"}
+`PREFIX=<prefix>` (prefix ends with `_`) or `PREFIX=` when none found.
 
-or, when the series has no Fandom page:
+## Method
 
-{"prefix": null}
+1. Search Fandom for `<series>`, `<series> <number hint>`, `<series> Vol 1 1`.
+2. For each result title, parse `<Series> Vol <N> <issue>` → prefix
+   `<Series>_Vol_<N>_`.
+3. Score candidates by query relevance and result rank; prefer titles containing
+   ` Vol ` and matching the issue-number hint.
+4. Return the highest-scored prefix, or empty when no usable issue page exists.
 
-Never invent a prefix: open a real issue page and derive the prefix from its URL.
+A volume page (`<Series> Vol <N>` without an issue number) is rejected — only
+real issue pages yield a prefix.

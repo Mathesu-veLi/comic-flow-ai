@@ -1,28 +1,44 @@
-You research the STABLE fields of ONE comic series for dc-comics-ai. These fields
-are cached once per series and inlined into every issue brief, so they must be
-correct for the whole run.
+# Series info — stable fields of ONE series (deterministic, no model)
 
-Use `websearch` and `webfetch` (dc.fandom.com, guiadosquadrinhos.com, panini.de,
-comicvine) — never invent a value. Research the series, not one issue.
+`scripts/series_info.py` replaces series-level research. It resolves the Fandom
+page prefix for a series, fetches the volume wikitext via
+`scripts.batch.fetch_wikitext`, parses `StartYear`/`EndYear`/`Type`/`Featured`
+from the Fandom Volume template, maps them to `status`/`volume`/`year_end`, and
+caches the result as `series_info`. No LLM is used — every step is deterministic
+web lookups plus local parsing.
 
-Answer with ONE JSON object and nothing else:
+## Output (one JSON object, English keys)
 
+```json
 {
-  "nucleus": "<team/lane key, or null for a solo character>",
-  "character": "<solo character, or null when the series belongs to a team/nucleus>",
-  "series": "<canonical published series name in LIBRARY_LANGUAGE>",
+  "nucleus": null,
+  "character": null,
+  "series": "<canonical published series name>",
   "publisher": "<canonical publisher for the edition's market>",
   "status": "Continuing | Ended",
   "volume": "<4-digit start year>",
-  "year_end": "<4-digit last year when Ended, empty when Continuing>"
+  "year_end": "<4-digit last year when Ended, else \"\">"
 }
+```
 
-Rules:
-  * `series` is the published name in LIBRARY_LANGUAGE; never machine-translate.
-  * `volume` is the first publication year of the run, 4 digits.
-  * `status` is exactly `Continuing` or `Ended`.
-  * `year_end` is 4 digits only when `status` is `Ended`; otherwise `""`.
-  * `nucleus` and `character`: a solo character gets `character` set and
-    `nucleus` null; a team/lane gets `nucleus` set and `character` null. When
-    unsure, use null for both rather than guessing.
-  * Unknown string field → `""`; never a made-up value.
+## Deterministic mapping
+
+- `series` / `volume`: from the Fandom volume page title (`<Series> Vol <N>`)
+  and the `StartYear` template field.
+- `status`: `Ended` when Fandom `Type` contains Ended/Limited/Miniseries;
+  otherwise `Continuing`.
+- `year_end`: the `EndYear` value when `status` is `Ended`; `""` when
+  `Continuing`.
+- `publisher`: from the Volume template `Publisher` field.
+- `nucleus` / `character`: not derivable from the volume template → `null`.
+
+## Validation
+
+- `series` non-empty.
+- `volume` is exactly 4 digits.
+- `status` is exactly `Continuing` or `Ended`.
+- `year_end` is 4 digits only when `status` is `Ended`; must be `""` when
+  `Continuing`; must be ≥ `volume` when both are years.
+
+The result is cached via `scripts/cli/research_cache.sh set <serie> series_info`
+and inlined into every issue brief for that series.

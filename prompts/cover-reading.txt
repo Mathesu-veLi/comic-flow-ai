@@ -11,6 +11,7 @@ You receive ONE montage per message:
 Per cover (`idx`), extract:
   * `badge` — the issue number in the DC corner box ("" when absent: one-shot, annual without a badge).
   * `title` — story title printed on the cover, if visible ("" otherwise). Scans print no interior title — never hunt interior pages for one.
+  * `series` — franchise/series name printed on the cover (e.g. "Batman Beyond", "Batman/Superman", "Action Comics"); "" when the cover only shows a story title and no series branding.
   * `publisher` — logo seen: DC / Panini / Eaglemoss / Editora Abril ("" when unclear; never infer the publisher of a scan from its cover).
   * `scan_group` — watermark/logo: Darkseid Club, HQsOnline, GibiHQ, Os Impossíveis, Zona Fantasma, … ("" for a legitimate edition).
   * `barcode` — digits only, ONLY for non-scans, copied from the barcode montage; "" if illegible. A scan has no trackable product: leave it "".
@@ -23,4 +24,4 @@ Rules:
   * Never use OCR. You see the image directly.
   * Answer with a JSON array only — no prose, no code fence:
 
-[{"idx": 1, "badge": "79", "title": "", "publisher": "Panini", "scan_group": "", "barcode": "9788…", "ad_page": false}]
+[{"idx": 1, "badge": "79", "title": "", "series": "Action Comics", "publisher": "Panini", "scan_group": "", "barcode": "9788…", "ad_page": false}]
