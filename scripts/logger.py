@@ -81,6 +81,15 @@ def logs_dir() -> str:
     return os.path.join(ROOT, ".data", "logs")
 
 
+def _run_id() -> str | None:
+    """Run ID shared by every process of one pipeline invocation.
+
+    When set (by ``pipeline.py``) all processes write to a single
+    ``logs/<RUN_ID>.log`` file instead of one file per process per day.
+    """
+    return os.environ.get("DC_RUN_ID", "").strip() or None
+
+
 def _install_excepthook() -> None:
     old = sys.excepthook
     if getattr(old, "_dc_logging_hook", False):
@@ -103,10 +112,37 @@ def _install_excepthook() -> None:
 
 
 def _ensure_file(hint: str | None = None) -> str | None:
-    """Create the per-process log file once and return its path."""
+    """Create the log file once and return its path.
+
+    When ``DC_RUN_ID`` is set (by ``pipeline.py``) every process of the same
+    run writes to a single ``logs/<RUN_ID>.log`` file instead of one file per
+    process per day.
+    """
     if _STATE["initialized"]:
         return _STATE["path"]
     _STATE["initialized"] = True
+
+    rid = _run_id()
+    if rid:
+        name = _sanitize(rid)
+        _STATE["name"] = name
+        log_root = logs_dir()
+        path = os.path.join(log_root, f"{name}.log")
+        now = datetime.datetime.now()
+        try:
+            os.makedirs(log_root, exist_ok=True)
+            if not os.path.exists(path):
+                with open(path, "a", encoding="utf-8") as fh:
+                    fh.write(
+                        f"# {now.strftime('%F %T')} start run={name} "
+                        f"pid={os.getpid()} cwd={os.getcwd()}\n"
+                    )
+        except OSError:
+            _STATE["path"] = None
+            return None
+        _STATE["path"] = path
+        _install_excepthook()
+        return path
 
     name = _script_name()
     if name == "python" and hint:

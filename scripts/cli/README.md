@@ -352,8 +352,21 @@ Every run is also saved to disk under `LOGS_DIR` (from `config.py`,
 `DC_LOGS_DIR` for tests):
 
 ```
-<LOGS_DIR>/YYYY-MM-DD/HHMMSS_<pid>_<script>.log
+<LOGS_DIR>/YYYY-MM-DD/HHMMSS_<pid>_<script>.log          # per-process (default)
+<LOGS_DIR>/YYYYMMDD-HHMMSS.log                            # one per pipeline run (DC_RUN_ID)
 ```
+
+By default each process writes its own file (a shell wrapper and its child
+Python have different PIDs), and all of them land in the same date folder.
+Inspect the latest with `ls -t <LOGS_DIR>/$(date +%F)/ | head`.
+
+**One log file per pipeline invocation.** `scripts/pipeline.py` exports
+`DC_RUN_ID=YYYYMMDD-HHMMSS` at startup; every sub-script (shell wrapper via
+`scripts/cli/log.sh`, and every Python process through `scripts.logger`)
+inherits it and appends to a single `<LOGS_DIR>/YYYYMMDD-HHMMSS.log`. This
+makes it trivial to follow a full pipeline run in one file instead of many
+per-process files. Run an individual script without `DC_RUN_ID` and you get
+the per-process behavior above.
 
 - **Shell scripts** source `scripts/cli/log.sh` automatically: it tees the
   script's entire stdout/stderr into its log file, appends a start header and
@@ -367,9 +380,6 @@ Every run is also saved to disk under `LOGS_DIR` (from `config.py`,
   (or `console=False`) write only to the log file. `progress.log`/`beat()` keep
   stdout unchanged and copy every line to the process log. Uncaught exceptions
   are appended to the log before the normal traceback.
-- Each process writes its own file (a shell wrapper and its child Python have
-  different PIDs), and all of them land in the same date folder. Inspect the
-  latest with `ls -t <LOGS_DIR>/$(date +%F)/ | head`.
 
 If you must write a throwaway script anyway, give it the same logging — a
 silent temporary script has exactly the same timeout problem.

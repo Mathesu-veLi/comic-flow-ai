@@ -35,8 +35,16 @@ else
     [ -n "$_dc_logs_root" ] || _dc_logs_root="$_dc_log_repo/.data/logs"
 fi
 
-LOG_DIR="$_dc_logs_root/$(date +%F)"
-LOG_FILE="$LOG_DIR/$(date +%H%M%S)_$$_${_dc_log_script}.log"
+# Um único arquivo de log por execução do pipeline (DC_RUN_ID), ou um por
+# processo quando não há run ID (scripts individuais). Nunca uma subpasta por
+# dia com vários arquivos para a mesma chamada.
+if [ -n "${DC_RUN_ID:-}" ]; then
+    LOG_DIR="$_dc_logs_root"
+    LOG_FILE="$LOG_DIR/${DC_RUN_ID}.log"
+else
+    LOG_DIR="$_dc_logs_root/$(date +%F)"
+    LOG_FILE="$LOG_DIR/$(date +%H%M%S)_$$_${_dc_log_script}.log"
+fi
 export DC_LOG_NAME="$_dc_log_script"
 
 # When the sourcing script is itself being sourced (`source setup_venv.sh`),

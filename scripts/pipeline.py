@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as futures
+import datetime
+import json
 import os
 import re
 import subprocess
@@ -33,6 +35,7 @@ if ROOT not in sys.path:
 
 from scripts.cli.progress import log  # noqa: E402
 from scripts.logger import note as log_note  # noqa: E402
+from scripts.research_issue import _suggest_name  # noqa: E402
 
 MAX_BATCH = 10
 MAX_TRIES = 2
@@ -251,13 +254,11 @@ class Pipeline:
 
     def run_batch(self, series: str, files: list[str]) -> None:
         started = time.time()
-        log(f"\n=== BATCH {self.batches}: {series} ({len(files)} file(s)) ===")
-        if series and not self.ensure_series_info(series):
-            log("[WARN] continuing without series_info — the researchers may stop")
+        log(f"\n=== BATCH {self.batches}: ({len(files)} file(s)) ===")
 
+        # 1. Prepare the batch WITHOUT series_info — the filename is NOT the
+        #    source of truth. We need cover vision first.
         prepare_args = list(files)
-        if series:
-            prepare_args += ["--series", series]
         if self.args.wiki_prefix:
             prepare_args += ["--wiki-prefix", self.args.wiki_prefix]
         if self.vision == "none":
@@ -267,7 +268,7 @@ class Pipeline:
         log(out.strip())
         manifest = field(out, "MANIFEST")
         if code in (0, 2) and manifest and not re.search(r"\bwiki=ok\b", out):
-            prefix = self.guess_wiki_prefix(series)
+            prefix = self.guess_wiki_prefix("")
             if prefix:
                 prepare_args += ["--wiki-prefix", prefix]
                 code, out = self.cli("prepare_batch.sh", *prepare_args, timeout=3600)
@@ -282,7 +283,9 @@ class Pipeline:
             self.needs_attention.append(f"prepare_batch failed (exit {code})")
             return
 
+        # 2. Cover vision FIRST — the cover is the source of truth for series/title.
         cover_mode = "sidecar"
+        cover_titles: dict[int, str] = {}
         t0 = time.time()
         if self.vision == "native":
             code, out = self.cli("read_covers.sh", manifest, timeout=1800)
@@ -293,11 +296,24 @@ class Pipeline:
             elif code == 2:
                 for line in lines_with(out, "ERROR:"):
                     self.needs_attention.append(f"covers: {line}")
+            else:
+                # Cover titles are resolved per-brief from the sidecar in
+                # _inject_series_info_into_briefs.
+                pass
         else:
             cover_mode = "none"
         t_covers = time.time() - t0
 
+        # 3. When vision is disabled and we cannot determine series/number from
+        #    the filename, reject with a suggested rename pattern.
+        if cover_mode == "none":
+            self._reject_nondeterministic_filenames(manifest)
+
+        # 4. Resolve series_info from cover titles (the cover is the source of
+        #    truth, not the filename) and inject into briefs.
         briefs = self.briefs_of(manifest)
+        self._inject_series_info_into_briefs(briefs)
+
         t0 = time.time()
         results = self.research(briefs, cover_mode)
         t_research = time.time() - t0
@@ -338,6 +354,141 @@ class Pipeline:
         log(f"TIMING: prepare {t_prepare:.0f}s · covers {t_covers:.0f}s · "
             f"research {t_research:.0f}s · validate+convert {t_convert:.0f}s "
             f"(total {time.time() - started:.0f}s)")
+
+    # ----------------------------------------------------------------- cover ----
+
+    def _resolve_series_from_cover(self, cover_title: str) -> dict | None:
+        """Resolve series_info from a cover title (e.g. 'BATMAN SUPERMAN').
+
+        Uses series_info.sh with the cover title as the series name. Returns
+        the cached series_info dict, or None when it cannot be resolved.
+        """
+        code, out = self.cli("series_info.sh", cover_title, timeout=900)
+        log(out.strip())
+        if code != 0:
+            log(f"[WARN] could not resolve series_info from cover title {cover_title!r}")
+            return None
+        try:
+            return json.loads(out)
+        except (json.JSONDecodeError, ValueError):
+            pass
+        # `series_info.sh` may log progress lines before the JSON object;
+        # parse the first {...} object instead of requiring the whole output.
+        start = out.find("{")
+        if start == -1:
+            return None
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(out[start:])
+        except json.JSONDecodeError:
+            return None
+        return obj if isinstance(obj, dict) else None
+
+    def _inject_series_info_into_briefs(self, briefs: list[str]) -> None:
+        """Write resolved series_info into each brief that has cover data.
+
+        Reads each brief's cover sidecar (.meta.json) to get the cover title,
+        resolves series_info from that title (the cover is the source of truth,
+        not the filename), and injects it into the brief's series_info section.
+        """
+        import json, re
+        for brief in briefs:
+            try:
+                with open(brief, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+            except OSError:
+                continue
+            m_sidecar = re.search(r"^COVER_SIDECAR:\s*(.+)$", text, flags=re.M)
+            if not m_sidecar:
+                continue
+            sidecar_path = m_sidecar.group(1).strip()
+            try:
+                with open(sidecar_path, encoding="utf-8") as sf:
+                    sidecar_data = json.load(sf)
+                series_field = str(sidecar_data.get("series") or "").strip()
+                title = str(sidecar_data.get("title") or "").strip()
+                # The cover's series/franchise line is the primary source; the
+                # printed title is the fallback for covers that only show one.
+                cover_name = series_field or title
+                if not cover_name:
+                    continue
+                log(f"[-->] resolving series_info from cover {cover_name!r}"
+                    f"{' (series field)' if series_field else ' (title fallback)'}")
+            except (OSError, json.JSONDecodeError):
+                continue
+            si = self._resolve_series_from_cover(cover_name)
+            if si is None:
+                continue
+            si_json = json.dumps(si, indent=2, ensure_ascii=False)
+            block = f"```json\n{si_json}\n```"
+            replacement = (
+                f"## series_info (stable fields — copy verbatim, do not change)\n"
+                f"{block}\n"
+            )
+            # Replace the existing series_info section (line-based, no re.S).
+            lines = text.splitlines(keepends=True)
+            out_lines: list[str] = []
+            in_section = False
+            inserted = False
+            for line in lines:
+                if not inserted and re.match(rf"^## {re.escape('series_info')}\b", line):
+                    in_section = True
+                    out_lines.append(replacement)
+                    inserted = True
+                    continue
+                if in_section:
+                    if re.match(r"^## ", line):
+                        in_section = False
+                        out_lines.append(line)  # keep the next ## header
+                    continue
+                out_lines.append(line)
+            if not inserted:
+                out_lines.append(f"\n{replacement}")
+            text = "".join(out_lines)
+            try:
+                with open(brief, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            except OSError:
+                pass
+            log(f"[ OK] series_info injected into {os.path.basename(brief)} "
+                f"from cover title {title!r}: series={si.get('series')} "
+                f"volume={si.get('volume')}")
+
+    def _reject_nondeterministic_filenames(self, manifest_path: str) -> None:
+        """When vision is disabled, reject files whose filename is not deterministic.
+
+        A deterministic filename contains a 4-digit year and an issue number,
+        e.g. 'Serie Nome (2020) - 5.cbr'. When it doesn't, error out asking the
+        user to rename it, with a suggested pattern.
+        """
+        import json, re
+        with open(manifest_path, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        for entry in manifest.get("files", []):
+            raw = entry.get("raw", "")
+            name = os.path.basename(raw)
+            stem = os.path.splitext(name)[0]
+            # Deterministic: has (YYYY) and a #N or number pattern.
+            has_year = bool(re.search(r"\((\d{4})\)", stem))
+            has_number = bool(re.search(r"#\s*\d+|-\s*\d+\s*$", stem))
+            if not (has_year and has_number):
+                suggestion = _suggest_name(raw, "", "")
+                print(
+                    f"ERRO: não foi possível determinar a série, número ou informações "
+                    f"essenciais pelo nome do arquivo '{raw}' com a visão desativada.",
+                    file=sys.stderr,
+                )
+                print(
+                    f"Renomeie o arquivo para o padrão: '{suggestion}'",
+                    file=sys.stderr,
+                )
+                print(
+                    f"Exemplo: 'Batman e Superman Vol 20 (2019) - 20.cbr'",
+                    file=sys.stderr,
+                )
+                self.cli("queue.sh", "error", raw, "research failed")
+                self.counts["errors"] += 1
+                self.needs_attention.append(
+                    f"nondeterministic filename: {name} — rename and re-run")
 
     @staticmethod
     def briefs_of(manifest_path: str) -> list[str]:
@@ -476,6 +627,11 @@ class Pipeline:
 
 
 def main(argv: list[str]) -> int:
+    # Um único arquivo de log por execução do pipeline:
+    # logs/YYYYMMDD-HHMMSS.log . Todos os sub-scripts herdam DC_RUN_ID
+    # pelo ambiente do subprocess.run() em cli().
+    if not os.environ.get("DC_RUN_ID"):
+        os.environ["DC_RUN_ID"] = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     parser = argparse.ArgumentParser(description="dc-comics-ai pipeline (no agent).")
     parser.add_argument("command", nargs="?", default="process",
                         choices=("process", "status"))
