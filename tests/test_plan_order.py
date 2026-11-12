@@ -1,6 +1,12 @@
-"""Tests for scripts/plan_order.py — input block building and RESULT handling."""
+"""Tests for scripts/plan_order.py — input block building and RESULT handling.
+
+The model call is faked (`client.chat`); nothing here reaches the network.
+"""
+
+import json
 
 from scripts import plan_order as po
+from scripts.llm import client
 
 
 def test_build_input_place_lists_cbzs_and_targets(tmp_path):
@@ -61,31 +67,41 @@ def test_main_requires_proposal_or_input(capsys):
     assert "Usage" in capsys.readouterr().err
 
 
-def test_main_success_with_proposal(tmp_path, monkeypatch, capsys):
+def _fake_chat(content: str):
+    return {"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+
+
+def test_main_success_with_proposal(tmp_path, monkeypatch):
     proposal = tmp_path / "p.json"
-    proposal.write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(po.agent, "run",
-                        lambda **kw: "RESULT: OK\nPROPOSAL: /p.json\nNEW_UNITS: 1")
+    content = (
+        "RESULT: OK\n"
+        f"PROPOSAL: {proposal}\n"
+        "NEW_UNITS: 1\n"
+        "```json\n{\"destino\":\"batman\",\"unidades\":[]}\n```\n"
+    )
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat(content))
     assert po.main(["--cbz", str(tmp_path / "a.cbz"), "--proposal", str(proposal)]) == 0
-    assert "RESULT: OK" in capsys.readouterr().out
+    assert proposal.exists()
+    data = json.loads(proposal.read_text(encoding="utf-8"))
+    assert data["destino"] == "batman"
 
 
 def test_main_fails_when_ok_without_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(po.agent, "run", lambda **kw: "RESULT: OK")
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat("RESULT: OK"))
     proposal = tmp_path / "missing.json"
     assert po.main(["--cbz", str(tmp_path / "a.cbz"), "--proposal", str(proposal)]) == 2
 
 
 def test_main_fails_on_error_result(tmp_path, monkeypatch):
-    monkeypatch.setattr(po.agent, "run", lambda **kw: "RESULT: ERROR\nDOUBTS: x")
+    monkeypatch.setattr(client, "chat", lambda *a, **k: _fake_chat("RESULT: ERROR\nDOUBTS: x"))
     proposal = tmp_path / "p.json"
     proposal.write_text("{}", encoding="utf-8")
     assert po.main(["--cbz", str(tmp_path / "a.cbz"), "--proposal", str(proposal)]) == 2
 
 
-def test_main_fails_on_agent_error(tmp_path, monkeypatch):
-    def boom(**kw):
-        raise po.agent.AgentError("step limit")
-    monkeypatch.setattr(po.agent, "run", boom)
-    assert po.main(["--cbz", str(tmp_path / "a.cbz"),
-                    "--proposal", str(tmp_path / "p.json")]) == 2
+def test_main_fails_on_llm_error(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise client.LLMError("gateway down", 502)
+    monkeypatch.setattr(client, "chat", boom)
+    proposal = tmp_path / "p.json"
+    assert po.main(["--cbz", str(tmp_path / "a.cbz"), "--proposal", str(proposal)]) == 2
