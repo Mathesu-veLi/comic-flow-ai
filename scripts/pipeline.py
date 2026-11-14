@@ -482,7 +482,7 @@ class Pipeline:
                     file=sys.stderr,
                 )
                 print(
-                    f"Exemplo: 'Batman e Superman Vol 20 (2019) - 20.cbr'",
+                    f"Exemplo: 'Batman e Superman Vol 20 (2019) #20.cbr'",
                     file=sys.stderr,
                 )
                 self.cli("queue.sh", "error", raw, "research failed")

@@ -241,6 +241,50 @@ def validate_cbz(cbz_path, log):
 
 
 
+def _rename_to_canonical(raw_file: str, meta: dict, log) -> str:
+    """Renomeia o arquivo bruto para <Série> (<Ano>) #<N>.<ext> quando ainda não está nesse padrão.
+
+    O router decide a pasta com base em `parse_name(filename)`, que só reconhece
+    número de edição no formato `#N`. Renomear aqui garante que um item com
+    `series` preenchido seja encaminhado para `_crossovers/<série> (ano-)/`
+    em vez de cair em `_oneshots`.
+    """
+    import os
+
+    name = os.path.basename(raw_file)
+    stem, ext = os.path.splitext(name)
+    ext = ext.lower()
+    if ext not in (".cbz", ".cbr", ".rar", ".zip", ".pdf"):
+        return raw_file
+
+    series = str(meta.get("series", "")).strip()
+    volume = str(meta.get("volume", "")).strip()
+    number = str(meta.get("number", "")).strip()
+    if not series or not number:
+        return raw_file
+
+    if volume:
+        expected = f"{series} ({volume}) #{number}{ext}"
+    else:
+        expected = f"{series} #{number}{ext}"
+
+    if name == expected:
+        return raw_file
+
+    dst = os.path.join(os.path.dirname(raw_file), expected)
+    if os.path.exists(dst):
+        log.warn(f"Não foi possível renomear {name}: '{expected}' já existe no mesmo diretório")
+        return raw_file
+
+    try:
+        os.rename(raw_file, dst)
+        log.ok(f"Renomeado: {name} -> {expected}")
+        return dst
+    except OSError as exc:
+        log.warn(f"Não foi possível renomear {name}: {exc}")
+        return raw_file
+
+
 def ensure_series_json(series_folder, meta, log):
     """Create series.json in `series_folder` if missing. Returns True if created.
 
@@ -306,6 +350,11 @@ def process(raw_file, json_path):
     log.ok("JSON valid")
 
     meta = pesquisa["metadata"]
+
+    # Renomeia o arquivo bruto para o padrão canônico <Série> (<Ano>) #<N>.<ext>
+    # antes do router decidir a pasta, para que parse_name reconheça o número.
+    raw_file = _rename_to_canonical(raw_file, meta, log)
+    meta["filename"] = os.path.splitext(os.path.basename(raw_file))[0]
 
     log.step("Step 2 — Checking for prior processing")
     result = router.resolve(pesquisa)

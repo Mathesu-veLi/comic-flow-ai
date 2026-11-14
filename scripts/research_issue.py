@@ -816,7 +816,7 @@ def _suggest_name(raw_file: str, series: str, number: str) -> str:
         year = m.group(1)
     series_part = series or "[nome da série na língua dela]"
     number_part = number if number else "[número da issue]"
-    return f"{series_part} ({year}) - {number_part}" if year else f"{series_part} - {number_part}"
+    return f"{series_part} ({year}) #{number_part}" if year else f"{series_part} #{number_part}"
 
 
 if __name__ == "__main__":
