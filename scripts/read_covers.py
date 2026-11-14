@@ -1,11 +1,10 @@
 """
 read_covers.py — vision cover reading for ONE prepared batch.
 
-This replaces the `@cover-reader` agent: it sends the montages that
-`prepare_batch.sh` built to the configured vision model, merges the JSON the
-model transcribes, writes `<lote dir>/covers.json` and hands it to
-`write_sidecars.sh`. The fallback for MISMATCH/REEXTRACT/MISSING follows the
-old skill: one re-prepare of the flagged raw, one more read, then report.
+Sends the montages that `prepare_batch.sh` built to the configured vision
+model, merges the JSON the model transcribes, writes `<lote dir>/covers.json`
+and hands it to `write_sidecars.sh`. The fallback for MISMATCH/REEXTRACT/
+MISSING: one re-prepare of the flagged raw, one more read, then report.
 
 Usage:
     python3 scripts/read_covers.py <manifest.json> [--model M] [--no-fallback]
@@ -123,7 +122,7 @@ def merge(into: dict, part: list) -> None:
         except (TypeError, ValueError):
             continue
         target = into.setdefault(idx, {"idx": idx})
-        for field in ("badge", "title", "publisher", "scan_group", "barcode"):
+        for field in ("badge", "title", "series", "publisher", "scan_group", "barcode"):
             value = str(cover.get(field) or "").strip()
             if value:
                 target[field] = value

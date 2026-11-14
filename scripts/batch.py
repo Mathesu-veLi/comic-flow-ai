@@ -609,6 +609,7 @@ def cmd_sidecars(args) -> int:
                 note = " (barcode dropped: invalid GTIN check digit)" if "check digit" in err else f" (barcode dropped: {err[:60]})"
                 barcode = ""
         meta = {"badge": badge, "title": str(c.get("title") or "").strip(),
+                "series": str(c.get("series") or "").strip(),
                 "publisher": str(c.get("publisher") or "").strip(), "scan_group": scan_group,
                 "barcode": barcode, "is_cover": True}
         path = os.path.join(config_compat.cache_covers(), e["slug"] + ".meta.json")
