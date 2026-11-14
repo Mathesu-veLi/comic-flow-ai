@@ -2,7 +2,7 @@ config.py
 # LLM credentials (copy .env.example to .env)
 .env
 # Local reading-order research data (personal library state)
-order/
+/order/
 # Scraping cache and persistent browser profile (cf_clearance)
 .data/
 __pycache__/
