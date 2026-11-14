@@ -268,9 +268,12 @@ def test_tesseract_and_langid_maps_come_from_the_packs():
     assert detect_language.locales.tesseract_map() == {
         "en-US": "eng", "pt-BR": "por", "de-DE": "deu",
     }
-    assert detect_language.locales.langid_map() == {
-        "en": "en-US", "pt": "pt-BR", "de": "de-DE",
-    }
+    lm = detect_language.locales.langid_map()
+    assert lm.get("en") == "en-US"
+    assert lm.get("pt") == "pt-BR"
+    assert lm.get("de") == "de-DE"
+    # langid may return "br" for pt-BR text
+    assert lm.get("br") == "pt-BR"
 
 
 def test_detection_never_imports_a_vision_model():

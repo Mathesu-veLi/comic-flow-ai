@@ -63,9 +63,16 @@ def tesseract_map(languages: tuple | None = None) -> dict:
 
 
 def langid_map(languages: tuple | None = None) -> dict:
-    """`langid` code → BCP 47 tag for every supported language."""
+    """`langid` code → BCP 47 tag for every supported language.
+
+    `langid` may return "br" for Brazilian Portuguese; map it to pt-BR too.
+    """
     tags = languages or supported_languages()
-    return {langid_code(tag): tag for tag in tags}
+    out = {langid_code(tag): tag for tag in tags}
+    # langid may return "br" for pt-BR text; ensure it maps correctly.
+    if "pt-BR" in out.values():
+        out.setdefault("br", "pt-BR")
+    return out
 
 
 def skip_markers(language: str) -> tuple:

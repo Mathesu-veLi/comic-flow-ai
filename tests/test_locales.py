@@ -115,9 +115,12 @@ def test_detection_codes_come_from_the_packs():
     assert locales.tesseract_map() == {
         "en-US": "eng", "pt-BR": "por", "de-DE": "deu",
     }
-    assert locales.langid_map() == {
-        "en": "en-US", "pt": "pt-BR", "de": "de-DE",
-    }
+    lm = locales.langid_map()
+    assert lm.get("en") == "en-US"
+    assert lm.get("pt") == "pt-BR"
+    assert lm.get("de") == "de-DE"
+    # langid may return "br" for pt-BR text
+    assert lm.get("br") == "pt-BR"
 
 
 def test_skip_markers_union_every_pack_and_the_neutral_fallback():
