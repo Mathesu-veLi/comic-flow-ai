@@ -384,8 +384,8 @@ def cache_set(series: str, number: str, data: dict) -> None:
     """
     Store web research data for (series, number) to disk cache.
 
-    `data` is a free-form dict — store whatever the agent fetched
-    (credits, synopsis, characters, URLs). The agent merges this
+    `data` is a free-form dict — store whatever the research script fetched
+    (credits, synopsis, characters, URLs). The research script merges this
     into the research artifact when filling fields.
     """
     cache_path = _cache_dir()
@@ -888,8 +888,8 @@ def cmd_set_language(args):
     """Record a user-confirmed edition language in a research artifact.
 
     `--source override` is the tag the user supplied; `--source vision` is a
-    result the user explicitly consented to, produced by the agent's vision
-    check. Detection itself never calls a vision model.
+    result the user explicitly consented to, produced by the vision check
+    (`scripts/cli/vision_check.sh`). Detection itself never calls a vision model.
     """
     rlog = get_logger()
     rlog.step(f"research set-language: {args.json} -> {args.lang} ({args.source})",
@@ -980,6 +980,9 @@ def _is_scan(raw_file: str) -> bool:
 
     Precedence: cover sidecar `scan_group` (authoritative — written after the
     mandatory cover read) → scan-group marker in the raw filename → not a scan.
+    When the sidecar exists but reports no scan group, fall back to the raw
+    filename so a sidecar written with an empty `scan_group` does not hide a
+    filename scan marker.
     """
     if not raw_file:
         return False
@@ -988,7 +991,8 @@ def _is_scan(raw_file: str) -> bool:
         try:
             with open(sidecar_path) as fh:
                 sidecar = json.load(fh)
-            return bool(sidecar.get("scan_group"))
+            if sidecar.get("scan_group"):
+                return True
         except (OSError, ValueError):
             pass # sidecar ilegível — cai para o nome bruto
     return bool(_SCAN_GROUP_PATTERNS.search(raw_file))
