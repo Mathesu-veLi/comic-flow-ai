@@ -30,8 +30,8 @@ Run once before the first pipeline run. Safe to call repeatedly.
 | `fixers.sh <research.json> [--dry-run] [--json]` · `fixers.sh --diagnose-download <logfile\|->` | Deterministic repairs: removes offending tags (`TAG_UNSOURCED`, `TAG_ARC_*`, `TAG_ERA`, `TAG_TITLE_ECHO`) and re-validates; diagnoses `download.sh` `[ERROR]` lines (retry / dead link / install / config). |
 | `plan_order.sh --cbz <cbz>… --proposal <path> [--targets t1,t2]` · `--mode backfill\|extend --track <id> --until <unit>\|--from <unit>` | Reading-order planner: writes a proposal JSON and a RESULT block; never applies anything. |
 | `fetch.sh <url>` | Fetch a URL as readable text (`scripts/web.py`). |
-| `lookup.sh query "<title>" [--language L] [--provider P] [--no-browser]` | Search the metadata providers for a title. Returns JSON candidates (title, publisher, cover date, URL, source). Order is language-aware: `en-US` → ComicVine, League, GQ; `pt-BR`/unknown → GQ, ComicVine, League. `--provider gq|comicvine|log` restricts it. With a browser, solves Cloudflare Turnstile via `scripts/cloudflare.py`; `--no-browser` skips the browser (HTTP only; GQ search needs the browser because it is an ASP.NET POST). |
-| `lookup.sh lookup "<title>" [--language L] [--provider P] [--no-browser]` | Search and fetch details for the best candidate. Reranks by title relevance/periodical status, matches `#N` when present, and falls through to the next provider if the issue is not there. Prints `candidates` plus `details` (creators, publisher, date, category, pages, format, price). |
+| `lookup.sh query "<title>" [--language L] [--provider P] [--no-browser] [--scan]` | Search the metadata providers for a title. Returns JSON candidates (title, publisher, cover date, URL, source). Order is language-aware: `en-US` or `--scan` → DC Fandom first, Guia dos Quadrinhos, ComicVine, League; `pt-BR`/unknown → Guia dos Quadrinhos, DC Fandom, ComicVine, League. `--provider gq|comicvine|log|fandom` restricts it. With a browser, solves Cloudflare Turnstile via `scripts/cloudflare.py`; `--no-browser` skips the browser (HTTP only; GQ search needs the browser because it is an ASP.NET POST). |
+| `lookup.sh lookup "<title>" [--language L] [--provider P] [--no-browser] [--scan]` | Search and fetch details for the best candidate. Reranks by title relevance/periodical status, matches `#N` when present, and falls through to the next provider if the issue is not there. Prints `candidates` plus `details` (creators, publisher, date, category, pages, format, price). |
 | `lookup.sh page <url> [--no-browser]` | Extract metadata (title, issue number, publisher, cover date, creators, GTIN/UPC) from a single GQ/League page or ComicVine API URL. |
 | `extract_batch.sh [--dry-run]` | **Step 0 of a batch (also automatic).** Expands every zip-batch: a `.zip` whose non-junk members are all convertible raws (`.cbr/.cbz/.rar/.pdf/.zip`) → extracted into `input/<stem>/` and deleted after a verified extraction. Zips of images and mixed zips are left untouched. Exit 1 = some zip errored. |
 | `prepare_batch.sh <raw>… [--wiki-prefix P] [--wiki-title N=Title] [--no-montage] [--language <tag>]` | **Step 1 of a batch.** Skip-check, parallel cover extraction + fandom wikitext fetch/parse, cover/barcode montages, Tesseract edition-language detection (`--language` overrides it), one brief per file. Prints `MANIFEST=`, a per-file table, `LOW_CONFIDENCE` lines, `READ_MONTAGES:` and `TIMING:`. State in `/tmp/dc-comics-ai/lotes/<id>/`. Exit 2 = some files `ERROR`. Detection needs the `eng+por+deu` Tesseract packs. |
@@ -54,7 +54,7 @@ The per-file scripts below remain available for manual runs and for the cover-re
 |--------|---------|
 | `vision_check.sh [--refresh] [--model M]` · `vision_check.sh probe-make` · `vision_check.sh probe-verify <CODE>` | **Once per pipeline run.** Does the configured vision model (`LLM_VISION_MODEL` in `.env`) accept images? Prints `VISION_MODE=native\|none\|unknown` (+ model, source); exit 0/2/3. `none` when `LLM_VISION_MODEL` is empty/`none`; `unknown` → `probe-make`, ask the model with `scripts.llm.client.vision`, then `probe-verify <CODE>`. Result cached 12 h per model (`--refresh` to bypass). |
 | `search.sh [-n N] "<query>"` | Web search for the research phase (Brave → Bing → Bing RSS, first engine with hits wins). Prints title / URL / snippet per hit; exit 2 = no results. |
-| `export_thinking.sh <transcript.jsonl> [--out FILE] [--full] [--no-tools]` | Dump one agent transcript (JSONL written by `scripts/llm/agent.py` under `<LOGS_DIR>/transcripts`) to Markdown; `--latest` picks the newest. Use it to see where a slow research run spent its time. |
+| `export_thinking.sh <transcript.jsonl> [--out FILE] [--full] [--no-tools]` | Dump one run transcript (JSONL) to Markdown; `--latest` picks the newest. Use it to see where a slow research run spent its time. |
 | `cover_lookup.sh preflight` | Check if any lookup strategy is available. Run ONCE per batch. If `"any": false`, skip all cover_lookup calls. |
 | `verify.sh <raw_file>` | Check if already processed. Exit 2 = skip. |
 | `extract_cover.sh <raw_file>` | Extract cover JPEG. Prints path or `ERRO:`. |
@@ -256,14 +256,16 @@ Order of operations: `--audit` → build manifest → `--dry-run` → review →
 
 ---
 
-## External metadata sources (Guia / ComicVine / League) — `lookup.sh` / `scripts/sources.py`
+## External metadata sources (Guia / ComicVine / League / DC Fandom) — `lookup.sh` / `scripts/sources.py`
 
-Three sources are worth querying when the wikitext packet is not enough:
-**Guia dos Quadrinhos** (pt-BR editions, publisher, issue pages), **ComicVine**
+Four sources are worth querying when the wikitext packet is not enough:
+**Guia dos Quadrinhos** (pt-BR editions, publisher, issue pages), **DC Fandom
+wiki** (canonical English/DC Database titles, creators, cover dates — first for
+`en-US` and `--scan` rips, fallback after GQ for pt-BR), **ComicVine**
 (en-US API: original credits, synopses, volume data) and **League of Comic
 Geeks** (en-US, UPC/variants). GQ and League sit behind Cloudflare Turnstile, so
-plain HTTP gets a `Just a moment…` / `Um momento…` page; ComicVine is a JSON API
-and only needs a key.
+plain HTTP gets a `Just a moment…` / `Um momento…` page; ComicVine and Fandom
+are JSON APIs (Fandom needs no key).
 
 - `scripts/cloudflare.py` — headed Patchright browser modeled on
   `ps4-games-downloader/turnstile_solver.py`: it runs with a real window inside
