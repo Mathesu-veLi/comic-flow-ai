@@ -290,7 +290,12 @@ def test_ensure_series_info_researches_a_failing_series_once():
     assert calls.count("series_info.sh") == 1
 
 
-def test_run_batch_reruns_prepare_with_guessed_prefix(tmp_path):
+def test_run_batch_no_series_from_filename(tmp_path):
+    """run_batch must NOT research series_info from the filename.
+
+    With vision disabled, prepare_batch runs once with --no-montage and no
+    wiki_prefix guessing (there is no series name to look up).
+    """
     lote = tmp_path / "lote"
     lote.mkdir()
     brief = lote / "brief_01.md"
@@ -302,24 +307,68 @@ def test_run_batch_reruns_prepare_with_guessed_prefix(tmp_path):
 
     def router(name, *a, **k):
         calls.append((name, list(a)))
-        if name == "research_cache.sh":
-            return 0, '{"series": "Batman"}'
         if name == "prepare_batch.sh":
-            n = sum(1 for c in calls if c[0] == "prepare_batch.sh")
-            if n == 1:
-                return 0, f"wiki=FAIL\nMANIFEST={manifest}\n"
             return 0, f"wiki=ok\nMANIFEST={manifest}\n"
-        if name == "wiki_prefix.sh":
-            return 0, "PREFIX=Batman_Vol_1_\n"
         return 0, ""
 
     pipe = pl.Pipeline(_args(no_wiki_fix=False))
     pipe.vision = "none"
     pipe.cli = router
-    pipe.run_batch("Batman", [str(tmp_path / "a.cbr")])
+    pipe.run_batch("whatever", [str(tmp_path / "a.cbr")])
     prepares = [a for n, a in calls if n == "prepare_batch.sh"]
-    assert len(prepares) == 2
-    assert "--wiki-prefix" in prepares[1] and "Batman_Vol_1_" in prepares[1]
+    assert len(prepares) == 1
+    assert "--no-montage" in prepares[0]
+    # No series_info.sh, no wiki_prefix.sh — filename is not the source of truth.
+    assert "series_info.sh" not in [n for n, _ in calls]
+    assert "wiki_prefix.sh" not in [n for n, _ in calls]
+
+
+def test_run_batch_vision_resolves_series_from_cover(tmp_path, monkeypatch):
+    """With vision enabled, run_batch reads covers first, then resolves
+    series_info from the cover title (not from the filename)."""
+    lote = tmp_path / "lote"
+    lote.mkdir()
+    sidecar = lote / "capas" / "a_meta.json"
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
+    sidecar.write_text(json.dumps({"title": "BATMAN BEYOND", "badge": "1"}),
+                       encoding="utf-8")
+    brief = lote / "brief_01.md"
+    brief.write_text("JSON_PATH: /nope.json\nRAW_FILE: /tmp/a.cbr\n"
+                     "COVER_SIDECAR: " + str(sidecar) + "\n", encoding="utf-8")
+    manifest = lote / "manifest.json"
+    manifest.write_text(json.dumps({
+        "id": "1", "dir": str(lote),
+        "files": [
+            {"idx": 1, "status": "READY", "brief": str(brief),
+             "raw": str(tmp_path / "a.cbr"), "name": "a.cbr",
+             "sidecar": str(sidecar)}
+        ]
+    }), encoding="utf-8")
+    calls = []
+
+    def router(name, *a, **k):
+        calls.append((name, list(a)))
+        if name == "prepare_batch.sh":
+            return 0, f"wiki=ok\nMANIFEST={manifest}\n"
+        if name == "read_covers.sh":
+            return 0, "COVERS DONE\nOK: 01\nERROR: none\nScan groups seen: none\nReads: 1 (barcode: 0)\n"
+        if name == "series_info.sh":
+            return 0, json.dumps({"series": "Batman Beyond", "volume": "2012",
+                                  "status": "Limited Series", "year_end": "1999",
+                                  "nucleus": None, "character": None, "publisher": ""})
+        return 0, ""
+
+    pipe = pl.Pipeline(_args(no_wiki_fix=False))
+    pipe.vision = "native"
+    pipe.cli = router
+    pipe.run_batch("whatever", [str(tmp_path / "a.cbr")])
+    # prepare → read_covers → series_info (from cover title)
+    names = [n for n, _ in calls]
+    assert names.index("prepare_batch.sh") < names.index("read_covers.sh")
+    assert names.index("read_covers.sh") < names.index("series_info.sh")
+    # series_info.sh should be called with the cover title, not the filename.
+    si_calls = [a for n, a in calls if n == "series_info.sh"]
+    assert "BATMAN BEYOND" in si_calls[0]
 
 
 def test_status_command_runs_preflight_and_queue(monkeypatch):
