@@ -6,180 +6,180 @@ All views are spoiler-free by default: they show titles and the *kind* of relati
 Pure string builders except `gerar_tudo`, which writes under a single output directory.
 """
 
-import json
-import os
-from xml.sax.saxutils import quoteattr
+import json 
+import os 
+from xml .sax .saxutils import quoteattr 
 
-from scripts.order_graph import TIPOS_RELACAO
+from scripts .routing .order_graph import RELATION_TYPES 
 
-ROTULO = {"tem": "TEM", "parcial": "PARCIAL", "falta": "FALTA"}
+STATUS_LABEL ={"tem":"HAS","parcial":"PARTIAL","falta":"MISSING"}
 
 
-def _missing(ln: dict, limite: int = 3) -> str:
-    f = ln["faltam"]
-    if not f or ln["estado"] == "tem":
+def _missing (ln :dict ,limite :int =3 )->str :
+    f =ln ["faltam"]
+    if not f or ln ["estado"]=="tem":
         return ""
-    mostra = ", ".join(f[:limite]) + (f" … (+{len(f) - limite})" if len(f) > limite else "")
-    return f"faltam: {mostra}"
+    mostra =", ".join (f [:limite ])+(f" … (+{len (f )-limite })"if len (f )>limite else "")
+    return f"faltam: {mostra }"
 
 
-def group(linhas: list) -> list:
+def group (linhas :list )->list :
     """[('linha', row) | ('grupo', raiz_id, raiz_titulo, [rows])] — contiguous prerequisites of one unit."""
-    blocos, atual = [], None
-    for ln in linhas:
-        if ln["papel"] != "trilha" and ln["raiz"]:
-            if atual is None or atual[1] != ln["raiz"]:
-                atual = ["grupo", ln["raiz"], ln["raiz_titulo"], []]
-                blocos.append(atual)
-            atual[3].append(ln)
-        else:
-            atual = None
-            blocos.append(("linha", ln))
-    return blocos
+    blocos ,atual =[],None 
+    for ln in linhas :
+        if ln ["papel"]!="trilha"and ln ["raiz"]:
+            if atual is None or atual [1 ]!=ln ["raiz"]:
+                atual =["grupo",ln ["raiz"],ln ["raiz_titulo"],[]]
+                blocos .append (atual )
+            atual [3 ].append (ln )
+        else :
+            atual =None 
+            blocos .append (("linha",ln ))
+    return blocos 
 
 
-def _group_header(raiz_titulo: str, rows: list) -> str:
-    trilhas = sorted({r["trilha_nome"] for r in rows})
-    falta = sum(1 for r in rows if r["estado"] != "tem")
-    estado = f"{falta} incompleto(s)" if falta else "tudo na biblioteca"
-    return f"↪ antes de «{raiz_titulo}»: {len(rows)} de outra(s) trilha(s) — {', '.join(trilhas)} ({estado})"
+def _group_header (raiz_titulo :str ,rows :list )->str :
+    trilhas =sorted ({r ["trilha_nome"]for r in rows })
+    falta =sum (1 for r in rows if r ["estado"]!="tem")
+    estado =f"{falta } incompleto(s)"if falta else "tudo na biblioteca"
+    return f"↪ antes de «{raiz_titulo }»: {len (rows )} de outra(s) trilha(s) — {', '.join (trilhas )} ({estado })"
 
 
-def _via_label(via: dict | None) -> str:
-    if not via:
+def _via_label (via :dict |None )->str :
+    if not via :
         return ""
-    opc = " (opcional)" if via["opcional"] else ""
-    return f"{via['trilha_nome']} até «{via['ate_titulo']}» — {via['rotulo']}{opc}"
+    opc =" (opcional)"if via ["opcional"]else ""
+    return f"{via ['trilha_nome']} até «{via ['ate_titulo']}» — {via ['rotulo']}{opc }"
 
 
-def render_text(consulta: dict, motivos: bool = False) -> str:
-    alvo, r = consulta["alvo"], consulta["resumo"]
-    modo = "completa (pré-requisitos expandidos)" if consulta["completa"] else "só a trilha"
-    out = [f"Para começar: {alvo['nome']}  [{alvo['tipo']}] — {modo}",
-           f"{r['total']} unidades ({r['externas']} de outras trilhas) · "
-           f"TEM {r['tem']} · PARCIAL {r['parcial']} · FALTA {r['falta']}", ""]
-    n = 0
-    for bloco in group(consulta["linhas"]):
-        rows = [bloco[1]] if bloco[0] == "linha" else bloco[3]
-        if bloco[0] == "grupo":
-            out.append(f"     {_group_header(bloco[2], rows)}")
-        for ln in rows:
-            n += 1
-            marca = "*" if ln["status"] == "proposto" else " "
-            tag = f" [{ln['trilha_nome']}]" if ln["papel"] != "trilha" else ""
-            alt = f"  (edição: {ln['edicao']})" if ln["edicao"] != "principal" else ""
-            out.append(f"{n:>3}. {ROTULO[ln['estado']]:<7}{marca}{tag} {ln['titulo']}{alt}  [{ln['id']}]")
-            if ln["via"] and ln is rows[0]:
-                out.append(f"       exigido por: {_via_label(ln['via'])}")
-            if motivos and ln["motivo"]:
-                out.append(f"       motivo (spoiler): {ln['motivo']}")
-            if _missing(ln):
-                out.append(f"       {_missing(ln)}")
-    out.append("")
-    prox = next((ln for ln in consulta["linhas"] if ln["estado"] != "tem"), None)
-    out.append(f"Primeiro a baixar: {prox['titulo']} [{prox['id']}]" if prox else "Nada falta: tudo na biblioteca.")
-    if any(ln["status"] == "proposto" for ln in consulta["linhas"]):
-        out.append("* = proposto (ainda não aprovado por você)")
-    return "\n".join(out)
+def render_text (consulta :dict ,motivos :bool =False )->str :
+    alvo ,r =consulta ["alvo"],consulta ["resumo"]
+    modo ="completa (pré-requisitos expandidos)"if consulta ["completa"]else "só a trilha"
+    out =[f"Para começar: {alvo ['nome']}  [{alvo ['tipo']}] — {modo }",
+    f"{r ['total']} unidades ({r ['externas']} de outras trilhas) · "
+    f"TEM {r ['tem']} · PARCIAL {r ['parcial']} · FALTA {r ['falta']}",""]
+    n =0 
+    for bloco in group (consulta ["linhas"]):
+        rows =[bloco [1 ]]if bloco [0 ]=="linha"else bloco [3 ]
+        if bloco [0 ]=="grupo":
+            out .append (f"     {_group_header (bloco [2 ],rows )}")
+        for ln in rows :
+            n +=1 
+            marca ="*"if ln ["status"]=="proposto"else " "
+            tag =f" [{ln ['trilha_nome']}]"if ln ["papel"]!="trilha"else ""
+            alt =f"  (edição: {ln ['edicao']})"if ln ["edicao"]!="principal"else ""
+            out .append (f"{n :>3}. {STATUS_LABEL [ln ['estado']]:<7}{marca }{tag } {ln ['titulo']}{alt }  [{ln ['id']}]")
+            if ln ["via"]and ln is rows [0 ]:
+                out .append (f"       exigido por: {_via_label (ln ['via'])}")
+            if motivos and ln ["motivo"]:
+                out .append (f"       motivo (spoiler): {ln ['motivo']}")
+            if _missing (ln ):
+                out .append (f"       {_missing (ln )}")
+    out .append ("")
+    prox =next ((ln for ln in consulta ["linhas"]if ln ["estado"]!="tem"),None )
+    out .append (f"Primeiro a baixar: {prox ['titulo']} [{prox ['id']}]"if prox else "Nada falta: tudo na biblioteca.")
+    if any (ln ["status"]=="proposto"for ln in consulta ["linhas"]):
+        out .append ("* = proposto (ainda não aprovado por você)")
+    return "\n".join (out )
 
 
-def render_download(consulta: dict) -> str:
-    out = [f"Para baixar ({consulta['alvo']['nome']}), na ordem de leitura:"]
-    n = 0
-    for ln in consulta["linhas"]:
-        if ln["estado"] == "tem":
-            continue
-        n += 1
-        tag = f" [{ln['trilha_nome']}]" if ln["papel"] != "trilha" else ""
-        out.append(f"{n:>3}.{tag} {ln['titulo']} [{ln['id']}]")
-        for rot in ln["faltam"]:
-            out.append(f"       - {rot}")
-    if n == 0:
-        out.append("Nada falta.")
-    return "\n".join(out)
+def render_download (consulta :dict )->str :
+    out =[f"Para baixar ({consulta ['alvo']['nome']}), na ordem de leitura:"]
+    n =0 
+    for ln in consulta ["linhas"]:
+        if ln ["estado"]=="tem":
+            continue 
+        n +=1 
+        tag =f" [{ln ['trilha_nome']}]"if ln ["papel"]!="trilha"else ""
+        out .append (f"{n :>3}.{tag } {ln ['titulo']} [{ln ['id']}]")
+        for rot in ln ["faltam"]:
+            out .append (f"       - {rot }")
+    if n ==0 :
+        out .append ("Nada falta.")
+    return "\n".join (out )
 
 
-def render_checklist_md(consulta: dict, motivos: bool = False) -> str:
-    alvo, r = consulta["alvo"], consulta["resumo"]
-    out = [f"# {alvo['nome']} — ordem de leitura", "",
-           f"_Gerado por `reading_order.py` — não edite à mão._ {r['total']} unidades ({r['externas']} de outras trilhas): "
-           f"{r['tem']} na biblioteca, {r['parcial']} parciais, {r['falta']} faltando. "
-           "Sem spoilers: só títulos e o tipo da relação.", ""]
-    n = 0
-    for bloco in group(consulta["linhas"]):
-        rows = [bloco[1]] if bloco[0] == "linha" else bloco[3]
-        if bloco[0] == "grupo":
-            out += ["", f"> **{_group_header(bloco[2], rows)}**", ""]
-        for ln in rows:
-            n += 1
-            box = "x" if ln["estado"] == "tem" else " "
-            extra = []
-            if ln["papel"] != "trilha":
-                extra.append(ln["trilha_nome"])
-            if ln["status"] == "proposto":
-                extra.append("proposto")
-            if ln["edicao"] != "principal":
-                extra.append(f"edição: {ln['edicao']}")
-            sufixo = f" _({', '.join(extra)})_" if extra else ""
-            out.append(f"{n}. [{box}] **{ln['titulo']}**{sufixo} — `{ln['id']}`")
-            if ln["via"] and ln is rows[0]:
-                out.append(f"   - exigido por: {_via_label(ln['via'])}")
-            if motivos and ln["motivo"]:
-                out.append(f"   - motivo (spoiler): {ln['motivo']}")
-            if _missing(ln):
-                out.append(f"   - {_missing(ln)}")
-        if bloco[0] == "grupo":
-            out.append("")
-    return "\n".join(out) + "\n"
+def render_checklist_md (consulta :dict ,motivos :bool =False )->str :
+    alvo ,r =consulta ["alvo"],consulta ["resumo"]
+    out =[f"# {alvo ['nome']} — ordem de leitura","",
+    f"_Generated by `reading_order.py` — do not edit by hand._ {r ['total']} units ({r ['externas']} from other tracks): "
+    f"{r ['tem']} na biblioteca, {r ['parcial']} parciais, {r ['falta']} faltando. "
+    "Sem spoilers: só títulos e o tipo da relação.",""]
+    n =0 
+    for bloco in group (consulta ["linhas"]):
+        rows =[bloco [1 ]]if bloco [0 ]=="linha"else bloco [3 ]
+        if bloco [0 ]=="grupo":
+            out +=["",f"> **{_group_header (bloco [2 ],rows )}**",""]
+        for ln in rows :
+            n +=1 
+            box ="x"if ln ["estado"]=="tem"else " "
+            extra =[]
+            if ln ["papel"]!="trilha":
+                extra .append (ln ["trilha_nome"])
+            if ln ["status"]=="proposto":
+                extra .append ("proposto")
+            if ln ["edicao"]!="principal":
+                extra .append (f"edição: {ln ['edicao']}")
+            sufixo =f" _({', '.join (extra )})_"if extra else ""
+            out .append (f"{n }. [{box }] **{ln ['titulo']}**{sufixo } — `{ln ['id']}`")
+            if ln ["via"]and ln is rows [0 ]:
+                out .append (f"   - exigido por: {_via_label (ln ['via'])}")
+            if motivos and ln ["motivo"]:
+                out .append (f"   - motivo (spoiler): {ln ['motivo']}")
+            if _missing (ln ):
+                out .append (f"   - {_missing (ln )}")
+        if bloco [0 ]=="grupo":
+            out .append ("")
+    return "\n".join (out )+"\n"
 
 
-def render_cbl(consulta: dict) -> str:
+def render_cbl (consulta :dict )->str :
     """ComicRack reading list (best effort; Komga matches by Series/Number/Volume/Year). Each book once."""
-    livros, vistos = [], set()
-    for ln in consulta["linhas"]:
-        for it in ln["itens"]:
-            if it["tipo"] == "issue":
-                num = f"Annual {it['numero']}" if it["anual"] else it["numero"]
-                chave = (it["serie"], num, it.get("volume"))
-                attrs = f"Series={quoteattr(it['serie'])} Number={quoteattr(num)}"
-                if it.get("volume"):
-                    attrs += f" Volume={quoteattr(str(it['volume']))}"
-            else:
-                chave = (it["obra"], "1", it.get("ano"))
-                attrs = f"Series={quoteattr(it['obra'])} Number=\"1\""
-                if it.get("ano"):
-                    attrs += f" Year={quoteattr(str(it['ano']))}"
-            if chave in vistos:
-                continue
-            vistos.add(chave)
-            livros.append(f"    <Book {attrs} />")
+    livros ,vistos =[],set ()
+    for ln in consulta ["linhas"]:
+        for it in ln ["itens"]:
+            if it ["tipo"]=="issue":
+                num =f"Annual {it ['numero']}"if it ["anual"]else it ["numero"]
+                chave =(it ["serie"],num ,it .get ("volume"))
+                attrs =f"Series={quoteattr (it ['serie'])} Number={quoteattr (num )}"
+                if it .get ("volume"):
+                    attrs +=f" Volume={quoteattr (str (it ['volume']))}"
+            else :
+                chave =(it ["obra"],"1",it .get ("ano"))
+                attrs =f"Series={quoteattr (it ['obra'])} Number=\"1\""
+                if it .get ("ano"):
+                    attrs +=f" Year={quoteattr (str (it ['ano']))}"
+            if chave in vistos :
+                continue 
+            vistos .add (chave )
+            livros .append (f"    <Book {attrs } />")
     return ('<?xml version="1.0" encoding="utf-8"?>\n<ReadingList>\n'
-            f"  <n>Ordem · {consulta['alvo']['nome']}</n>\n  <Books>\n"
-            + "\n".join(livros) + "\n  </Books>\n  <Matchers />\n</ReadingList>\n")
+    f"  <n>Ordem · {consulta ['alvo']['nome']}</n>\n  <Books>\n"
+    +"\n".join (livros )+"\n  </Books>\n  <Matchers />\n</ReadingList>\n")
 
 
-def _html_line(ln: dict) -> dict:
-    via = ln["via"]
-    return {"id": ln["id"], "t": ln["titulo"], "e": ln["estado"], "f": ln["faltam"], "n": len(ln["itens"]),
-            "ed": ln["edicao"], "s": ln["status"], "tr": ln["trilha_id"], "trn": ln["trilha_nome"],
-            "p": ln["papel"] != "trilha", "r": ln["raiz"], "rt": ln["raiz_titulo"], "m": ln["motivo"],
-            "v": {"tr": via["trilha_id"], "trn": via["trilha_nome"], "ate": via["ate_id"],
-                  "att": via["ate_titulo"], "rot": via["rotulo"], "opc": via["opcional"]} if via else None}
+def _html_line (ln :dict )->dict :
+    via =ln ["via"]
+    return {"id":ln ["id"],"t":ln ["titulo"],"e":ln ["estado"],"f":ln ["faltam"],"n":len (ln ["itens"]),
+    "ed":ln ["edicao"],"s":ln ["status"],"tr":ln ["trilha_id"],"trn":ln ["trilha_nome"],
+    "p":ln ["papel"]!="trilha","r":ln ["raiz"],"rt":ln ["raiz_titulo"],"m":ln ["motivo"],
+    "v":{"tr":via ["trilha_id"],"trn":via ["trilha_nome"],"ate":via ["ate_id"],
+    "att":via ["ate_titulo"],"rot":via ["rotulo"],"opc":via ["opcional"]}if via else None }
 
 
-def payload_html(itens: list) -> dict:
+def payload_html (itens :list )->dict :
     """itens = [(completa_consulta, solo_consulta)] per target."""
-    alvos = []
-    for comp, solo in itens:
-        a = comp["alvo"]
-        alvos.append({"id": comp["alvo_id"], "nome": a["nome"], "tipo": a["tipo"], "completa": bool(a.get("completa")),
-                      "rc": comp["resumo"], "rs": solo["resumo"],
-                      "lc": [_html_line(x) for x in comp["linhas"]],
-                      "ls": [_html_line(x) for x in solo["linhas"]]})
-    return {"alvos": alvos, "tipos": TIPOS_RELACAO}
+    alvos =[]
+    for comp ,solo in itens :
+        a =comp ["alvo"]
+        alvos .append ({"id":comp ["alvo_id"],"nome":a ["nome"],"tipo":a ["tipo"],"completa":bool (a .get ("completa")),
+        "rc":comp ["resumo"],"rs":solo ["resumo"],
+        "lc":[_html_line (x )for x in comp ["linhas"]],
+        "ls":[_html_line (x )for x in solo ["linhas"]]})
+    return {"alvos":alvos ,"tipos":RELATION_TYPES }
 
 
-HTML = r"""<!doctype html>
+HTML =r"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ordens de leitura</title>
 <style>
@@ -241,25 +241,25 @@ addEventListener('hashchange',rota);rota();
 """
 
 
-def render_html(itens: list) -> str:
-    dados = json.dumps(payload_html(itens), ensure_ascii=False).replace("</", "<\\/")
-    return HTML.replace("/*DADOS*/null", dados)
+def render_html (itens :list )->str :
+    dados =json .dumps (payload_html (itens ),ensure_ascii =False ).replace ("</","<\\/")
+    return HTML .replace ("/*DADOS*/null",dados )
 
 
-def _write(path: str, texto: str) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(texto)
+def _write (path :str ,texto :str )->None :
+    os .makedirs (os .path .dirname (path ),exist_ok =True )
+    with open (path ,"w",encoding ="utf-8")as fh :
+        fh .write (texto )
 
 
-def generate_all(itens: list, saida: str) -> list:
+def generate_all (itens :list ,saida :str )->list :
     """Write every view under `saida`; itens = [(completa, solo)] per target. Returns written relative paths."""
-    escritos = []
-    for comp, _solo in itens:
-        aid = comp["alvo_id"]
-        for nome, texto in ((f"{aid}.md", render_checklist_md(comp)), (f"{aid}.cbl", render_cbl(comp))):
-            _write(os.path.join(saida, nome), texto)
-            escritos.append(nome)
-    _write(os.path.join(saida, "index.html"), render_html(itens))
-    escritos.append("index.html")
-    return escritos
+    escritos =[]
+    for comp ,_solo in itens :
+        aid =comp ["alvo_id"]
+        for nome ,texto in ((f"{aid }.md",render_checklist_md (comp )),(f"{aid }.cbl",render_cbl (comp ))):
+            _write (os .path .join (saida ,nome ),texto )
+            escritos .append (nome )
+    _write (os .path .join (saida ,"index.html"),render_html (itens ))
+    escritos .append ("index.html")
+    return escritos 
