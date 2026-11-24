@@ -11,11 +11,11 @@ if [ "${1:-}" = "--format" ]; then
         echo "Usage: $0 --format <fmt> <raw_file>" >&2
         exit 1
     fi
-    python3 scripts/research.py create --format "$2" "$3"
+    python3 scripts/research/research.py create --format "$2" "$3"
 else
     if [ $# -lt 1 ]; then
         echo "Usage: $0 [--format <fmt>] <raw_file>" >&2
         exit 1
     fi
-    python3 scripts/research.py create "$1"
+    python3 scripts/research/research.py create "$1"
 fi

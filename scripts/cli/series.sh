@@ -7,4 +7,4 @@ set -euo pipefail
 
 source .venv/bin/activate 2>/dev/null || true
 
-python3 scripts/series_registry.py "$@"
+python3 scripts/taxonomy/series_registry.py "$@"

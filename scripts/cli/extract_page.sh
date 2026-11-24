@@ -11,4 +11,4 @@ if [ $# -lt 2 ]; then
     exit 1
 fi
 
-python3 scripts/extract_page.py "$1" "$2"
+python3 scripts/conversion/extract_page.py "$1" "$2"

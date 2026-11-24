@@ -11,4 +11,4 @@ case "${1:-}" in
 esac
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/trigger_komga_scan.py
+python3 scripts/util/trigger_komga_scan.py

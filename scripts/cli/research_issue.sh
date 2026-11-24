@@ -13,4 +13,4 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-python3 scripts/research_issue.py "$@"
+python3 scripts/research/research_issue.py "$@"

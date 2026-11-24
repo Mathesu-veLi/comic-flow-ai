@@ -15,4 +15,4 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-python3 scripts/plan_order.py "$@"
+python3 scripts/order/plan_order.py "$@"

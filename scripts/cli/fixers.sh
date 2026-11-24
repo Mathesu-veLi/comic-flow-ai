@@ -15,4 +15,4 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-python3 scripts/fixers.py "$@"
+python3 scripts/util/fixers.py "$@"

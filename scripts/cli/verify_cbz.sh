@@ -25,8 +25,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.getcwd())
-from scripts.logger import get_logger
-from scripts.constants import VALID_FORMATS
+from scripts.util.logger import get_logger
+from scripts.taxonomy.constants import VALID_FORMATS
 from scripts.locales import (
     canonical_publishers_any_market, known_publisher_any_market,
 )

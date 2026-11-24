@@ -10,4 +10,4 @@ if [ $# -lt 1 ]; then
 fi
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/router.py resolve "$1"
+python3 scripts/routing/router.py resolve "$1"

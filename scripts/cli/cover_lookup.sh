@@ -10,4 +10,4 @@ if [ $# -lt 1 ]; then
 fi
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/cover_lookup.py "$@"
+python3 scripts/research/cover_lookup.py "$@"

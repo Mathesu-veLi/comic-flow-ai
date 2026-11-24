@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.getcwd())
 import config
-import scripts.router as router
+import scripts.routing.router as router
 from scripts.cli.progress import log, beat
 
 VERIFICAR = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "verify_cbz.sh")
@@ -32,7 +32,7 @@ PROCESSABLE = {".cbz", ".cbr", ".zip", ".rar", ".pdf"}
 
 
 def json_path_for(raw: str) -> str:
-    import scripts.research as research
+    import scripts.research.research as research
     return research.json_path_for(raw)
 
 

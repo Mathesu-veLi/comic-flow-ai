@@ -14,4 +14,4 @@ fi
 
 source .venv/bin/activate 2>/dev/null || true
 
-python3 scripts/web.py search "$@"
+python3 scripts/util/web.py search "$@"

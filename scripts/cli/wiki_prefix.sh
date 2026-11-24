@@ -13,4 +13,4 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-python3 scripts/wiki_prefix.py "$@"
+python3 scripts/research/wiki_prefix.py "$@"

@@ -5,4 +5,4 @@ log_note "invoked: $0 $*"
 set -euo pipefail
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/switch_model.py "$@"
+python3 scripts/util/switch_model.py "$@"

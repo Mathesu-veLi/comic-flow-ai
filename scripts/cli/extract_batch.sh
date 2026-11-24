@@ -14,4 +14,4 @@ fi
 
 source .venv/bin/activate 2>/dev/null || true
 
-python3 scripts/batch.py extract ${ARGS[@]+"${ARGS[@]}"}
+python3 scripts/conversion/batch.py extract ${ARGS[@]+"${ARGS[@]}"}

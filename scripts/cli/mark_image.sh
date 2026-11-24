@@ -13,7 +13,7 @@ if [ $# -lt 2 ]; then
 fi
 
 if [ "$1" = "--montage" ]; then
-    python3 scripts/mark_image.py montage "${@:2}"
+    python3 scripts/conversion/mark_image.py montage "${@:2}"
 else
     IMAGE="$1"
     LABEL="$2"
@@ -32,5 +32,5 @@ else
                 EXTRA_ARGS+=(--crop "$1"); shift ;;
         esac
     done
-    python3 scripts/mark_image.py mark "$IMAGE" --label "$LABEL" --color "$COLOR" "${EXTRA_ARGS[@]}"
+    python3 scripts/conversion/mark_image.py mark "$IMAGE" --label "$LABEL" --color "$COLOR" "${EXTRA_ARGS[@]}"
 fi

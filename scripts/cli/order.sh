@@ -20,4 +20,4 @@ log_note "invoked: $0 $*"
 set -uo pipefail
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/reading_order.py "$@"
+python3 scripts/routing/reading_order.py "$@"

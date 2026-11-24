@@ -13,4 +13,4 @@ if [ $# -lt 1 ]; then
     exit 1
 fi
 
-python3 scripts/read_covers.py "$@"
+python3 scripts/util/read_covers.py "$@"

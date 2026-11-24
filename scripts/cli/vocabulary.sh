@@ -7,4 +7,4 @@ set -euo pipefail
 
 source .venv/bin/activate 2>/dev/null || true
 
-python3 scripts/vocabulary.py "$@"
+python3 scripts/taxonomy/vocabulary.py "$@"

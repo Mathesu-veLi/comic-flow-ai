@@ -5,4 +5,4 @@ log_note "invoked: $0 $*"
 set -uo pipefail
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/audit_gaps.py "$@"
+python3 scripts/audit/audit_gaps.py "$@"

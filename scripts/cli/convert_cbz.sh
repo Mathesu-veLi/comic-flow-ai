@@ -10,4 +10,4 @@ if [ $# -lt 2 ]; then
 fi
 
 source .venv/bin/activate 2>/dev/null || true
-python3 scripts/process_cbz.py "$1" "$2"
+python3 scripts/conversion/process_cbz.py "$1" "$2"

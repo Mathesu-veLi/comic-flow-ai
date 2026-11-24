@@ -17,8 +17,8 @@ source .venv/bin/activate 2>/dev/null || true
 # Run under Xvfb when possible so the browser stays in the background
 # (no visible window). xvfb-run overrides DISPLAY for the child process.
 if [ -z "${DC_NOSCRAPER_XVFB:-}" ] && command -v xvfb-run >/dev/null 2>&1; then
-    xvfb-run -a python3 scripts/sources.py "$@"
+    xvfb-run -a python3 scripts/util/sources.py "$@"
     exit $?
 fi
 
-python3 scripts/sources.py "$@"
+python3 scripts/util/sources.py "$@"

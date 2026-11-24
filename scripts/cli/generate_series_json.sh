@@ -29,9 +29,9 @@ import sys
 
 sys.path.insert(0, os.getcwd())
 import config
-from scripts.logger import get_logger
+from scripts.util.logger import get_logger
 from scripts.cli.progress import log, beat
-from scripts.process_cbz import ensure_series_json
+from scripts.conversion.process_cbz import ensure_series_json
 
 MODE = sys.argv[1]
 MANIFEST = sys.argv[2]
