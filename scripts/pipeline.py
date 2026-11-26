@@ -1,12 +1,11 @@
 """
 pipeline.py — the whole queue, without an agent in the loop.
 
-Replaces the `orchestrator` agent: scans `INPUT_DIR`, runs each batch
+Replaces the orchestrator agent: scans INPUT_DIR, runs each batch
 (series_info → prepare → covers → research → convert), then the post-conversion
-cleanup and the exit checklist. Every heavy step is still a `scripts/cli/*.sh`
-call — this module only sequences them, parses their stdout and applies the
-automatic corrections (retry the researcher with the validator text, log the
-failure after two tries).
+cleanup and the exit checklist. Every heavy step is a scripts/cli/*.sh call —
+this module only sequences them, parses their stdout and applies automatic
+corrections (retry the researcher with validator text, log failure after two tries).
 
 Usage:
     python3 scripts/pipeline.py status
@@ -33,18 +32,26 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.cli.progress import log  # noqa: E402
-from scripts.logger import note as log_note  # noqa: E402
-from scripts.research_issue import _suggest_name  # noqa: E402
+from scripts.cli.progress import log
+from scripts.util.logger import note as log_note
+from scripts.research.research_issue import _suggest_name
 
 MAX_BATCH = 10
 MAX_TRIES = 2
 
+# Output keys parsed from CLI stdout (contract with scripts/cli/*.sh).
+KEY_MANIFEST = "MANIFEST"
+KEY_DOWNLOAD_ID = "DOWNLOAD_ID"
+KEY_QUESTION = "QUESTION"
+KEY_PREFIX = "PREFIX"
+KEY_GROUP = "GROUP"
+KEY_FILES = "FILES"
+KEY_QUEUE_EMPTY = "QUEUE EMPTY"
+KEY_NOT_FOUND = "NOT_FOUND"
 
-# ------------------------------------------------------------------ helpers ----
 
 def cli(name: str, *args: str, timeout: int = 3600) -> tuple[int, str]:
-    """Run one `scripts/cli/<name>.sh` call; returns (exit code, combined output)."""
+    """Run one scripts/cli/<name>.sh call; returns (exit code, combined output)."""
     cmd = ["bash", os.path.join(ROOT, "scripts", "cli", name), *args]
     started = time.time()
     log_note(f"cli start: {name} {' '.join(args)}".rstrip())
@@ -59,7 +66,7 @@ def cli(name: str, *args: str, timeout: int = 3600) -> tuple[int, str]:
 
 
 def field(text: str, key: str) -> str:
-    """Value of a `KEY: value` or `KEY=value` line (the CLIs use both)."""
+    """Value of a KEY: value or KEY=value line (the CLIs use both)."""
     match = re.search(rf"^{re.escape(key)}[:=]\s*(.*)$", text, flags=re.M)
     return match.group(1).strip() if match else ""
 
@@ -77,7 +84,7 @@ def config_value(name: str, default=""):
     try:
         import config
         return getattr(config, name, default)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return default
 
 
@@ -138,16 +145,16 @@ class Pipeline:
     # ---------------------------------------------------------------- intake ----
 
     def intake(self, source: str) -> bool:
-        from scripts.fixers import diagnose_download
+        from scripts.util.fixers import diagnose_download
 
         rows: list[dict] = []
         for attempt in (1, 2):
             log(f"[-->] downloading: {source}" + ("" if attempt == 1 else " (retry)"))
             code, out = self.cli("download.sh", source, timeout=7200)
             log(out.strip())
-            self.download_id = field(out, "DOWNLOAD_ID") or self.download_id
+            self.download_id = field(out, KEY_DOWNLOAD_ID) or self.download_id
             if code == 3:
-                question = field(out, "PERGUNTA")
+                question = field(out, KEY_QUESTION)
                 log(f"[ERROR] the downloader needs an answer: {question}")
                 self.needs_attention.append(f"download: {question}")
                 return False
@@ -178,7 +185,7 @@ class Pipeline:
 
     def ensure_series_info(self, series: str) -> bool:
         code, out = self.cli("research_cache.sh", "get", series, "series_info")
-        if code == 0 and out.strip() and "NAO_ENCONTRADO" not in out:
+        if code == 0 and out.strip() and KEY_NOT_FOUND not in out:
             log(f"[-->] series_info cached for {series!r}")
             return True
         if series in self.series_info_attempted:
@@ -200,7 +207,7 @@ class Pipeline:
             return ""
         log(f"[-->] no usable wikitext for {series!r} — looking up the Fandom prefix")
         code, out = self.cli("wiki_prefix.sh", series, timeout=600)
-        prefix = field(out, "PREFIX")
+        prefix = field(out, KEY_PREFIX)
         if code != 0 or not prefix:
             log("[WARN] no Fandom prefix found — researchers will use websearch")
             return ""
@@ -216,11 +223,11 @@ class Pipeline:
         if self.args.retry:
             extra.append("--retry")
         code, out = self.cli("queue.sh", "next", *extra)
-        if "FILA VAZIA" in out:
+        if KEY_QUEUE_EMPTY in out:
             return "", []
-        group = field(out, "GRUPO")
-        group_name = re.sub(r"\s*\(\d+ pendente.*$", "", group).strip()
-        raw_line = field(out, "ARQUIVOS")
+        group = field(out, KEY_GROUP)
+        group_name = re.sub(r"\s*\(\d+ pending.*$", "", group).strip()
+        raw_line = field(out, KEY_FILES)
         files = [p for p in re.findall(r'"([^"]+)"', raw_line) if os.path.exists(p)]
         log(out.strip())
         return group_name, files
@@ -254,10 +261,27 @@ class Pipeline:
 
     def run_batch(self, series: str, files: list[str]) -> None:
         started = time.time()
-        log(f"\n=== BATCH {self.batches}: ({len(files)} file(s)) ===")
+        log(f"\n=== BATCH {self.batches }: ({len(files)} file(s)) ===")
 
-        # 1. Prepare the batch WITHOUT series_info — the filename is NOT the
-        #    source of truth. We need cover vision first.
+        manifest = self._prepare_batch(files)
+        if not manifest:
+            return
+
+        cover_mode = self._read_covers(manifest)
+
+        briefs = self.briefs_of(manifest)
+        self._inject_series_info_into_briefs(briefs)
+
+        results = self._research_briefs(briefs, cover_mode)
+        jsons = [jpath for jpath, ok in results.values() if ok and jpath]
+        self._report_research_errors(results)
+
+        self._convert_jsons(jsons)
+        self.counts["researched"] += len(jsons)
+
+        self._report_batch_timing(started)
+
+    def _prepare_batch(self, files: list[str]) -> str | None:
         prepare_args = list(files)
         if self.args.wiki_prefix:
             prepare_args += ["--wiki-prefix", self.args.wiki_prefix]
@@ -266,14 +290,14 @@ class Pipeline:
         t0 = time.time()
         code, out = self.cli("prepare_batch.sh", *prepare_args, timeout=3600)
         log(out.strip())
-        manifest = field(out, "MANIFEST")
+        manifest = field(out, KEY_MANIFEST)
         if code in (0, 2) and manifest and not re.search(r"\bwiki=ok\b", out):
             prefix = self.guess_wiki_prefix("")
             if prefix:
                 prepare_args += ["--wiki-prefix", prefix]
                 code, out = self.cli("prepare_batch.sh", *prepare_args, timeout=3600)
                 log(out.strip())
-                manifest = field(out, "MANIFEST") or manifest
+                manifest = field(out, KEY_MANIFEST) or manifest
         t_prepare = time.time() - t0
         if code not in (0, 2) or not manifest:
             self.counts["errors"] += 1
@@ -281,11 +305,12 @@ class Pipeline:
             for raw in files:
                 self.cli("queue.sh", "error", raw, reason)
             self.needs_attention.append(f"prepare_batch failed (exit {code})")
-            return
+            return None
+        self._timing("prepare", t_prepare)
+        return manifest
 
-        # 2. Cover vision FIRST — the cover is the source of truth for series/title.
+    def _read_covers(self, manifest: str) -> str:
         cover_mode = "sidecar"
-        cover_titles: dict[int, str] = {}
         t0 = time.time()
         if self.vision == "native":
             code, out = self.cli("read_covers.sh", manifest, timeout=1800)
@@ -296,29 +321,22 @@ class Pipeline:
             elif code == 2:
                 for line in lines_with(out, "ERROR:"):
                     self.needs_attention.append(f"covers: {line}")
-            else:
-                # Cover titles are resolved per-brief from the sidecar in
-                # _inject_series_info_into_briefs.
-                pass
         else:
             cover_mode = "none"
         t_covers = time.time() - t0
-
-        # 3. When vision is disabled and we cannot determine series/number from
-        #    the filename, reject with a suggested rename pattern.
+        self._timing("covers", t_covers)
         if cover_mode == "none":
             self._reject_nondeterministic_filenames(manifest)
+        return cover_mode
 
-        # 4. Resolve series_info from cover titles (the cover is the source of
-        #    truth, not the filename) and inject into briefs.
-        briefs = self.briefs_of(manifest)
-        self._inject_series_info_into_briefs(briefs)
-
+    def _research_briefs(self, briefs: list[str], cover_mode: str) -> dict:
         t0 = time.time()
         results = self.research(briefs, cover_mode)
         t_research = time.time() - t0
+        self._timing("research", t_research)
+        return results
 
-        jsons = [jpath for jpath, ok in results.values() if ok and jpath]
+    def _report_research_errors(self, results: dict) -> None:
         for brief, (jpath, ok) in results.items():
             if not ok:
                 self.counts["errors"] += 1
@@ -327,6 +345,7 @@ class Pipeline:
                     self.cli("queue.sh", "error", raw, "research failed")
                 self.needs_attention.append(f"research: {os.path.basename(brief)}")
 
+    def _convert_jsons(self, jsons: list[str]) -> None:
         t0 = time.time()
         if jsons:
             out = self.convert(jsons)
@@ -344,18 +363,19 @@ class Pipeline:
         else:
             log("[WARN] no valid research artifact in this batch — nothing to convert")
         t_convert = time.time() - t0
-        self.counts["researched"] += len(jsons)
+        self._timing("validate+convert", t_convert)
 
-        self.cli("queue.sh", "time", str(self.batches), "prepare", f"{t_prepare:.0f}")
-        self.cli("queue.sh", "time", str(self.batches), "research", f"{t_research:.0f}")
-        log(f"BATCH {self.batches}: researched {len(jsons)} · "
+    def _timing(self, phase: str, seconds: float) -> None:
+        self.cli("queue.sh", "time", str(self.batches), phase, f"{seconds:.0f}")
+
+    def _report_batch_timing(self, started: float) -> None:
+        total = time.time() - started
+        log(f"BATCH {self.batches }: researched {self.counts['researched']} · "
             f"converted {self.counts['converted']} · skipped {self.counts['skipped']} · "
             f"errors {self.counts['errors']}")
-        log(f"TIMING: prepare {t_prepare:.0f}s · covers {t_covers:.0f}s · "
-            f"research {t_research:.0f}s · validate+convert {t_convert:.0f}s "
-            f"(total {time.time() - started:.0f}s)")
+        log(f"TIMING: total {total:.0f}s")
 
-    # ----------------------------------------------------------------- cover ----
+    # ---------------------------------------------------------------- cover ----
 
     def _resolve_series_from_cover(self, cover_title: str) -> dict | None:
         """Resolve series_info from a cover title (e.g. 'BATMAN SUPERMAN').
@@ -372,8 +392,7 @@ class Pipeline:
             return json.loads(out)
         except (json.JSONDecodeError, ValueError):
             pass
-        # `series_info.sh` may log progress lines before the JSON object;
-        # parse the first {...} object instead of requiring the whole output.
+
         start = out.find("{")
         if start == -1:
             return None
@@ -406,8 +425,6 @@ class Pipeline:
                     sidecar_data = json.load(sf)
                 series_field = str(sidecar_data.get("series") or "").strip()
                 title = str(sidecar_data.get("title") or "").strip()
-                # The cover's series/franchise line is the primary source; the
-                # printed title is the fallback for covers that only show one.
                 cover_name = series_field or title
                 if not cover_name:
                     continue
@@ -424,7 +441,6 @@ class Pipeline:
                 f"## series_info (stable fields — copy verbatim, do not change)\n"
                 f"{block}\n"
             )
-            # Replace the existing series_info section (line-based, no re.S).
             lines = text.splitlines(keepends=True)
             out_lines: list[str] = []
             in_section = False
@@ -438,7 +454,7 @@ class Pipeline:
                 if in_section:
                     if re.match(r"^## ", line):
                         in_section = False
-                        out_lines.append(line)  # keep the next ## header
+                        out_lines.append(line)
                     continue
                 out_lines.append(line)
             if not inserted:
@@ -467,22 +483,22 @@ class Pipeline:
             raw = entry.get("raw", "")
             name = os.path.basename(raw)
             stem = os.path.splitext(name)[0]
-            # Deterministic: has (YYYY) and a #N or number pattern.
+
             has_year = bool(re.search(r"\((\d{4})\)", stem))
             has_number = bool(re.search(r"#\s*\d+|-\s*\d+\s*$", stem))
             if not (has_year and has_number):
                 suggestion = _suggest_name(raw, "", "")
                 print(
-                    f"ERRO: não foi possível determinar a série, número ou informações "
-                    f"essenciais pelo nome do arquivo '{raw}' com a visão desativada.",
+                    f"ERROR: could not determine series, number, or essential "
+                    f"info from filename '{raw}' with vision disabled.",
                     file=sys.stderr,
                 )
                 print(
-                    f"Renomeie o arquivo para o padrão: '{suggestion}'",
+                    f"Rename the file to the pattern: '{suggestion}'",
                     file=sys.stderr,
                 )
                 print(
-                    f"Exemplo: 'Batman e Superman Vol 20 (2019) #20.cbr'",
+                    f"Example: 'Batman e Superman Vol 20 (2019) #20.cbr'",
                     file=sys.stderr,
                 )
                 self.cli("queue.sh", "error", raw, "research failed")
@@ -515,7 +531,7 @@ class Pipeline:
 
     def research(self, briefs: list[str], cover_mode: str) -> dict[str, tuple[str, bool]]:
         """Run the researcher on each brief (parallel); brief -> (json_path, ok)."""
-        from scripts.research_issue import json_path_of
+        from scripts.research.research_issue import json_path_of
 
         if not briefs:
             return {}
@@ -600,7 +616,7 @@ class Pipeline:
 
     def order_step(self) -> None:
         log("\n=== Reading order (optional) ===")
-        answer = input("Inserir as HQs novas em alguma ordem de leitura? [s/N] ").strip()
+        answer = input("Add new comics to a reading order? [y/N] ").strip()
         if answer.lower() not in ("s", "sim", "y", "yes"):
             log("[-->] reading-order step skipped")
             return
@@ -627,12 +643,9 @@ class Pipeline:
 
 
 def main(argv: list[str]) -> int:
-    # Um único arquivo de log por execução do pipeline:
-    # logs/YYYYMMDD-HHMMSS.log . Todos os sub-scripts herdam DC_RUN_ID
-    # pelo ambiente do subprocess.run() em cli().
     if not os.environ.get("DC_RUN_ID"):
         os.environ["DC_RUN_ID"] = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    parser = argparse.ArgumentParser(description="dc-comics-ai pipeline (no agent).")
+    parser = argparse.ArgumentParser(description="comic-flow-ai pipeline (no agent).")
     parser.add_argument("command", nargs="?", default="process",
                         choices=("process", "status"))
     parser.add_argument("--source", default="", help="download from this link first")
