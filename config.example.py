@@ -1,5 +1,5 @@
 """
-Configuration template for dc-comics-ai.
+Configuration template for comic-flow-ai.
 Copy to config.py and fill in the values. Never commit config.py.
 
 Linux example:
@@ -12,7 +12,7 @@ Windows example:
 
 COMICS_ROOT     = "/mnt/HDD/Document/comics"
 DATA_DIR        = "/mnt/HDD/Document/comics/.data"
-LIBRARY_DIR     = f"{COMICS_ROOT}/DC Comics"
+LIBRARY_DIR     = f"{COMICS_ROOT}/ComicFlow"
 INPUT_DIR       = f"{DATA_DIR}/input"
 LOGS_DIR        = f"{DATA_DIR}/logs"
 CACHE_RESEARCH  = f"{DATA_DIR}/cache/research"
