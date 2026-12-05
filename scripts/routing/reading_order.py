@@ -83,7 +83,7 @@ def _requested_targets (dados :dict ,nomes :list )->list |None :
     for nome in nomes :
         aid =grafo .resolve_target (dados ,nome )
         if aid is None :
-            print (f"ERRO: alvo '{nome }' não existe. Rode 'reading_order.py alvos'.",file =sys .stderr )
+            print (f"ERROR: target '{nome }' does not exist. Run 'reading_order.py targets'.",file =sys .stderr )
             return None 
         ids .append (aid )
     return ids 
@@ -177,11 +177,11 @@ def cmd_until (args )->int :
     if dados is None :
         return 1 
     if args .unit not in dados ["unidades"]:
-        print (f"ERRO: unidade '{args .unit }' não existe.",file =sys .stderr )
+        print (f"ERROR: unit '{args .unit }' does not exist.",file =sys .stderr )
         return 1 
     trilhas =grafo .unit_tracks (dados ,args .unit )
     if not trilhas :
-        print (f"ERRO: unidade '{args .unit }' não está em nenhuma trilha.",file =sys .stderr )
+        print (f"ERROR: unit '{args .unit }' is not in any track.",file =sys .stderr )
         return 1 
     res =_resolver (disco .index (bib .library_root (args .lib )))
     base =grafo .expand_unit (dados ,args .unit ,opcional =args .with_optional )
@@ -330,9 +330,9 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
         if existente is not None :
             igual ={k :v for k ,v in existente .items ()if not k .startswith ("_")}==unit 
             if igual :
-                rel ["ignorados"].append (f"unidade {uid } (idêntica, ignorada)")
+                rel ["ignorados"].append (f"unit {uid } (identical, ignored)")
             else :
-                novo ["erros"].append (f"unidade '{uid }': id já existe — escolha outro id")
+                novo ["erros"].append (f"unit '{uid }': id already exists — choose another id")
             continue 
         unit ["_arquivo"]=grupo 
         novo ["unidades"][uid ]=unit 
@@ -341,37 +341,37 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
     for ins in prop .get ("inserir",[]):
         extra =set (ins )-CAMPOS_INSERIR 
         if extra :
-            novo ["erros"].append (f"inserir: campos não permitidos {sorted (extra )}")
+            novo ["erros"].append (f"insert: fields not allowed {sorted (extra )}")
             continue 
         tid ,uid =ins .get ("trilha",""),ins .get ("unidade","")
         if tid not in novo ["alvos"]:
-            novo ["erros"].append (f"inserir: trilha '{tid }' não existe (proponha o alvo em \"alvos\")")
+            novo ["erros"].append (f"insert: track '{tid }' does not exist (propose the target in \"targets\")")
             continue 
         if uid not in novo ["unidades"]:
-            novo ["erros"].append (f"inserir: unidade '{uid }' não existe")
+            novo ["erros"].append (f"insert: unit '{uid }' does not exist")
             continue 
         if uid in novo ["trilhas"].get (tid ,[]):
-            rel ["ignorados"].append (f"inserir {uid } em {tid } (já está na trilha)")
+            rel ["ignorados"].append (f"insert {uid } in {tid } (already in track)")
             continue 
         try :
             novo ["trilhas"][tid ]=grafo .insert_into_track (
             novo ["trilhas"].get (tid ,[]),uid ,ins .get ("depois_de"),ins .get ("antes_de"),bool (ins .get ("inicio")))
             rel ["trilhas"].add (tid )
         except ValueError as exc :
-            novo ["erros"].append (f"inserir '{uid }' em '{tid }': {exc }")
+            novo ["erros"].append (f"insert '{uid }' in '{tid }': {exc }")
     sem_trilha =[u for u in rel ["unidades"]if not grafo .unit_tracks (novo ,u )]
     for uid in sem_trilha :
-        novo ["erros"].append (f"unidade nova '{uid }' precisa de um item em \"inserir\" (trilha + depois_de/antes_de/inicio)")
+        novo ["erros"].append (f"new unit '{uid }' needs an \"insert\" item (track + after/before/start)")
 
     for ed in prop .get ("edicoes",[]):
         uid =ed .get ("id","")
         unit_ed =novo ["unidades"].get (uid )
         if unit_ed is None :
-            novo ["erros"].append (f"edição: unidade '{uid }' não existe")
+            novo ["erros"].append (f"edition: unit '{uid }' does not exist")
             continue 
         extra =set (ed )-CAMPOS_EDICAO 
         if extra :
-            novo ["erros"].append (f"edição '{uid }': campos não permitidos {sorted (extra )}")
+            novo ["erros"].append (f"edition '{uid }': fields not allowed {sorted (extra )}")
             continue 
         if "set_fonte"in ed :
             fonte =ed ["set_fonte"]
@@ -379,7 +379,7 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
             isinstance (fonte ,list )and bool (fonte )
             and all (isinstance (f ,str )and f .strip ()for f in fonte ))
             if not ok :
-                novo ["erros"].append (f"edição '{uid }': set_fonte deve ser string ou lista de strings não vazias")
+                novo ["erros"].append (f"edition '{uid }': set_fonte must be string or list of non-empty strings")
             elif fonte !=unit_ed .get ("fonte"):
                 unit_ed ["fonte"]=fonte 
                 if uid not in rel ["editados"]:
@@ -387,7 +387,7 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
         if "set_data"in ed :
             data =ed ["set_data"]
             if not isinstance (data ,str )or not grafo .DATA_RE .match (data ):
-                novo ["erros"].append (f"edição '{uid }': set_data deve ser AAAA ou AAAA-MM")
+                novo ["erros"].append (f"edition '{uid }': set_data must be YYYY or YYYY-MM")
             elif data !=unit_ed .get ("data"):
                 unit_ed ["data"]=data 
                 if uid not in rel ["editados"]:
@@ -395,7 +395,7 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
         if "set_refs"in ed :
             refs =ed ["set_refs"]
             if not isinstance (refs ,list )or not refs or not all (isinstance (r ,dict )and r for r in refs ):
-                novo ["erros"].append (f"edição '{uid }': set_refs deve ser lista não vazia de objetos")
+                novo ["erros"].append (f"edition '{uid }': set_refs must be non-empty list of objects")
             elif refs !=unit_ed .get ("refs"):
                 unit_ed ["refs"]=refs 
                 if uid not in rel ["editados"]:
@@ -403,7 +403,7 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
         if "set_motivo"in ed :
             motivo =ed ["set_motivo"]
             if not isinstance (motivo ,str ):
-                novo ["erros"].append (f"edição '{uid }': set_motivo deve ser string")
+                novo ["erros"].append (f"edition '{uid }': set_motivo must be string")
             elif motivo !=unit_ed .get ("motivo"):
                 unit_ed ["motivo"]=motivo 
                 if uid not in rel ["editados"]:
@@ -417,18 +417,18 @@ def _apply_proposal (dados :dict ,prop :dict ,grupo :str )->tuple :
     for mv in prop .get ("mover",[]):
         extra =set (mv )-CAMPOS_MOVER 
         if extra :
-            novo ["erros"].append (f"mover: campos não permitidos {sorted (extra )}")
+            novo ["erros"].append (f"move: fields not allowed {sorted (extra )}")
             continue 
         tid ,uid =mv .get ("trilha",""),mv .get ("unidade","")
         seq =novo ["trilhas"].get (tid )
         if seq is None :
-            novo ["erros"].append (f"mover: trilha '{tid }' não existe")
+            novo ["erros"].append (f"move: track '{tid }' does not exist")
             continue 
         if uid not in seq :
-            novo ["erros"].append (f"mover: unidade '{uid }' não está na trilha '{tid }'")
+            novo ["erros"].append (f"move: unit '{uid }' not in track '{tid }'")
             continue 
         if not (mv .get ("depois_de")or mv .get ("antes_de")or mv .get ("inicio")):
-            novo ["erros"].append (f"mover '{uid }': precisa de depois_de, antes_de ou inicio")
+            novo ["erros"].append (f"move '{uid }': needs after, before or start")
             continue 
         resto =[u for u in seq if u !=uid ]
         try :
@@ -454,11 +454,11 @@ def cmd_apply (args )->int :
         with open (proposal ,encoding ="utf-8")as fh :
             prop =json .load (fh )
     except (OSError ,ValueError )as exc :
-        print (f"ERRO: proposta ilegível ({exc })",file =sys .stderr )
+        print (f"ERROR: proposal unreadable ({exc })",file =sys .stderr )
         return 1 
     grupo =prop .get ("destino","")
     if not GRUPO_RE .match (grupo ):
-        print ("ERRO: proposta precisa de \"destino\" (slug do arquivo em order/unidades/)",file =sys .stderr )
+        print ("ERROR: proposal needs \"destino\" (slug of file in order/unidades/)",file =sys .stderr )
         return 1 
     rlog =get_logger ()
     rlog .step (f"reading_order apply proposal={proposal } dry_run={args .dry_run }",console =False )
@@ -469,20 +469,20 @@ def cmd_apply (args )->int :
     if erros :
         for e in erros :
             print (f"[ERROR] {e }",file =sys .stderr )
-        print ("Nada foi gravado.",file =sys .stderr )
+        print ("Nothing was written.",file =sys .stderr )
         return 1 
-    print (f"{len (rel ['unidades'])} unidade(s) nova(s), {len (rel ['editados'])} editada(s), "
-    f"{len (rel ['alvos'])} alvo(s) novo(s), {len (rel ['trilhas'])} trilha(s) alterada(s)"
-    +(f"; ignorado: {'; '.join (rel ['ignorados'])}"if rel ["ignorados"]else ""))
+    print (f"{len (rel ['unidades'])} new unit(s), {len (rel ['editados'])} edit(s), "
+    f"{len (rel ['alvos'])} new target(s), {len (rel ['trilhas'])} track(s) changed"
+    +(f"; ignored: {'; '.join (rel ['ignorados'])}"if rel ["ignorados"]else ""))
     mudou =rel ["unidades"]or rel ["alvos"]or rel ["editados"]or rel ["trilhas"]
     if args .dry_run or not mudou :
-        print ("Dry-run: nada gravado."if args .dry_run else "Nada a gravar.")
+        print ("Dry-run: nothing written."if args .dry_run else "Nothing to write.")
         return 0 
     grupos ={novo ["unidades"][u ]["_arquivo"]for u in rel ["unidades"]+rel ["editados"]}
     grafo .write_all (novo ,args .order_dir ,grupos ,rel ["trilhas"],bool (rel ["alvos"]))
     rlog .ok (f"proposal applied: {len (rel ['unidades'])} unit(s), {len (rel ['editados'])} edit(s)",
     console =False )
-    print ("OK gravado (status: proposto). Aprove com: reading_order.py aprovar <id> ...")
+    print ("OK written (status: proposed). Approve with: reading_order.py approve <id> ...")
     return 0 
 
 
@@ -493,12 +493,12 @@ def cmd_approve (args )->int :
     ids =[u for u ,v in dados ["unidades"].items ()if v ["status"]=="proposto"]if args .all else args .ids 
     faltando =[i for i in ids if i not in dados ["unidades"]]
     if faltando :
-        print (f"ERRO: unidade(s) inexistente(s): {', '.join (faltando )}",file =sys .stderr )
+        print (f"ERROR: unit(s) not found: {', '.join (faltando )}",file =sys .stderr )
         return 1 
     fracas =[i for i in ids if grafo .FONTE_FRACA in json .dumps (dados ["unidades"][i ].get ("fonte",""),ensure_ascii =False )]
     if fracas and not args .force :
-        print (f"ERRO: sem fonte verificável (só '{grafo .FONTE_FRACA }'): {', '.join (fracas )}. "
-        "Peça pesquisa ao plan_order.sh ou use --force.",file =sys .stderr )
+        print (f"ERROR: no verifiable source (only '{grafo .FONTE_FRACA }'): {', '.join (fracas )}. "
+        "Request research from plan_order.sh or use --force.",file =sys .stderr )
         return 1 
     rlog =get_logger ()
     rlog .step (f"reading_order approve {len (ids )} unit(s)",console =False )
@@ -508,7 +508,7 @@ def cmd_approve (args )->int :
         grupos .add (dados ["unidades"][uid ]["_arquivo"])
     grafo .write_all (dados ,args .order_dir ,grupos )
     rlog .ok (f"approved {len (ids )} unit(s)",console =False )
-    print (f"OK {len (ids )} unidade(s) aprovada(s)")
+    print (f"OK {len (ids )} unit(s) approved")
     return 0 
 
 
@@ -518,7 +518,7 @@ def cmd_complete (args )->int :
         return 1 
     aid =grafo .resolve_target (dados ,args .target )
     if aid is None :
-        print (f"ERRO: alvo '{args .target }' não existe.",file =sys .stderr )
+        print (f"ERROR: target '{args .target }' does not exist.",file =sys .stderr )
         return 1 
     rlog =get_logger ()
     rlog .step (f"reading_order complete {aid } unmark={args .unmark }",console =False )
@@ -529,7 +529,7 @@ def cmd_complete (args )->int :
     grafo .write_all (dados ,args .order_dir ,alvos =True )
     rlog .ok (f"target {aid } marked {'incomplete'if args .unmark else 'complete'}",
     console =False )
-    print (f"OK trilha '{aid }' marcada como {'incompleta'if args .unmark else 'completa'}")
+    print (f"OK track '{aid }' marked as {'incomplete'if args .unmark else 'complete'}")
     return 0 
 
 
@@ -543,15 +543,15 @@ def cmd_gaps (args )->int :
         c =_query (dados ,aid ,res ,True ,opcional =True )
         if not alvo .get ("completa"):
             n +=1 
-            print (f"[INCOMPLETA] {aid }: {len (dados ['trilhas'][aid ])} unidade(s), nunca marcada como rastreada até a origem")
+            print (f"[INCOMPLETE] {aid }: {len (dados ['trilhas'][aid ])} unit(s), never marked as tracked to origin")
         sem_fonte =[ln ["id"]for ln in c ["linhas"]if ln ["papel"]=="trilha"and ln ["status"]=="proposto"]
         if sem_fonte :
             n +=1 
-            print (f"[PROPOSTAS] {aid }: {len (sem_fonte )} unidade(s) ainda não aprovada(s)")
+            print (f"[PROPOSALS] {aid }: {len (sem_fonte )} unit(s) not yet approved")
     for uid ,u in dados ["unidades"].items ():
         if grafo .FONTE_FRACA in json .dumps (u .get ("fonte",""),ensure_ascii =False ):
             n +=1 
-            print (f"[FONTE-FRACA] {uid }: só '{grafo .FONTE_FRACA }'")
+            print (f"[WEAK-SOURCE] {uid }: only '{grafo .FONTE_FRACA }'")
     if dados .get ("era"):
         indice =disco .index (bib .library_root (args .lib ))
         cobertos =era_mod .covered_by_units (dados ,indice )
@@ -562,11 +562,11 @@ def cmd_gaps (args )->int :
             if a ["alcanca"]and not a ["sem_unidade"]:
                 continue 
             n +=1 
-            motivo =("trilha ainda não chega lá: termina em «"+f"{a ['ultima_titulo']}» ({a ['ultima_data']or 'sem data'})"
-            if not a ["alcanca"]else "a trilha chega à era")
-            print (f"[ERA] {aid }: {dados ['era']['nome']} começa em {dados ['era']['inicio']} — {motivo }; "
-            f"{len (a ['sem_unidade'])} livro(s) da era na biblioteca fora de qualquer unidade")
-    print (f"{n } pendência(s)")
+            reason =("track does not reach it yet: ends at «"+f"{a ['ultima_titulo']}» ({a ['ultima_data']or 'no date'})"
+            if not a ["alcanca"]else "track reaches the era")
+            print (f"[ERA] {aid }: {dados ['era']['nome']} starts in {dados ['era']['inicio']} — {reason }; "
+            f"{len (a ['sem_unidade'])} book(s) of the era in the library outside any unit")
+    print (f"{n } pending item(s)")
     return 0 
 
 
@@ -576,7 +576,7 @@ def cmd_coverage (args )->int :
         return 1 
     aid =grafo .resolve_target (dados ,args .target )
     if aid is None or dados ["alvos"][aid ]["tipo"]!="personagem":
-        print ("ERRO: informe um alvo do tipo personagem.",file =sys .stderr )
+        print ("ERROR: specify a character-type target.",file =sys .stderr )
         return 1 
     indice =disco .index (bib .library_root (args .lib ))
     cobertos =set ()
@@ -598,7 +598,7 @@ def cmd_coverage (args )->int :
             print (f"   {nome }")
         if len (por_pasta [pasta ])>5 :
             print (f"   … (+{len (por_pasta [pasta ])-5 })")
-    print (f"{total } livro(s) com {', '.join (dados ['alvos'][aid ]['personagens'])} fora de qualquer unidade")
+    print (f"{total } book(s) with {', '.join (dados ['alvos'][aid ]['personagens'])} outside any unit")
     return 0 
 
 
@@ -607,14 +607,14 @@ def cmd_era (args )->int :
     if dados is None :
         return 1 
     if not dados .get ("era"):
-        print ("ERRO: alvos.json não tem 'era_atual'.",file =sys .stderr )
+        print ("ERROR: targets.json does not have 'era_atual'.",file =sys .stderr )
         return 1 
     ids =_requested_targets (dados ,args .targets )
     if ids is None :
         return 1 
     ids =[a for a in ids if dados ["alvos"][a ]["tipo"]=="personagem"]
     if not ids :
-        print ("ERRO: informe alvo(s) do tipo personagem (eventos não têm era).",file =sys .stderr )
+        print ("ERROR: specify character-type target(s) (events have no era).",file =sys .stderr )
         return 1 
     indice =disco .index (bib .library_root (args .lib ))
     cobertos =era_mod .covered_by_units (dados ,indice )
@@ -623,12 +623,12 @@ def cmd_era (args )->int :
     if args .json :
         print (json .dumps ({"era":{k :era [k ]for k in ("id","nome","inicio")},"alvos":res },indent =2 ,ensure_ascii =False ))
         return 0 
-    print (f"Era atual: {era ['nome']} (desde {era ['inicio']})")
+    print (f"Current era: {era ['nome']} (since {era ['inicio']})")
     for a in res :
-        estado ="ALCANÇA a era"if a ["alcanca"]else "NÃO alcança a era"
-        print (f"\n{a ['alvo']}  {a ['nome']}: {estado } — última unidade «{a ['ultima_titulo']or '—'}» ({a ['ultima_data']or 'sem data'})")
-        print (f"   {a ['livros_na_era']} livro(s) da era na biblioteca · {len (a ['sem_unidade'])} fora de qualquer unidade"
-        f" · {len (a ['sem_unidade_paralelas'])} de universo paralelo (fora da trilha principal)")
+        estado ="REACHES the era"if a ["alcanca"]else "DOES NOT reach the era"
+        print (f"\n{a ['alvo']}  {a ['nome']}: {estado } — last unit «{a ['ultima_titulo']or '—'}» ({a ['ultima_data']or 'no date'})")
+        print (f"   {a ['livros_na_era']} book(s) of the era in the library · {len (a ['sem_unidade'])} outside any unit"
+        f" · {len (a ['sem_unidade_paralelas'])} of parallel universe (outside main track)")
         for pasta ,nomes in sorted (era_mod .group_by_folder (a ["sem_unidade"]).items ()):
             print (f"   {pasta }  ({len (nomes )})")
             for nome in sorted (nomes )[:3 ]:
@@ -639,15 +639,15 @@ def cmd_era (args )->int :
 
 
 def _query_flags (s )->None :
-    s .add_argument ("--solo",action ="store_true",help ="só a trilha, sem expandir pré-requisitos de outras")
-    s .add_argument ("--since",default =None ,help ="id de unidade: começa a partir dela (o resto você já conhece)")
-    s .add_argument ("--until",default =None ,help ="id de unidade da trilha: termina nela")
-    s .add_argument ("--with-optional",action ="store_true",help ="inclui pré-requisitos marcados como opcionais")
-    s .add_argument ("--reasons",action ="store_true",help ="mostra o motivo livre (contém spoilers)")
+    s .add_argument ("--solo",action ="store_true",help ="track only, without expanding prerequisites from other tracks")
+    s .add_argument ("--since",default =None ,help ="unit id: start from it (the rest you already know)")
+    s .add_argument ("--until",default =None ,help ="unit id of the track: end at it")
+    s .add_argument ("--with-optional",action ="store_true",help ="includes prerequisites marked as optional")
+    s .add_argument ("--reasons",action ="store_true",help ="shows free-text reason (contains spoilers)")
 
 
 def build_parser ()->argparse .ArgumentParser :
-    p =argparse .ArgumentParser (description ="Ordens de leitura (personagens e grandes eventos).")
+    p =argparse .ArgumentParser (description ="Reading orders (characters and major events).")
     p .add_argument ("--order-dir",default =None )
     p .add_argument ("--lib",default =None )
     sub =p .add_subparsers (dest ="cmd",required =True )

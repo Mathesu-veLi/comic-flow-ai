@@ -59,15 +59,15 @@ def plan_page (text :str ,args )->tuple :
     rows =[]
     for it in fonte .itens :
         row ={"label":it .label ,"host":it .host ,"nome":it .nome ,"url":it .url ,"tamanho":0 ,
-        "acao":"baixar","motivo":""}
+        "action":"download","reason":""}
         if not args .redo :
             if K .find_valid (indir ,it .nome ):
-                row .update (acao ="pular",motivo ="já em input")
+                row .update (acao ="skip",reason ="already in input")
             elif F .in_library (it ,fonte .series ,fonte .volume ,index ):
-                row .update (acao ="pular",motivo ="já na biblioteca")
+                row .update (acao ="skip",reason ="already in library")
         rows .append (row )
     key ="|".join ([fonte .series ,fonte .volume ]+sorted (r ["url"]for r in rows ))
-    meta ={"tipo":"html","serie":fonte .series ,"volume":fonte .volume ,"anomalias":len (fonte .duplicados )
+    meta ={"type":"html","series":fonte .series ,"volume":fonte .volume ,"anomalies":len (fonte .duplicados )
     +len (fonte .ignorados )}
     return K .download_id (key ),meta ,rows 
 
@@ -78,21 +78,21 @@ def plan_terabox (url :str ,args )->tuple :
     rows =[]
     for r in share .remotes :
         row ={"label":r .name ,"host":"terabox","nome":r .stem ,"url":"","tamanho":r .size ,
-        "acao":"baixar","motivo":"","remote":r }
+        "action":"download","reason":"","remote":r }
         have =K .find_valid (indir ,r .stem )if not args .redo else None 
         if have and r .size and os .path .getsize (have )==r .size :
-            row .update (acao ="pular",motivo ="já em input")
+            row .update (acao ="skip",reason ="already in input")
         rows .append (row )
     for name ,why in share .skipped :
         rows .append ({"label":name ,"host":"terabox","nome":K .sanitize (K .stem_of (name )),"url":"",
-        "tamanho":0 ,"acao":"pular","motivo":why })
+        "tamanho":0 ,"acao":"skip","motivo":why })
     return K .download_id ("terabox:"+share .surl ),{"tipo":"terabox","surl":share .surl },rows ,share 
 
 
 def print_table (rows :list )->None :
-    log (f"[-->] plano: {len (rows )} item(ns)")
+    log (f"[-->] plan: {len (rows )} item(s)")
     for n ,r in enumerate (rows ,1 ):
-        act ="baixar"if r ["acao"]=="baixar"else f"pular ({r ['motivo']})"
+        act ="download"if r ["acao"]=="baixar"else f"skip ({r ['motivo']})"
         log (f"  {n :>3}  {r ['label'][:28 ]:<28} {r ['host']:<9} {r ['nome']}  → {act }")
 
 
@@ -169,12 +169,12 @@ def run (rows :list ,dl_id :str ,meta :dict ,share ,args )->int :
     for r in rows :
         if r ["acao"]=="pular":
             skipped +=1 
-            items [r ["nome"]].update (estado ="pulado",motivo =r ["motivo"])
+            items [r ["nome"]].update (status ="skipped",reason =r ["motivo"])
     for i ,r in enumerate (todo ,1 ):
         e =items [r ["nome"]]
         if r ["host"]in missing :
             failed +=1 
-            e .update (estado ="falha",motivo =missing [r ["host"]])
+            e .update (status ="failed",reason =missing [r ["host"]])
             log (f"[ERROR] {r ['nome']}: {missing [r ['host']]}")
             continue 
         if args .verbose :
@@ -186,12 +186,12 @@ def run (rows :list ,dl_id :str ,meta :dict ,share ,args )->int :
             if args .redo :
                 _drop_stale (indir ,r ["nome"],final )
             ok +=1 
-            e .update (estado ="ok",motivo ="",arquivo =os .path .basename (final ))
+            e .update (status ="ok",reason ="",file =os .path .basename (final ))
             log (f"[ OK] {os .path .basename (final )} ({os .path .getsize (final )/1024 /1024 :.1f} MB, {time .time ()-t0 :.0f}s)")
         except K .DownloadError as exc :
             failed +=1 
             why =K .redact (exc .reason ,K_secret ())
-            e .update (estado ="falha",motivo =why )
+            e .update (status ="failed",reason =why )
             log (f"[ERROR] {r ['nome']}: {why }")
         K .save_state (dl_id ,state )
         if i <len (todo ):
@@ -232,12 +232,12 @@ def main (argv =None )->int :
         elif args .source .lower ().startswith (("http://","https://")):
             if F .host_of (args .source )=="terabox":
                 if args .ids :
-                    log ("[WARN] --ids só vale para páginas do fórum; ignorado no TeraBox")
+                    log ("[WARN] --ids only applies to forum pages; ignored on TeraBox")
                 dl_id ,meta ,rows ,share =plan_terabox (args .source ,args )
             else :
                 dl_id ,meta ,rows =plan_page (_fetch_page (args .source ),args )
         else :
-            log (f"[ERROR] fonte não encontrada: {args .source }")
+            log (f"[ERROR] source not found: {args .source }")
             return 1 
     except Pergunta as q :
         log (f"QUESTION: {q }")
@@ -249,13 +249,13 @@ def main (argv =None )->int :
         log (f"[ERROR] {type (exc ).__name__ }: {K .redact (str (exc )[:200 ],K_secret ())}")
         return 1 
     if not rows :
-        log ("[ERROR] nenhum item para baixar na fonte")
+        log ("[ERROR] no items to download from source")
         return 1 
     print_table (rows )
     if args .dry_run :
         log (f"DOWNLOAD_ID={dl_id }")
-        log (f"DRY-RUN: baixar {sum (r ['acao']=='baixar'for r in rows )} · "
-        f"pular {sum (r ['acao']=='pular'for r in rows )}")
+        log (f"DRY-RUN: download {sum (r ['acao']=='baixar'for r in rows )} · "
+        f"skip {sum (r ['acao']=='pular'for r in rows )}")
         return 0 
     return run (rows ,dl_id ,meta ,share ,args )
 

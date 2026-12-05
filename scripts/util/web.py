@@ -208,11 +208,11 @@ def search (query :str ,limit :int =10 ,log_fn =None )->list [dict ]:
                 log (f"[WARN] {name } falhou: HTTP {exc .code }")
             continue 
         except (urllib .error .URLError ,OSError )as exc :
-            log (f"[WARN] {name } falhou: {type (exc ).__name__ }: {exc }")
+            log (f"[WARN] {name } failed: {type (exc ).__name__ }: {exc }")
             continue 
         hits =_parse_search_page (page ,name )
         if not hits :
-            log (f"[WARN] {name }: nenhum resultado aproveitável")
+            log (f"[WARN] {name }: no usable results")
             continue 
         log (f"[-->] {name }: {len (hits )} links, exibindo {min (limit ,len (hits ))}")
         return [

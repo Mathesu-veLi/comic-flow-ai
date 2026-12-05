@@ -71,10 +71,10 @@ def main ()->None :
         )
         print (res .stdout .strip ()or res .stderr .strip ())
         if res .returncode ==2 :
-            print ("AVISO: the vision model is disabled or does not accept images — "
+            print ("[WARN] the vision model is disabled or does not accept images — "
             "cover reading will be skipped (COVER_MODE=none).")
         elif res .returncode ==3 :
-            print ("AVISO: vision not cached for this model yet — the pipeline will "
+            print ("[WARN] vision not cached for this model yet — the pipeline will "
             "run the probe next session.")
         log .ok (f"vision_check finished (exit {res .returncode })",console =False )
 

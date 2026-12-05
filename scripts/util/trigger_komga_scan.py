@@ -35,15 +35,15 @@ def trigger_scan ()->bool :
                 print (f"OK: Komga scan triggered (HTTP {status })")
                 return True 
             log .warn (f"Komga returned HTTP {status }",console =False )
-            print (f"AVISO: Komga retornou HTTP {status }",file =sys .stderr )
+            print (f"[WARN] Komga returned HTTP {status }",file =sys .stderr )
             return False 
     except urllib .error .HTTPError as e :
         log .error (f"Komga HTTP {e .code }: {e .reason }",console =False )
-        print (f"ERRO: Komga HTTP {e .code }: {e .reason }",file =sys .stderr )
+        print (f"[ERROR] Komga HTTP {e .code }: {e .reason }",file =sys .stderr )
         return False 
     except urllib .error .URLError as e :
         log .error (f"cannot connect to Komga: {e .reason }",console =False )
-        print (f"ERRO: Não foi possível conectar ao Komga: {e .reason }",file =sys .stderr )
+        print (f"[ERROR] could not connect to Komga: {e .reason }",file =sys .stderr )
         return False 
     except Exception as e :
         log .error (str (e ),console =False )

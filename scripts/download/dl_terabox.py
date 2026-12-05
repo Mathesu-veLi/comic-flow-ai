@@ -115,10 +115,9 @@ def get_page_tokens (session ,surl :str )->dict :
         except ValueError :
             template ={}
     if not js_token :
-        raise DownloadError ("não consegui ler a página da share (jsToken ausente; link inválido?)")
+        raise DownloadError ("could not read the share page (jsToken missing; invalid link?)")
     if not template .get ("bdstoken"):
-        raise DownloadError ("bdstoken vazio — o cookie `ndus` expirou ou é inválido (faça login de novo "
-        "no TeraBox e atualize TERABOX_NDUS)",retry =False )
+        raise DownloadError ("bdstoken empty — the `ndus` cookie expired or is invalid (log in again on TeraBox and update TERABOX_NDUS)",retry =False )
     return {"js_token":js_token ,"pcftoken":template .get ("pcftoken",""),
     "bdstoken":template .get ("bdstoken",""),"dp_logid":_dp_logid ()}
 
@@ -156,7 +155,7 @@ def scan (share_info :dict ,tokens :dict ,surl :str ,dir_override :str ="",sessi
     else :
         entries ,root_dir =share_info .get ("list")or [],""
         if not entries :
-            raise DownloadError ("não consegui descobrir a pasta raiz da share — informe --dir <pasta>",retry =False )
+            raise DownloadError ("could not discover the share root folder — inform --dir <folder>",retry =False )
     from scripts .download .download_queue import EXTS 
     remotes ,skipped ,seen =[],[],set ()
     stack =[(e ,root_dir )for e in entries ]
@@ -171,7 +170,7 @@ def scan (share_info :dict ,tokens :dict ,surl :str ,dir_override :str ="",sessi
             continue 
         name =e .get ("server_filename","")or f"file_{e .get ('fs_id')}"
         if not name .lower ().endswith (EXTS ):
-            skipped .append ((name ,"formato não suportado"))
+            skipped .append ((name ,"format not supported"))
             continue 
         remotes .append (Remote (fs_id =str (e ["fs_id"]),name =name ,size =int (e .get ("size")or 0 ),
         subdir =os .path .basename (parent .rstrip ("/"))if parent !=root_dir else ""))
@@ -201,7 +200,7 @@ def open_file (url :str ,dir_override :str ="",session_factory =None )->Share :
     """Everything up to the file list. Raises DownloadError (retry=False when retrying is pointless)."""
     surl =extract_surl (url )
     if not surl :
-        raise DownloadError ("não consegui extrair o surl do link do TeraBox",retry =False )
+        raise DownloadError ("could not extract the surl from the TeraBox link",retry =False )
     if not ndus ():
         raise DownloadError (HINT_NDUS ,retry =False )
     factory =session_factory or _session 
@@ -226,7 +225,7 @@ def get_dlink (share :Share ,fs_id :str )->str :
         raise DownloadError (f"sharedownload errno={data .get ('errno')}")
     dlink =data ["list"][0 ].get ("dlink")
     if not dlink :
-        raise DownloadError ("sharedownload não devolveu dlink")
+        raise DownloadError ("sharedownload did not return dlink")
     return dlink 
 
 
@@ -264,7 +263,7 @@ def download_aria2 (dlink :str ,part :str ,label :str ="")->None :
             now =time .time ()
             if now -t0 >C .TERABOX_ARIA2_TIMEOUT :
                 proc .kill ()
-                raise DownloadError ("aria2c excedeu o tempo limite")
+                raise DownloadError ("aria2c exceeded time limit")
             if now -beat >=C .DOWNLOAD_HEARTBEAT :
                 beat =now 
                 size =os .path .getsize (part )if os .path .exists (part )else 0 
@@ -275,7 +274,7 @@ def download_aria2 (dlink :str ,part :str ,label :str ="")->None :
             proc .kill ()
     if proc .returncode !=0 :
         tail =re .sub (r"https?://\S+","<url>",redact (out .strip ().splitlines ()[-1 ]if out .strip ()else "",*secrets ))
-        raise DownloadError (f"aria2c falhou (código {proc .returncode }){': '+tail [:140 ]if tail else ''}")
+        raise DownloadError (f"aria2c failed (code {proc .returncode }){': '+tail [:140 ]if tail else ''}")
 
 
 def download (share :Share ,remote :Remote ,part :str ,label :str ="",verbose :bool =False )->None :

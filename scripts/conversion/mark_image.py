@@ -246,7 +246,7 @@ def cmd_montage (args ):
     labels =[l .strip ()for l in args .labels .split (",")if l .strip ()]
     cores =[c .strip ()for c in args .colors .split (",")if c .strip ()]
     if len (labels )!=len (images ):
-        raise RuntimeError (f"--labels ({len (labels )}) não bate com as imagens ({len (images )}).")
+        raise RuntimeError (f"--labels ({len (labels )}) does not match the images ({len (images )}).")
     if not cores :
         cores =list (COLORS )[:len (images )]
     if len (cores )<len (images ):

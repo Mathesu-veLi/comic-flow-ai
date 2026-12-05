@@ -68,7 +68,7 @@ def load(order_dir: str | None = None) -> dict:
     for alvo in raw.get("alvos", []):
         target_id = alvo.get("id", "")
         if target_id in data["alvos"]:
-            data["erros"].append(f"alvos.json: id duplicado '{target_id}'")
+            data["erros"].append(f"alvos.json: duplicate id '{target_id}'")
         data["alvos"][target_id] = alvo
     udir = os.path.join(base, "unidades")
     if os.path.isdir(udir):
@@ -81,7 +81,7 @@ def load(order_dir: str | None = None) -> dict:
                 unit_id = unit.get("id", "")
                 if unit_id in data["unidades"]:
                     data["erros"].append(
-                        f"unidades/{name}: id '{unit_id}' já existe em unidades/"
+                        f"unidades/{name}: id '{unit_id}' already exists in unidades/"
                         f"{data['unidades'][unit_id]['_arquivo']}.json")
                     continue
                 unit["_arquivo"] = group
@@ -252,7 +252,7 @@ def _validate_unit(unit_id: str, u: dict, data: dict, errors: list) -> None:
         if pre.get("tipo") not in RELATION_TYPES:
             errors.append(f"{onde}: type must be one of {sorted(RELATION_TYPES)}")
         if not str(pre.get("motivo", "")).strip():
-            errors.append(f"{onde}: 'motivo' obrigatório (auditoria, não é exibido)")
+            errors.append(f"{onde}: 'motivo' required (audit-only, not shown)")
 
 
 def validate(data: dict) -> tuple:

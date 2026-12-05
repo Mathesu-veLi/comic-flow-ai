@@ -242,12 +242,12 @@ def validate_cbz (cbz_path ,log ):
 
 
 def _rename_to_canonical (raw_file :str ,meta :dict ,log )->str :
-    """Renomeia o arquivo bruto para <Série> (<Ano>) #<N>.<ext> quando ainda não está nesse padrão.
+    """Renames the raw file to <Series> (<Year>) #<N>.<ext> when it does not already match.
 
-    O router decide a pasta com base em `parse_name(filename)`, que só reconhece
-    número de edição no formato `#N`. Renomear aqui garante que um item com
-    `series` preenchido seja encaminhado para `_crossovers/<série> (ano-)/`
-    em vez de cair em `_oneshots`.
+    The router decides the folder based on `parse_name(filename)`, which only recognizes
+    issue numbers in `#N` format. Renaming here ensures that an item with
+    `series` filled is routed to `_crossovers/<series> (year-)/`
+    instead of falling into `_oneshots`.
     """
     import os 
 
@@ -273,15 +273,15 @@ def _rename_to_canonical (raw_file :str ,meta :dict ,log )->str :
 
     dst =os .path .join (os .path .dirname (raw_file ),expected )
     if os .path .exists (dst ):
-        log .warn (f"Não foi possível renomear {name }: '{expected }' já existe no mesmo diretório")
+        log .warn (f"Could not rename {name }: '{expected }' already exists in the same directory")
         return raw_file 
 
     try :
         os .rename (raw_file ,dst )
-        log .ok (f"Renomeado: {name } -> {expected }")
+        log .ok (f"Renamed: {name } -> {expected }")
         return dst 
     except OSError as exc :
-        log .warn (f"Não foi possível renomear {name }: {exc }")
+        log .warn (f"Could not rename {name }: {exc }")
         return raw_file 
 
 

@@ -63,7 +63,7 @@ def _list_names (raw_file :str ):
             except Exception :
                 continue 
         if not count :
-            raise RuntimeError ("Não foi possível contar as páginas do PDF (pypdf ausente).")
+            raise RuntimeError ("could not count PDF pages (pypdf missing).")
         return [f"page_{i :04d}"for i in range (1 ,count +1 )]
     if _is_zip_file (raw_file ):
         with zipfile .ZipFile (raw_file )as zf :
@@ -71,7 +71,7 @@ def _list_names (raw_file :str ):
     result =subprocess .run (["unrar","lb",raw_file ],capture_output =True ,text =True )
     names =_image_files_sorted (result .stdout .splitlines ())
     if not names :
-        raise RuntimeError (f"Sem imagens no arquivo. {result .stderr .strip ()}")
+        raise RuntimeError (f"No images in the archive. {result .stderr .strip ()}")
     return names 
 
 
@@ -81,11 +81,11 @@ def _extract (raw_file :str ,name :str ,dest_dir :str )->str :
         try :
             from pdf2image import convert_from_path 
         except ImportError :
-            raise RuntimeError ("pdf2image ausente — ative o .venv e pip install -r requirements.txt")
+            raise RuntimeError ("pdf2image missing — activate the .venv and pip install -r requirements.txt")
         page_no =int (name .split ("_")[1 ])
         pages =convert_from_path (raw_file ,first_page =page_no ,last_page =page_no ,dpi =150 )
         if not pages :
-            raise RuntimeError (f"Página {page_no } do PDF não pôde ser renderizada.")
+            raise RuntimeError (f"PDF page {page_no } could not be rendered.")
         out =os .path .join (dest_dir ,f"page_{page_no :04d}.jpg")
         pages [0 ].save (out ,"JPEG")
         return out 
@@ -123,7 +123,7 @@ def extract_page (raw_file :str ,page ,out_dir :str )->str :
     log .step (f"extract_page: {os .path .basename (raw_file )} page={page }",console =False )
     names =_list_names (raw_file )
     if not names :
-        raise RuntimeError ("Sem imagens no arquivo.")
+        raise RuntimeError ("No images in the archive.")
     log .note (f"archive has {len (names )} page(s)")
 
     if page in ("last",-1 ):

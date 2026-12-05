@@ -239,11 +239,11 @@ def cmd_next (n :int ,retry :bool ,only_stems :set |None =None )->int :
     return 0 
 
 
-def cmd_error (name :str ,motivo :str )->int :
+def cmd_error (name :str ,reason :str )->int :
     errs =load_errors ()
     name =os .path .basename (name )
     cur =errs .get (name ,{"attempts":0 })
-    errs [name ]={"reason":motivo [:300 ],"attempts":cur .get ("attempts",0 )+1 ,
+    errs [name ]={"reason":reason [:300 ],"attempts":cur .get ("attempts",0 )+1 ,
     "when":time .strftime ("%Y-%m-%d %H:%M:%S")}
     save_errors (errs )
     t =errs [name ]["attempts"]
@@ -251,9 +251,9 @@ def cmd_error (name :str ,motivo :str )->int :
     return 0
 
 
-def record_timing (lote :str ,fase :str ,segundos :float ,extra :dict |None =None )->None :
-    rec ={"ts":time .strftime ("%Y-%m-%dT%H:%M:%S"),"lote":lote ,"fase":normalize_phase (fase ),
-    "s":round (float (segundos ),1 )}
+def record_timing (batch_id :str ,phase :str ,seconds :float ,extra :dict |None =None )->None :
+    rec ={"ts":time .strftime ("%Y-%m-%dT%H:%M:%S"),"batch_id":batch_id ,"phase":normalize_phase (phase ),
+    "s":round (float (seconds ),1 )}
     rec .update (extra or {})
     try :
         with open (timing_path (),"a",encoding ="utf-8")as fh :
@@ -276,13 +276,13 @@ def timing_records ()->list :
 def cmd_history ()->int :
     recs =timing_records ()
     if not recs :
-        print ("Sem histórico ainda (batches.jsonl vazio).")
+        print ("No history yet (batches.jsonl empty).")
         return 0 
     by ={}
     for r in recs :
-        by .setdefault (r ["fase"],[]).append (r ["s"])
-    lotes ={r ["lote"]for r in recs }
-    print (f"HISTÓRICO: {len (lotes )} lote(s), {len (recs )} medições")
+        by .setdefault (r ["phase"],[]).append (r ["s"])
+    lotes ={r ["batch_id"]for r in recs }
+    print (f"HISTORY: {len (lotes )} batch(es), {len (recs )} measurements")
     print (f"{'fase':<14}{'n':>4}{'mediana':>10}{'última':>9}{'máx':>8}")
     for fase ,vals in sorted (by .items ()):
         print (f"{fase :<14}{len (vals ):>4}{statistics .median (vals ):>9.0f}s{vals [-1 ]:>8.0f}s{max (vals ):>7.0f}s")
@@ -320,7 +320,7 @@ def main ()->None :
         log .step ("clearing queue errors",console =False )
         save_errors ({})
         log .ok ("queue errors cleared",console =False )
-        print ("erros limpos")
+        print ("errors cleared")
         rc =0 
     elif cmd =="time"and len (rest )==3 :
         log .step (f"recording timing: {rest [0 ]} {rest [1 ]} {rest [2 ]}s",console =False )

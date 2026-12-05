@@ -24,10 +24,10 @@ def cdn_link (url :str ,get =None ,verbose :bool =False )->str :
     if verbose :
         log (f"  [1] página: HTTP {r .status_code }, {len (r .text )} bytes")
     if r .status_code !=200 :
-        raise DownloadError (f"HTTP {r .status_code } na página do MediaFire")
+        raise DownloadError (f"HTTP {r .status_code } on MediaFire page")
     found =CDN_RE .findall (r .text )
     if not found :
-        raise DownloadError ("link do CDN não encontrado na página (arquivo removido?)")
+        raise DownloadError ("CDN link not found on page (file removed?)")
     return html .unescape (found [0 ])
 
 
@@ -35,7 +35,7 @@ def download (url :str ,part :str ,label :str ="",get =None ,verbose :bool =Fals
     get =get or cf_get 
     direct =cdn_link (url ,get ,verbose )
     if verbose :
-        log ("  [2] link do CDN obtido")
+        log ("  [2] CDN link obtained")
     size =stream_to_part (direct ,part ,get =get ,label =label ,verbose =verbose )
     if verbose :
         log (f"  [3] {size /1024 /1024 :.1f} MB recebidos")

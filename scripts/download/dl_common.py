@@ -49,7 +49,7 @@ def redact (text :str ,*secrets :str )->str :
     return re .sub (r"(ndus=)[^;\s'\"]+",r"\1***",text )
 
 
-def sanitize (name :str ,default :str ="arquivo")->str :
+def sanitize (name :str ,default :str ="file")->str :
     """Safe single path component: no separators, no `..`, no control characters."""
     name =re .sub (r"[\x00-\x1f\x7f]","",str (name ))
     name =name .replace ("/","-").replace ("\\","-")
@@ -88,13 +88,13 @@ def validate_part (path :str )->str :
     size =os .path .getsize (path )if os .path .exists (path )else 0 
     kind ,ext =sniff (path )
     if kind =="html":
-        raise DownloadError ("o servidor devolveu uma página HTML em vez do arquivo")
+        raise DownloadError ("server returned an HTML page instead of the file")
     if kind =="unsupported":
-        raise DownloadError (f"formato não suportado ({ext })",retry =False )
+        raise DownloadError (f"format not supported ({ext })",retry =False )
     if kind in ("empty","unknown"):
-        raise DownloadError ("arquivo vazio"if kind =="empty"else "formato não reconhecido")
+        raise DownloadError ("empty file"if kind =="empty"else "unrecognized format")
     if size <C .DOWNLOAD_MIN_BYTES :
-        raise DownloadError (f"arquivo pequeno demais ({size } bytes)")
+        raise DownloadError (f"file too small ({size } bytes)")
     return ext 
 
 
@@ -168,7 +168,7 @@ def pause_between_items ()->None :
 
 def with_retries (fn ,label :str ,verbose :bool =False ):
     """Run fn() up to DOWNLOAD_RETRIES times. Returns fn's result; raises the last DownloadError."""
-    last =DownloadError ("falha desconhecida")
+    last =DownloadError ("unknown failure")
     for attempt in range (1 ,C .DOWNLOAD_RETRIES +1 ):
         try :
             return fn ()
@@ -177,7 +177,7 @@ def with_retries (fn ,label :str ,verbose :bool =False ):
             if not exc .retry or attempt ==C .DOWNLOAD_RETRIES :
                 break 
             if verbose :
-                log (f"[WARN] {label }: tentativa {attempt }/{C .DOWNLOAD_RETRIES } falhou ({exc .reason })")
+                log (f"[WARN] {label }: attempt {attempt }/{C .DOWNLOAD_RETRIES } failed ({exc .reason })")
             time .sleep (C .DOWNLOAD_RETRY_SLEEP )
         except Exception as exc :
             last =DownloadError (f"{type (exc ).__name__ }: {str (exc )[:160 ]}")
@@ -213,7 +213,7 @@ def stream_to_part (url :str ,part :str ,get =None ,label :str ="",verbose :bool
     except DownloadError :
         raise 
     except Exception as exc :
-        raise DownloadError (f"transferência interrompida: {type (exc ).__name__ }")from exc 
+        raise DownloadError (f"transfer interrupted: {type (exc ).__name__ }")from exc 
     finally :
         close =getattr (r ,"close",None )
         if close :

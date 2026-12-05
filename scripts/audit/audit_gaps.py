@@ -6,13 +6,13 @@ Usage:
     python3 scripts/audit_gaps.py --ignore "Batman/Tim Drake/Robin (1993-2009)" 29-31,34
 
 Sections:
-  LACUNAS   numbered runs with holes (series with >= --min numbered issues). Collections
-            are partial on purpose, so holes you accept are recorded with --ignore
-            (stored in <DATA_DIR>/ignored_gaps.json; lacunas_ignoradas.json is still read
-            until the English file exists) and stop being reported.
+  GAPS   numbered runs with holes (series with >= --min numbered issues). Collections
+         are partial on purpose, so holes you accept are recorded with --ignore
+         (stored in <DATA_DIR>/ignored_gaps.json; ignored_gaps.json is still read
+         until the English file exists) and stop being reported.
   PADDING   issue numbers whose digit width differs inside one series (the validator
             requires 3 digits: '#007').
-  ESTRANHOS numbers that look wrong (>= 10000), series folders without series.json,
+  STRANGE   numbers that look wrong (>= 10000), series folders without series.json,
             stray non-cbz files.
 
 Exit: 0 always, unless --strict (then 1 when anything non-ignored is reported).
@@ -112,17 +112,17 @@ def analyse (root :str ,min_run :int =5 ,ignored :dict |None =None )->dict :
 
 def report (res :dict )->int :
     n =0 
-    print (f"== LACUNAS ({len (res ['gaps'])} séries; {res ['hidden']} ausências já ignoradas) ==")
+    print (f"== GAPS ({len (res ['gaps'])} series; {res ['hidden']} absences already ignored) ==")
     for rel ,a ,b ,have ,miss in res ["gaps"]:
         n +=1 
-        print (f"  {rel }\n      #{a }-#{b }: tem {have }, faltam {len (miss )}: {bib .compress (miss )}")
+        print (f"  {rel }\n      #{a }-#{b }: has {have }, missing {len (miss )}: {bib .compress (miss )}")
     print (f"\n== MIXED padding in same series — validator requires 3 digits ({len (res ['mixed'])}) ==")
     for rel ,w in res ["mixed"]:
         n +=1 
         print (f"  {rel }: "+", ".join (f"{k } digits × {v }"for k ,v in w .items ()))
     print (f"\n== UNIFORM padding with ≠3 digits ({len (res ['narrow'])}) — legacy or your decision ==")
     for rel ,w ,c in res ["narrow"]:
-        print (f"  {rel }: {c } file(s) com {w } digit(s)")
+        print (f"  {rel }: {c } file(s) with {w } digit(s)")
     print ("\n== STRANGE ==")
     for rel ,f in res ["odd"]:
         n +=1 
@@ -132,8 +132,8 @@ def report (res :dict )->int :
         print (f"  without series.json: {rel }")
     for rel ,files in res ["stray"]:
         n +=1 
-        print (f"  files outside pattern em {rel }: {', '.join (files [:4 ])}")
-    print (f"\nTOTAL items to review (exceto uniform padding): {n }")
+        print (f"  files outside pattern in {rel }: {', '.join (files [:4 ])}")
+    print (f"\nTOTAL items to review (except uniform padding): {n }")
     return n 
 
 

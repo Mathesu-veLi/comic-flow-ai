@@ -153,7 +153,7 @@ def parse_page (text :str ,serie :str ="",volume :str ="")->Fonte :
         url =htmllib .unescape (href .group (1 )).strip ()
         host =host_of (url )
         if host is None :
-            fonte .ignorados .append ((label ,url ,"host não suportado"))
+            fonte .ignorados .append ((label ,url ,"host not supported"))
             continue 
         kind ,number =parse_label (label )
         stem =build_stem (fonte .series or "?",fonte .volume ,label ,kind ,number )

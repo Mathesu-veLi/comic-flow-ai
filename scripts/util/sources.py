@@ -401,7 +401,7 @@ def _parse_gq_editions (html :str ,base_url :str =GQ_BASE +"/")->list [dict ]:
         except ValueError :
             editions_count =0 
         notes =[]
-        if licensor and licensor .lower ()not in ("sem licenciador","nenhum"):
+        if licensor and licensor .lower ()not in ("without licensor","none"):
             notes .append (f"Licenciador: {licensor }")
         if editions_count :
             notes .append (f"{editions_count } edições")

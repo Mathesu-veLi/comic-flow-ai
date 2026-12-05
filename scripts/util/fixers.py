@@ -165,18 +165,18 @@ DOWNLOAD_ERROR_RE =re .compile (r"^\[ERROR\]\s*(?P<file>.*?):\s*(?P<reason>.*)$"
 
 
 DOWNLOAD_RULES =[
-(r"formato não suportado","report — convert the archive by hand",False ),
-(r"página HTML|arquivo pequeno demais|arquivo vazio|"
-r"HTTP 403|HTTP 429|HTTP 5xx|sharedownload errno|aria2c falhou|"
-r"megadl falhou","retry",True ),
-(r"link do CDN não encontrado|link de download não encontrado|"
-r"link do Mega inválido|pasta do Mega não suportada|jsToken ausente",
+(r"format not supported","report — convert the archive by hand",False ),
+(r"HTML page|file too small|empty file|"
+r"HTTP 403|HTTP 429|HTTP 5xx|sharedownload errno|aria2c failed|"
+r"megadl failed","retry",True ),
+(r"CDN link not found|download link not found|"
+r"invalid Mega link|Mega folder not supported|jsToken missing",
 "dead link — report to the user",False ),
-(r"TERABOX_NDUS vazio|bdstoken vazio","config — set TERABOX_NDUS in config.py",False ),
-(r"megadl não encontrado","install — sudo pacman -S megatools",False ),
-(r"aria2c não encontrado","install — sudo pacman -S aria2",False ),
+(r"TERABOX_NDUS empty|bdstoken empty","config — set TERABOX_NDUS in config.py",False ),
+(r"megadl not found","install — sudo pacman -S megatools",False ),
+(r"aria2c not found","install — sudo pacman -S aria2",False ),
 (r"curl_cffi|ModuleNotFoundError","install — pip install -r requirements.txt",False ),
-(r"pouco espaço livre","stop — free disk space",False ),
+(r"low free space","stop — free disk space",False ),
 ]
 
 
