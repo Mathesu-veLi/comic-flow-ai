@@ -171,3 +171,12 @@ def supported_languages ()->tuple :
         seen .add (tag .casefold ())
         tags .append (tag )
     return tuple (tags )
+
+
+def reading_order_enabled ()->bool :
+    """Whether the pipeline creates the reading-order guide after conversion.
+
+    Defaults to True when the key is absent from config.py. Can be overridden
+    per-run with the --order / --no-order CLI flags.
+    """
+    return bool (getattr (_cfg (),"READING_ORDER_ENABLED",True ))

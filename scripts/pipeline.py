@@ -11,7 +11,11 @@ Usage:
     python3 scripts/pipeline.py status
     python3 scripts/pipeline.py process [--source URL] [--max-batches N]
                                         [--jobs 3] [--no-vision] [--no-komga]
-                                        [--order] [--wiki-prefix P] [--dry-run]
+                                        [--order | --no-order] [--wiki-prefix P] [--dry-run]
+
+The reading-order guide after conversion is controlled by READING_ORDER_ENABLED
+in config.py (default True) and can be overridden per-run with --order or
+--no-order.
 
 Exit codes: 0 finished · 1 setup error · 2 finished with items needing attention.
 """
@@ -34,6 +38,7 @@ if ROOT not in sys.path:
 
 from scripts.cli.progress import log
 from scripts.util.logger import note as log_note
+from scripts.util.config_compat import reading_order_enabled
 from scripts.research.research_issue import _suggest_name
 
 MAX_BATCH = 10
@@ -604,7 +609,7 @@ class Pipeline:
             if code != 0:
                 self.needs_attention.append("komga: scan failed")
 
-        if self.converted and self.args.order:
+        if self.converted:
             self.order_step()
 
         code, out = self.cli("audit_gaps.sh", timeout=900)
@@ -615,11 +620,30 @@ class Pipeline:
             log(line)
 
     def order_step(self) -> None:
-        log("\n=== Reading order (optional) ===")
-        answer = input("Add new comics to a reading order? [y/N] ").strip()
-        if answer.lower() not in ("s", "sim", "y", "yes"):
-            log("[-->] reading-order step skipped")
+        """Add converted comics to the reading order.
+
+        Controlled by READING_ORDER_ENABLED in config.py (default True) and
+        overridden per-run by --order / --no-order. When enabled, runs
+        `order.sh new <converted files> --json` automatically. When disabled,
+        skips without asking.
+        """
+        # Explicit CLI flags win over config:
+        #   --order      -> enable  (even if config says False)
+        #   --no-order   -> disable (even if config says True)
+        if self.args.no_order:
+            enabled = False
+        elif self.args.order:
+            enabled = True
+        else:
+            enabled = reading_order_enabled()
+
+        if not enabled:
+            log("[-->] reading-order step disabled (READING_ORDER_ENABLED=False or --no-order)")
             return
+        if not self.converted:
+            log("[-->] nothing converted — skipping reading order")
+            return
+        log("\n=== Reading order ===")
         code, out = self.cli("order.sh", "new", *self.converted, "--json", timeout=600)
         log(out.strip())
         if code != 0:
@@ -653,8 +677,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--no-vision", action="store_true")
     parser.add_argument("--no-komga", action="store_true")
-    parser.add_argument("--order", action="store_true",
-                        help="ask about the reading order after converting")
+    parser.add_argument("--order", action="store_true", default=None,
+                        help="enable the reading-order guide after converting (overrides config)")
+    parser.add_argument("--no-order", action="store_true", default=False,
+                        help="disable the reading-order guide after converting (overrides config)")
     parser.add_argument("--wiki-prefix", default="",
                         help="Fandom page prefix, e.g. Batman_Vol_1_")
     parser.add_argument("--no-wiki-fix", action="store_true",

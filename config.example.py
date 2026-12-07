@@ -34,3 +34,8 @@ KOMGA_LIBRARY_ID = ""
 # Browser: log in to TeraBox -> DevTools -> Application -> Cookies -> copy `ndus`.
 # The environment variable NDUS is the fallback when this is empty. Never commit it.
 TERABOX_NDUS = ""
+
+# When True (default), the pipeline offers to add converted comics to the
+# reading order after conversion. Set to False to skip the reading-order
+# guide creation entirely. Can be overridden per-run with --order/--no-order.
+READING_ORDER_ENABLED = True
