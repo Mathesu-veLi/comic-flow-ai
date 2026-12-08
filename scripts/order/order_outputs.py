@@ -2,8 +2,8 @@
 
 text / checklist (.md) / ComicRack .cbl / one self-contained HTML page (`index.html`).
 All views are spoiler-free by default: they show titles and the *kind* of relation
-(`continuação`, `gatilho`…); the free-text `motivo` only appears with `motivos=True`.
-Pure string builders except `gerar_tudo`, which writes under a single output directory.
+(`continuation`, `trigger`…); the free-text `reason` only appears with `reasons=True`.
+Pure string builders except `generate_all`, which writes under a single output directory.
 """
 
 import json 
@@ -12,178 +12,178 @@ from xml .sax .saxutils import quoteattr
 
 from scripts .routing .order_graph import RELATION_TYPES 
 
-STATUS_LABEL ={"tem":"HAS","parcial":"PARTIAL","falta":"MISSING"}
+STATUS_LABEL ={"has":"HAS","partial":"PARTIAL","missing":"MISSING"}
 
 
-def _missing (ln :dict ,limite :int =3 )->str :
-    f =ln ["faltam"]
-    if not f or ln ["estado"]=="tem":
+def _missing (line :dict ,limit :int =3 )->str :
+    missing =line ["missing"]
+    if not missing or line ["state"]=="has":
         return ""
-    mostra =", ".join (f [:limite ])+(f" … (+{len (f )-limite })"if len (f )>limite else "")
-    return f"faltam: {mostra }"
+    show =", ".join (missing [:limit ])+(f" … (+{len (missing )-limit })"if len (missing )>limit else "")
+    return f"missing: {show }"
 
 
-def group (linhas :list )->list :
-    """[('linha', row) | ('grupo', raiz_id, raiz_titulo, [rows])] — contiguous prerequisites of one unit."""
-    blocos ,atual =[],None 
-    for ln in linhas :
-        if ln ["papel"]!="trilha"and ln ["raiz"]:
-            if atual is None or atual [1 ]!=ln ["raiz"]:
-                atual =["grupo",ln ["raiz"],ln ["raiz_titulo"],[]]
-                blocos .append (atual )
-            atual [3 ].append (ln )
+def group (lines :list )->list :
+    """[('line', row) | ('group', root_id, root_title, [rows])] — contiguous prerequisites of one unit."""
+    blocks ,current =[],None 
+    for line in lines :
+        if line ["role"]!="track"and line ["root"]:
+            if current is None or current [1 ]!=line ["root"]:
+                current =["group",line ["root"],line ["root_title"],[]]
+                blocks .append (current )
+            current [3 ].append (line )
         else :
-            atual =None 
-            blocos .append (("linha",ln ))
-    return blocos 
+            current =None 
+            blocks .append (("line",line ))
+    return blocks 
 
 
-def _group_header (raiz_titulo :str ,rows :list )->str :
-    trilhas =sorted ({r ["trilha_nome"]for r in rows })
-    falta =sum (1 for r in rows if r ["estado"]!="tem")
-    estado =f"{falta } incompleto(s)"if falta else "tudo na biblioteca"
-    return f"↪ antes de «{raiz_titulo }»: {len (rows )} de outra(s) trilha(s) — {', '.join (trilhas )} ({estado })"
+def _group_header (root_title :str ,rows :list )->str :
+    tracks =sorted ({r ["track_name"]for r in rows })
+    n_missing =sum (1 for r in rows if r ["state"]!="has")
+    state =f"{n_missing } incomplete(s)"if n_missing else "all in library"
+    return f"↪ before «{root_title }»: {len (rows )} from other track(s) — {', '.join (tracks )} ({state })"
 
 
 def _via_label (via :dict |None )->str :
     if not via :
         return ""
-    opc =" (opcional)"if via ["opcional"]else ""
-    return f"{via ['trilha_nome']} até «{via ['ate_titulo']}» — {via ['rotulo']}{opc }"
+    opt =" (optional)"if via ["optional"]else ""
+    return f"{via ['track_name']} until «{via ['until_title']}» — {via ['label']}{opt }"
 
 
-def render_text (consulta :dict ,motivos :bool =False )->str :
-    alvo ,r =consulta ["alvo"],consulta ["resumo"]
-    modo ="completa (pré-requisitos expandidos)"if consulta ["completa"]else "só a trilha"
-    out =[f"Para começar: {alvo ['nome']}  [{alvo ['tipo']}] — {modo }",
-    f"{r ['total']} unidades ({r ['externas']} de outras trilhas) · "
-    f"TEM {r ['tem']} · PARCIAL {r ['parcial']} · FALTA {r ['falta']}",""]
+def render_text (query :dict ,reasons :bool =False )->str :
+    target ,summary =query ["target"],query ["summary"]
+    mode ="complete (prerequisites expanded)"if query ["complete"]else "track only"
+    out =[f"To start: {target ['name']}  [{target ['type']}] — {mode }",
+    f"{summary ['total']} units ({summary ['external']} from other tracks) · "
+    f"HAVE {summary ['has']} · PARTIAL {summary ['partial']} · MISSING {summary ['missing']}",""]
     n =0 
-    for bloco in group (consulta ["linhas"]):
-        rows =[bloco [1 ]]if bloco [0 ]=="linha"else bloco [3 ]
-        if bloco [0 ]=="grupo":
-            out .append (f"     {_group_header (bloco [2 ],rows )}")
-        for ln in rows :
+    for block in group (query ["lines"]):
+        rows =[block [1 ]]if block [0 ]=="line"else block [3 ]
+        if block [0 ]=="group":
+            out .append (f"     {_group_header (block [2 ],rows )}")
+        for line in rows :
             n +=1 
-            marca ="*"if ln ["status"]=="proposto"else " "
-            tag =f" [{ln ['trilha_nome']}]"if ln ["papel"]!="trilha"else ""
-            alt =f"  (edição: {ln ['edicao']})"if ln ["edicao"]!="principal"else ""
-            out .append (f"{n :>3}. {STATUS_LABEL [ln ['estado']]:<7}{marca }{tag } {ln ['titulo']}{alt }  [{ln ['id']}]")
-            if ln ["via"]and ln is rows [0 ]:
-                out .append (f"       exigido por: {_via_label (ln ['via'])}")
-            if motivos and ln ["motivo"]:
-                out .append (f"       motivo (spoiler): {ln ['motivo']}")
-            if _missing (ln ):
-                out .append (f"       {_missing (ln )}")
+            mark ="*"if line ["status"]=="proposed"else " "
+            tag =f" [{line ['track_name']}]"if line ["role"]!="track"else ""
+            alt =f"  (edition: {line ['edition']})"if line ["edition"]!="main"else ""
+            out .append (f"{n :>3}. {STATUS_LABEL [line ['state']]:<7}{mark }{tag } {line ['title']}{alt }  [{line ['id']}]")
+            if line ["via"]and line is rows [0 ]:
+                out .append (f"       required by: {_via_label (line ['via'])}")
+            if reasons and line ["reason"]:
+                out .append (f"       reason (spoiler): {line ['reason']}")
+            if _missing (line ):
+                out .append (f"       {_missing (line )}")
     out .append ("")
-    prox =next ((ln for ln in consulta ["linhas"]if ln ["estado"]!="tem"),None )
-    out .append (f"Primeiro a baixar: {prox ['titulo']} [{prox ['id']}]"if prox else "Nada falta: tudo na biblioteca.")
-    if any (ln ["status"]=="proposto"for ln in consulta ["linhas"]):
-        out .append ("* = proposto (ainda não aprovado por você)")
+    nxt =next ((line for line in query ["lines"]if line ["state"]!="has"),None )
+    out .append (f"First to download: {nxt ['title']} [{nxt ['id']}]"if nxt else "Nothing missing: everything in library.")
+    if any (line ["status"]=="proposed"for line in query ["lines"]):
+        out .append ("* = proposed (not yet approved by you)")
     return "\n".join (out )
 
 
-def render_download (consulta :dict )->str :
-    out =[f"Para baixar ({consulta ['alvo']['nome']}), na ordem de leitura:"]
+def render_download (query :dict )->str :
+    out =[f"To download ({query ['target']['name']}), in reading order:"]
     n =0 
-    for ln in consulta ["linhas"]:
-        if ln ["estado"]=="tem":
+    for line in query ["lines"]:
+        if line ["state"]=="has":
             continue 
         n +=1 
-        tag =f" [{ln ['trilha_nome']}]"if ln ["papel"]!="trilha"else ""
-        out .append (f"{n :>3}.{tag } {ln ['titulo']} [{ln ['id']}]")
-        for rot in ln ["faltam"]:
+        tag =f" [{line ['track_name']}]"if line ["role"]!="track"else ""
+        out .append (f"{n :>3}.{tag } {line ['title']} [{line ['id']}]")
+        for rot in line ["missing"]:
             out .append (f"       - {rot }")
     if n ==0 :
-        out .append ("Nada falta.")
+        out .append ("Nothing missing.")
     return "\n".join (out )
 
 
-def render_checklist_md (consulta :dict ,motivos :bool =False )->str :
-    alvo ,r =consulta ["alvo"],consulta ["resumo"]
-    out =[f"# {alvo ['nome']} — ordem de leitura","",
-    f"_Generated by `reading_order.py` — do not edit by hand._ {r ['total']} units ({r ['externas']} from other tracks): "
-    f"{r ['tem']} na biblioteca, {r ['parcial']} parciais, {r ['falta']} faltando. "
-    "Sem spoilers: só títulos e o tipo da relação.",""]
+def render_checklist_md (query :dict ,reasons :bool =False )->str :
+    target ,summary =query ["target"],query ["summary"]
+    out =[f"# {target ['name']} — reading order","",
+    f"_Generated by `reading_order.py` — do not edit by hand._ {summary ['total']} units ({summary ['external']} from other tracks): "
+    f"{summary ['has']} in library, {summary ['partial']} partials, {summary ['missing']} missing. "
+    "Spoiler-free: titles and relation type only.",""]
     n =0 
-    for bloco in group (consulta ["linhas"]):
-        rows =[bloco [1 ]]if bloco [0 ]=="linha"else bloco [3 ]
-        if bloco [0 ]=="grupo":
-            out +=["",f"> **{_group_header (bloco [2 ],rows )}**",""]
-        for ln in rows :
+    for block in group (query ["lines"]):
+        rows =[block [1 ]]if block [0 ]=="line"else block [3 ]
+        if block [0 ]=="group":
+            out +=["",f"> **{_group_header (block [2 ],rows )}**",""]
+        for line in rows :
             n +=1 
-            box ="x"if ln ["estado"]=="tem"else " "
+            box ="x"if line ["state"]=="has"else " "
             extra =[]
-            if ln ["papel"]!="trilha":
-                extra .append (ln ["trilha_nome"])
-            if ln ["status"]=="proposto":
-                extra .append ("proposto")
-            if ln ["edicao"]!="principal":
-                extra .append (f"edição: {ln ['edicao']}")
-            sufixo =f" _({', '.join (extra )})_"if extra else ""
-            out .append (f"{n }. [{box }] **{ln ['titulo']}**{sufixo } — `{ln ['id']}`")
-            if ln ["via"]and ln is rows [0 ]:
-                out .append (f"   - exigido por: {_via_label (ln ['via'])}")
-            if motivos and ln ["motivo"]:
-                out .append (f"   - motivo (spoiler): {ln ['motivo']}")
-            if _missing (ln ):
-                out .append (f"   - {_missing (ln )}")
-        if bloco [0 ]=="grupo":
+            if line ["role"]!="track":
+                extra .append (line ["track_name"])
+            if line ["status"]=="proposed":
+                extra .append ("proposed")
+            if line ["edition"]!="main":
+                extra .append (f"edition: {line ['edition']}")
+            suffix =f" _({', '.join (extra )})_"if extra else ""
+            out .append (f"{n }. [{box }] **{line ['title']}**{suffix } — `{line ['id']}`")
+            if line ["via"]and line is rows [0 ]:
+                out .append (f"   - required by: {_via_label (line ['via'])}")
+            if reasons and line ["reason"]:
+                out .append (f"   - reason (spoiler): {line ['reason']}")
+            if _missing (line ):
+                out .append (f"   - {_missing (line )}")
+        if block [0 ]=="group":
             out .append ("")
     return "\n".join (out )+"\n"
 
 
-def render_cbl (consulta :dict )->str :
+def render_cbl (query :dict )->str :
     """ComicRack reading list (best effort; Komga matches by Series/Number/Volume/Year). Each book once."""
-    livros ,vistos =[],set ()
-    for ln in consulta ["linhas"]:
-        for it in ln ["itens"]:
-            if it ["tipo"]=="issue":
-                num =f"Annual {it ['numero']}"if it ["anual"]else it ["numero"]
-                chave =(it ["serie"],num ,it .get ("volume"))
+    books ,seen =[],set ()
+    for line in query ["lines"]:
+        for it in line ["items"]:
+            if it ["type"]=="issue":
+                num =f"Annual {it ['number']}"if it ["annual"]else it ["number"]
+                key =(it ["series"],num ,it .get ("volume"))
                 attrs =f"Series={quoteattr (it ['serie'])} Number={quoteattr (num )}"
                 if it .get ("volume"):
                     attrs +=f" Volume={quoteattr (str (it ['volume']))}"
             else :
-                chave =(it ["obra"],"1",it .get ("ano"))
-                attrs =f"Series={quoteattr (it ['obra'])} Number=\"1\""
-                if it .get ("ano"):
-                    attrs +=f" Year={quoteattr (str (it ['ano']))}"
-            if chave in vistos :
+                key =(it ["work"],"1",it .get ("year"))
+                attrs =f"Series={quoteattr (it ['work'])} Number=\"1\""
+                if it .get ("year"):
+                    attrs +=f" Year={quoteattr (str (it ['year']))}"
+            if key in seen :
                 continue 
-            vistos .add (chave )
-            livros .append (f"    <Book {attrs } />")
+            seen .add (key )
+            books .append (f"    <Book {attrs } />")
     return ('<?xml version="1.0" encoding="utf-8"?>\n<ReadingList>\n'
-    f"  <n>Ordem · {consulta ['alvo']['nome']}</n>\n  <Books>\n"
-    +"\n".join (livros )+"\n  </Books>\n  <Matchers />\n</ReadingList>\n")
+    f"  <n>Order · {query ['target']['name']}</n>\n  <Books>\n"
+    +"\n".join (books )+"\n  </Books>\n  <Matchers />\n</ReadingList>\n")
 
 
-def _html_line (ln :dict )->dict :
-    via =ln ["via"]
-    return {"id":ln ["id"],"t":ln ["titulo"],"e":ln ["estado"],"f":ln ["faltam"],"n":len (ln ["itens"]),
-    "ed":ln ["edicao"],"s":ln ["status"],"tr":ln ["trilha_id"],"trn":ln ["trilha_nome"],
-    "p":ln ["papel"]!="trilha","r":ln ["raiz"],"rt":ln ["raiz_titulo"],"m":ln ["motivo"],
-    "v":{"tr":via ["trilha_id"],"trn":via ["trilha_nome"],"ate":via ["ate_id"],
-    "att":via ["ate_titulo"],"rot":via ["rotulo"],"opc":via ["opcional"]}if via else None }
+def _html_line (line :dict )->dict :
+    via =line ["via"]
+    return {"id":line ["id"],"t":line ["title"],"e":line ["state"],"f":line ["missing"],"n":len (line ["items"]),
+    "ed":line ["edition"],"s":line ["status"],"tr":line ["track_id"],"trn":line ["track_name"],
+    "p":line ["role"]!="track","r":line ["root"],"rt":line ["root_title"],"m":line ["reason"],
+    "v":{"tr":via ["track_id"],"trn":via ["track_name"],"until":via ["until_id"],
+    "att":via ["until_title"],"rot":via ["label"],"opt":via ["optional"]}if via else None }
 
 
-def payload_html (itens :list )->dict :
-    """itens = [(completa_consulta, solo_consulta)] per target."""
-    alvos =[]
-    for comp ,solo in itens :
-        a =comp ["alvo"]
-        alvos .append ({"id":comp ["alvo_id"],"nome":a ["nome"],"tipo":a ["tipo"],"completa":bool (a .get ("completa")),
-        "rc":comp ["resumo"],"rs":solo ["resumo"],
-        "lc":[_html_line (x )for x in comp ["linhas"]],
-        "ls":[_html_line (x )for x in solo ["linhas"]]})
-    return {"alvos":alvos ,"tipos":RELATION_TYPES }
+def payload_html (pairs :list )->dict :
+    """pairs = [(complete_query, solo_query)] per target."""
+    targets =[]
+    for comp ,solo in pairs :
+        t =comp ["target"]
+        targets .append ({"id":comp ["target_id"],"name":t ["name"],"type":t ["type"],"complete":bool (t .get ("complete")),
+        "rc":comp ["summary"],"rs":solo ["summary"],
+        "lc":[_html_line (x )for x in comp ["lines"]],
+        "ls":[_html_line (x )for x in solo ["lines"]]})
+    return {"targets":targets ,"types":RELATION_TYPES }
 
 
 HTML =r"""<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ordens de leitura</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading orders</title>
 <style>
-:root{--bg:#fff;--fg:#1d2330;--mut:#6b7280;--bd:#e3e6ec;--card:#f6f7fa;--tem:#2e7d32;--par:#f9a825;--fal:#c62828;--ac:#2563eb}
+:root{--bg:#fff;--fg:#1d2330;--mut:#6b7280;--bd:#e3e6ec;--card:#f6f7fa;--has:#2e7d32;--par:#f9a825;--mis:#c62828;--ac:#2563eb}
 @media (prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#e6e9f0;--mut:#9aa3b2;--bd:#2a3040;--card:#1a1f2b;--ac:#7aa2ff}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
 header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--bd);padding:.7rem 1rem;z-index:2}
@@ -192,74 +192,74 @@ h1{font-size:1.25rem;margin:.2rem 0}.mut{color:var(--mut);font-size:.85rem}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.8rem}
 .card{display:block;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:.8rem;color:inherit;text-decoration:none}
 .card:hover{border-color:var(--ac)}.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--bd);margin:.5rem 0}
-.bar i{display:block}.b-tem{background:var(--tem)}.b-par{background:var(--par)}.b-fal{background:var(--fal)}
+.bar i{display:block}.b-has{background:var(--has)}.b-par{background:var(--par)}.b-mis{background:var(--mis)}
 .tools{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;margin:.6rem 0}
 .tools label{font-size:.85rem;cursor:pointer}button,select{font:inherit;padding:.25rem .6rem;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:6px;cursor:pointer}
 ol{list-style:none;margin:0;padding:0 0 0 1.4rem;border-left:3px solid var(--bd)}
 li.row{position:relative;padding:.35rem 0 .35rem .6rem}li.row:before{content:"";position:absolute;left:-1.78rem;top:.75rem;width:12px;height:12px;border-radius:50%;background:var(--c);border:2px solid var(--bg)}
-li.tem{--c:var(--tem)}li.parcial{--c:var(--par)}li.falta{--c:var(--fal)}li.dim{opacity:.35}
+li.has{--c:var(--has)}li.partial{--c:var(--par)}li.missing{--c:var(--mis)}li.dim{opacity:.35}
 .n{color:var(--mut);font-size:.8rem;margin-right:.4rem}.tag{font-size:.72rem;border:1px solid var(--bd);border-radius:999px;padding:0 .45rem;margin-left:.3rem;color:var(--mut)}
-.falta-l{font-size:.82rem;color:var(--fal)}details.grp{margin:.5rem 0 .5rem -.2rem;border:1px solid var(--bd);border-left:4px solid var(--gc);border-radius:8px;background:var(--card);padding:.2rem .6rem}
+.missing-l{font-size:.82rem;color:var(--mis)}details.grp{margin:.5rem 0 .5rem -.2rem;border:1px solid var(--bd);border-left:4px solid var(--gc);border-radius:8px;background:var(--card);padding:.2rem .6rem}
 details.grp>summary{cursor:pointer;padding:.3rem 0;font-size:.9rem}details.grp ol{margin:.3rem 0}
 .marker{background:var(--ac);color:#fff;border-radius:6px;padding:.1rem .5rem;font-size:.78rem;margin-left:.4rem}
 pre{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:.7rem;overflow:auto;font-size:.82rem}
 .sp{color:var(--mut);font-size:.8rem;font-style:italic;display:block}
 </style></head><body>
-<header><a href="#/">← Ordens de leitura</a> <span class="mut" id="sub"></span></header>
+<header><a href="#/">← Reading orders</a> <span class="mut" id="sub"></span></header>
 <main id="app"></main>
 <script>
 const D=/*DADOS*/null;
 const $=s=>document.querySelector(s);const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cor=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 55% 50%)`};
-const S={pre:'rec',falta:false,mot:false,solo:false,dl:false};
-function barra(r){const t=r.total||1;return`<div class="bar"><i class="b-tem" style="width:${100*r.tem/t}%"></i><i class="b-par" style="width:${100*r.parcial/t}%"></i><i class="b-fal" style="width:${100*r.falta/t}%"></i></div>`}
-function home(){$('#sub').textContent='';$('#app').innerHTML=`<h1>Ordens de leitura</h1><p class="mut">Sem spoilers: só títulos e o tipo da relação. Clique em uma trilha.</p><div class="cards">`+D.alvos.map(a=>`<a class="card" href="#/t/${a.id}"><b>${esc(a.nome)}</b><div class="mut">${a.tipo}${a.completa?'':' · trilha ainda não marcada como completa'}</div>${barra(a.rs)}<div class="mut">${a.rs.total} unidades · ${a.rs.tem} tem · ${a.rs.parcial} parcial · ${a.rs.falta} falta${a.rc.externas?`<br>+${a.rc.externas} pré-requisito(s) de outras trilhas`:''}</div></a>`).join('')+'</div>'}
-function linha(l,i,ate,passou){const cls=`row ${l.e}${passou?' dim':''}`;const tags=[];if(l.s==='proposto')tags.push('proposto');if(l.ed!=='principal')tags.push('edição: '+esc(l.ed));if(l.p&&!l.v)tags.push(esc(l.trn));
-const f=l.f.length&&l.e!=='tem'?`<details><summary class="falta-l">faltam ${l.f.length}</summary><div class="falta-l">${l.f.map(esc).join('<br>')}</div></details>`:'';
-return`<li class="${cls}" id="u-${l.id}"><span class="n">${i}</span>${esc(l.t)}${tags.map(t=>`<span class="tag">${t}</span>`).join('')}${ate===l.id?'<span class="marker">você precisa chegar até aqui</span>':''}${S.mot&&l.m?`<span class="sp">motivo (spoiler): ${esc(l.m)}</span>`:''}${f}</li>`}
-function trilha(id,ate){const a=D.alvos.find(x=>x.id===id);if(!a){home();return}
-let L=(S.pre==='ocultar'||S.solo)?a.ls:a.lc;if(S.falta)L=L.filter(l=>l.e!=='tem');
-$('#sub').textContent='/ '+a.nome;
-const r=S.solo||S.pre==='ocultar'?a.rs:a.rc;let h=`<h1>${esc(a.nome)}</h1>${barra(r)}<div class="mut">${r.total} unidades · ${r.tem} tem · ${r.parcial} parcial · ${r.falta} falta${a.completa?'':' · trilha ainda não marcada como completa'}</div>
-<div class="tools"><label>Pré-requisitos de outras trilhas: <select id="pre"><option value="rec">recolhidos</option><option value="exp">expandidos</option><option value="ocultar">ocultos</option></select></label>
-<label><input type="checkbox" id="falta"> só o que falta</label><label><input type="checkbox" id="mot"> mostrar motivos (spoilers)</label><button id="dl">Lista de downloads</button></div><div id="dlbox"></div>`;
-let n=0,passou=false;const rows=[];let i=0;
-while(i<L.length){const l=L[i];if(l.p&&l.r&&S.pre!=='ocultar'){const g=[];while(i<L.length&&L[i].p&&L[i].r===l.r){g.push(L[i]);i++}
-const falta=g.filter(x=>x.e!=='tem').length;const trs=[...new Set(g.map(x=>x.trn))].join(', ');const v=g[0].v;
-const lnk=v?` · <a href="#/t/${v.tr}?ate=${v.ate}">abrir ordem de ${esc(v.trn)}</a>`:'';
-rows.push(`<details class="grp" style="--gc:${cor(g[0].tr)}" ${S.pre==='exp'?'open':''}><summary>↪ Antes de «${esc(l.rt)}»: ${g.length} livro(s) — ${esc(trs)} · ${falta?falta+' incompleto(s)':'tudo na biblioteca'}${lnk}</summary><ol>${g.map(x=>{n++;return linha(x,n,ate,false)}).join('')}</ol></details>`);continue}
-n++;const dim=ate&&passou;rows.push(linha(l,n,ate,dim));if(ate===l.id)passou=true;i++}
+const S={pre:'rec',missing:false,reasons:false,solo:false,dl:false};
+function barra(s){const t=s.total||1;return`<div class="bar"><i class="b-has" style="width:${100*s.has/t}%"></i><i class="b-par" style="width:${100*s.partial/t}%"></i><i class="b-mis" style="width:${100*s.missing/t}%"></i></div>`}
+function home(){$('#sub').textContent='';$('#app').innerHTML=`<h1>Reading orders</h1><p class="mut">Spoiler-free: titles and relation type only. Click on a track.</p><div class="cards">`+D.targets.map(t=>`<a class="card" href="#/t/${t.id}"><b>${esc(t.name)}</b><div class="mut">${t.type}${t.complete?'':' · track not yet marked as complete'}</div>${barra(t.rs)}<div class="mut">${t.rs.total} units · ${t.rs.has} have · ${t.rs.partial} partial · ${t.rs.missing} missing${t.rc.external?`<br>+${t.rc.external} prerequisite(s) from other tracks`:''}</div></a>`).join('')+'</div>'}
+function line(l,i,until,passed){const cls=`row ${l.e}${passed?' dim':''}`;const tags=[];if(l.s==='proposed')tags.push('proposed');if(l.ed!=='main')tags.push('edition: '+esc(l.ed));if(l.p&&!l.v)tags.push(esc(l.trn));
+const f=l.f.length&&l.e!=='has'?`<details><summary class="missing-l">missing ${l.f.length}</summary><div class="missing-l">${l.f.map(esc).join('<br>')}</div></details>`:'';
+return`<li class="${cls}" id="u-${l.id}"><span class="n">${i}</span>${esc(l.t)}${tags.map(t=>`<span class="tag">${t}</span>`).join('')}${until===l.id?'<span class="marker">you need to reach here</span>':''}${S.reasons&&l.m?`<span class="sp">reason (spoiler): ${esc(l.m)}</span>`:''}${f}</li>`}
+function track(id,until){const t=D.targets.find(x=>x.id===id);if(!t){home();return}
+let L=(S.pre==='hidden'||S.solo)?t.ls:t.lc;if(S.missing)L=L.filter(l=>l.e!=='has');
+$('#sub').textContent='/ '+t.name;
+const r=S.solo||S.pre==='hidden'?t.rs:t.rc;let h=`<h1>${esc(t.name)}</h1>${barra(r)}<div class="mut">${r.total} units · ${r.has} have · ${r.partial} partial · ${r.missing} missing${t.complete?'':' · track not yet marked as complete'}</div>
+<div class="tools"><label>Prerequisites from other tracks: <select id="pre"><option value="rec">collapsed</option><option value="exp">expanded</option><option value="hidden">hidden</option></select></label>
+<label><input type="checkbox" id="missing"> only what is missing</label><label><input type="checkbox" id="reasons"> show reasons (spoilers)</label><button id="dl">Download list</button></div><div id="dlbox"></div>`;
+let n=0,passed=false;const rows=[];let i=0;
+while(i<L.length){const l=L[i];if(l.p&&l.r&&S.pre!=='hidden'){const g=[];while(i<L.length&&L[i].p&&L[i].r===l.r){g.push(L[i]);i++}
+const n_missing=g.filter(x=>x.e!=='has').length;const trs=[...new Set(g.map(x=>x.trn))].join(', ');const v=g[0].v;
+const lnk=v?` · <a href="#/t/${v.tr}?until=${v.until}">open order of ${esc(v.trn)}</a>`:'';
+rows.push(`<details class="grp" style="--gc:${cor(g[0].tr)}" ${S.pre==='exp'?'open':''}><summary>↪ Before «${esc(l.rt)}»: ${g.length} book(s) — ${esc(trs)} · ${n_missing?n_missing+' incomplete(s)':'everything in library'}${lnk}</summary><ol>${g.map(x=>{n++;return line(x,n,until,false)}).join('')}</ol></details>`);continue}
+n++;const dim=until&&passed;rows.push(line(l,n,until,dim));if(until===l.id)passed=true;i++}
 h+=`<ol>${rows.join('')}</ol>`;$('#app').innerHTML=h;
-$('#pre').value=S.pre;$('#falta').checked=S.falta;$('#mot').checked=S.mot;
-$('#pre').onchange=e=>{S.pre=e.target.value;trilha(id,ate)};$('#falta').onchange=e=>{S.falta=e.target.checked;trilha(id,ate)};$('#mot').onchange=e=>{S.mot=e.target.checked;trilha(id,ate)};
-$('#dl').onclick=()=>{const m=a.lc.filter(x=>x.e!=='tem');let k=0;const t=m.map(x=>{k++;return`${k}. ${x.p?'['+x.trn+'] ':''}${x.t}\n`+x.f.map(f=>'   - '+f).join('\n')}).join('\n')||'Nada falta.';
-$('#dlbox').innerHTML=`<pre id="dlt">${esc(t)}</pre><button id="cp">Copiar</button>`;$('#cp').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(t)};
-if(ate){const el=document.getElementById('u-'+ate);if(el){const p=el.closest('details');if(p)p.open=true;el.scrollIntoView({block:'center'})}}}
-function rota(){const m=location.hash.match(/^#\/t\/([^?]+)(?:\?ate=(.+))?$/);m?trilha(decodeURIComponent(m[1]),m[2]&&decodeURIComponent(m[2])):home()}
-addEventListener('hashchange',rota);rota();
+$('#pre').value=S.pre;$('#missing').checked=S.missing;$('#reasons').checked=S.reasons;
+$('#pre').onchange=e=>{S.pre=e.target.value;track(id,until)};$('#missing').onchange=e=>{S.missing=e.target.checked;track(id,until)};$('#reasons').onchange=e=>{S.reasons=e.target.checked;track(id,until)};
+$('#dl').onclick=()=>{const m=t.lc.filter(x=>x.e!=='has');let k=0;const txt=m.map(x=>{k++;return`${k}. ${x.p?'['+x.trn+'] ':''}${x.t}\n`+x.f.map(f=>'   - '+f).join('\n')}).join('\n')||'Nothing missing.';
+$('#dlbox').innerHTML=`<pre id="dlt">${esc(txt)}</pre><button id="cp">Copy</button>`;$('#cp').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(txt)};
+if(until){const el=document.getElementById('u-'+until);if(el){const p=el.closest('details');if(p)p.open=true;el.scrollIntoView({block:'center'})}}}
+function route(){const m=location.hash.match(/^#\/t\/([^?]+)(?:\?until=(.+))?$/);m?track(decodeURIComponent(m[1]),m[2]&&decodeURIComponent(m[2])):home()}
+addEventListener('hashchange',route);route();
 </script></body></html>
 """
 
 
-def render_html (itens :list )->str :
-    dados =json .dumps (payload_html (itens ),ensure_ascii =False ).replace ("</","<\\/")
-    return HTML .replace ("/*DADOS*/null",dados )
+def render_html (pairs :list )->str :
+    data =json .dumps (payload_html (pairs ),ensure_ascii =False ).replace ("</","<\\/")
+    return HTML .replace ("/*DADOS*/null",data )
 
 
-def _write (path :str ,texto :str )->None :
+def _write (path :str ,text :str )->None :
     os .makedirs (os .path .dirname (path ),exist_ok =True )
     with open (path ,"w",encoding ="utf-8")as fh :
-        fh .write (texto )
+        fh .write (text )
 
 
-def generate_all (itens :list ,saida :str )->list :
-    """Write every view under `saida`; itens = [(completa, solo)] per target. Returns written relative paths."""
-    escritos =[]
-    for comp ,_solo in itens :
-        aid =comp ["alvo_id"]
+def generate_all (pairs :list ,output :str )->list :
+    """Write every view under `output`; pairs = [(complete, solo)] per target. Returns written relative paths."""
+    written =[]
+    for comp ,_solo in pairs :
+        aid =comp ["target_id"]
         for nome ,texto in ((f"{aid }.md",render_checklist_md (comp )),(f"{aid }.cbl",render_cbl (comp ))):
-            _write (os .path .join (saida ,nome ),texto )
-            escritos .append (nome )
-    _write (os .path .join (saida ,"index.html"),render_html (itens ))
-    escritos .append ("index.html")
-    return escritos 
+            _write (os .path .join (output ,nome ),texto )
+            written .append (nome )
+    _write (os .path .join (output ,"index.html"),render_html (pairs ))
+    written .append ("index.html")
+    return written 

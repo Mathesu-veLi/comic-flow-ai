@@ -20,7 +20,7 @@ YEAR_SUFFIX =re .compile (r"\s*\((\d{4})(?:-\d{0,4})?\)\s*$")
 NUM_OK =re .compile (r"^\d+(?:\.\d+)?$")
 
 
-def number_key (raw :str ,anual :bool )->str :
+def number_key (raw :str ,annual :bool )->str :
     """'035' -> 'n:35'; '0.5' -> 'n:0.5'; annual -> 'a:2'. Empty when unusable."""
     raw =(raw or "").strip ()
     m =re .search (r"\d+(?:\.\d+)?",raw )
@@ -28,7 +28,7 @@ def number_key (raw :str ,anual :bool )->str :
         return ""
     val =m .group (0 )
     val =val if "."in val else (val .lstrip ("0")or "0")
-    return f"{'a'if anual else 'n'}:{val }"
+    return f"{'a'if annual else 'n'}:{val }"
 
 
 def read_comicinfo (path :str )->dict :
@@ -44,8 +44,8 @@ def read_comicinfo (path :str )->dict :
     return {child .tag .lower ():(child .text or "").strip ()for child in root }
 
 
-def _csv (valor :str )->list :
-    return [p .strip ()for p in (valor or "").split (",")if p .strip ()]
+def _csv (value :str )->list :
+    return [p .strip ()for p in (value or "").split (",")if p .strip ()]
 
 
 def _input (abspath :str ,rel :str ,folder_rel :str )->dict :
@@ -53,11 +53,11 @@ def _input (abspath :str ,rel :str ,folder_rel :str )->dict :
     fname =os .path .basename (abspath )
     stem =os .path .splitext (fname )[0 ]
     pasta =os .path .basename (folder_rel )
-    anual =info .get ("format","").lower ()=="annual"or bool (bib .ANNUAL_RE .search (stem ))
+    annual =info .get ("format","").lower ()=="annual"or bool (bib .ANNUAL_RE .search (stem ))
     p =bib .parse_name (fname )
-    key =number_key (info .get ("number",""),anual )
+    key =number_key (info .get ("number",""),annual )
     if not key and p ["raw"]:
-        key =number_key (p ["raw"],anual )
+        key =number_key (p ["raw"],annual )
     ym =YEAR_SUFFIX .search (stem )
     pasta_serie =""if pasta =="_oneshots"else YEAR_SUFFIX .sub ("",pasta )
     do_arquivo =bib .NUM_RE .sub ("",YEAR_SUFFIX .sub ("",stem )).strip ()if p ["raw"]else ""
@@ -66,79 +66,79 @@ def _input (abspath :str ,rel :str ,folder_rel :str )->dict :
     ano_info =info .get ("year","")
     mes_info =info .get ("month","").zfill (2 )
     if re .fullmatch (r"\d{4}",ano_info ):
-        data =f"{ano_info }-{mes_info }"if re .fullmatch (r"(0[1-9]|1[0-2])",mes_info )else ano_info 
+        date =f"{ano_info }-{mes_info }"if re .fullmatch (r"(0[1-9]|1[0-2])",mes_info )else ano_info 
     else :
-        data =(ym .group (1 )if ym else "")or (folder_year .group (1 )if folder_year else "")
+        date =(ym .group (1 )if ym else "")or (folder_year .group (1 )if folder_year else "")
     return {
-    "data":data ,
-    "path":abspath ,"rel":rel .replace (os .sep ,"/"),"series":series ,"numero_key":key ,
+    "date":date ,
+    "path":abspath ,"rel":rel .replace (os .sep ,"/"),"series":series ,"number_key":key ,
     "volume":info .get ("volume")or (folder_year .group (1 )if folder_year else ""),
-    "titulo":norm (info .get ("title","")),"stem":norm (YEAR_SUFFIX .sub ("",stem )),
-    "anos":{y for y in (info .get ("year",""),ym .group (1 )if ym else "")if y },
-    "personagens":_csv (info .get ("characters","")),"storyarc":_csv (info .get ("storyarc","")),
-    "formato":info .get ("format",""),
+    "title":norm (info .get ("title","")),"stem":norm (YEAR_SUFFIX .sub ("",stem )),
+    "years":{y for y in (info .get ("year",""),ym .group (1 )if ym else "")if y },
+    "characters":_csv (info .get ("characters","")),"storyarc":_csv (info .get ("storyarc","")),
+    "format":info .get ("format",""),
     }
 
 
 class Indice :
-    def __init__ (self ,entradas :list ):
-        self .entradas =entradas 
-        self .por_numero :dict ={}
-        self .por_obra :dict ={}
-        for e in entradas :
+    def __init__ (self ,entries :list ):
+        self .entries =entries 
+        self .by_number :dict ={}
+        self .by_work :dict ={}
+        for e in entries :
             for s in e ["series"]:
-                if e ["numero_key"]:
-                    self .por_numero .setdefault ((s ,e ["numero_key"]),[]).append (e )
-            for chave in {e ["stem"],e ["titulo"],*e ["series"]}:
+                if e ["number_key"]:
+                    self .by_number .setdefault ((s ,e ["number_key"]),[]).append (e )
+            for chave in {e ["stem"],e ["title"],*e ["series"]}:
                 if chave :
-                    self .por_obra .setdefault (chave ,[]).append (e )
+                    self .by_work .setdefault (chave ,[]).append (e )
 
     def match (self ,item :dict ):
-        """First matching entry for an item (issue or obra), or None."""
-        if item ["tipo"]=="obra":
-            cands =self .por_obra .get (norm (item ["obra"]),[])
-            if item .get ("ano"):
-                cands =[e for e in cands if str (item ["ano"])in e ["anos"]]
+        """First matching entry for an item (issue or work), or None."""
+        if item ["type"]=="work":
+            cands =self .by_work .get (norm (item ["work"]),[])
+            if item .get ("year"):
+                cands =[e for e in cands if str (item ["year"])in e ["years"]]
             return cands [0 ]if cands else None 
-        key =f"{'a'if item ['anual']else 'n'}:{item ['numero']}"
-        cands =self .por_numero .get ((norm (item ["serie"]),key ),[])
+        key =f"{'a'if item ['annual']else 'n'}:{item ['number']}"
+        cands =self .by_number .get ((norm (item ["series"]),key ),[])
         if item .get ("volume"):
             cands =[e for e in cands if not e ["volume"]or e ["volume"]==str (item ["volume"])]
         return cands [0 ]if cands else None 
 
 
 def index (root :str )->Indice :
-    entradas =[]
+    entries =[]
     for rel ,abspath ,cbz ,_other in bib .iter_series (root ):
         for fname in cbz :
-            entradas .append (_input (os .path .join (abspath ,fname ),os .path .join (rel ,fname ),rel ))
-    return Indice (entradas )
+            entries .append (_input (os .path .join (abspath ,fname ),os .path .join (rel ,fname ),rel ))
+    return Indice (entries )
 
 
-def _resolver_edicao (refs :list ,indice :Indice )->dict :
-    itens ,faltam =[],[]
+def _resolve_edition (refs :list ,indice :Indice )->dict :
+    items ,missing =[],[]
     for item in ref_items (refs ):
         e =indice .match (item )
-        itens .append ({**item ,"path":e ["path"]if e else None ,"rel":e ["rel"]if e else None })
+        items .append ({**item ,"path":e ["path"]if e else None ,"rel":e ["rel"]if e else None })
         if not e :
-            faltam .append (item ["rotulo"])
-    tem =len (itens )-len (faltam )
-    estado ="tem"if itens and not faltam else ("falta"if tem ==0 else "parcial")
-    return {"estado":estado ,"faltam":faltam ,"itens":itens ,"_tem":tem }
+            missing .append (item ["label"])
+    has_count =len (items )-len (missing )
+    state ="has"if items and not missing else ("missing"if has_count ==0 else "partial")
+    return {"state":state ,"missing":missing ,"items":items ,"_has":has_count }
 
 
 def resolve_unit (unit :dict ,indice :Indice )->dict :
-    """{'estado','faltam','itens','edicao'} — picks the first COMPLETE edition (main, then `alternativas`);
+    """{'state','missing','items','edition'} — picks the first COMPLETE edition (main, then `alternatives`);
     when none is complete, the one with most items on disk (ties: the main edition)."""
-    melhor ,rotulo =None ,"principal"
-    for nome ,refs in unit_editions (unit ):
-        res =_resolver_edicao (refs ,indice )
-        if res ["estado"]=="tem":
-            melhor ,rotulo =res ,nome 
+    best ,label =None ,"main"
+    for name ,refs in unit_editions (unit ):
+        result =_resolve_edition (refs ,indice )
+        if result ["state"]=="has":
+            best ,label =result ,name 
             break 
-        if melhor is None or res ["_tem"]>melhor ["_tem"]:
-            melhor ,rotulo =res ,nome 
-    melhor =dict (melhor )
-    melhor .pop ("_tem",None )
-    melhor ["edicao"]=rotulo 
-    return melhor 
+        if best is None or result ["_has"]>best ["_has"]:
+            best ,label =result ,name 
+    best =dict (best )
+    best .pop ("_has",None )
+    best ["edition"]=label 
+    return best 
