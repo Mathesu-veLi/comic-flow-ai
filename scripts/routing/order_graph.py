@@ -1,17 +1,17 @@
 """order_graph.py — Reading-order model v2 (pure data; knows nothing about the library on disk).
 
 Source of truth: JSON files under order/ (local only, gitignored):
-  order/alvos.json              targets = tracks a person can ask for (characters, big events)
-                                + `era_atual`: the publishing era every character track must reach
-  order/trilhas/<alvo>.json     {"sequencia": [unit ids]} — the reading order of ONE track, as a plain list
-  order/unidades/<group>.json   units (what to read) + cross-track checkpoints (`precisa`)
+  order/targets.json              targets = tracks a person can ask for (characters, big events)
+                                  + `current_era`: the publishing era every character track must reach
+  order/tracks/<target>.json      {"sequence": [unit ids]} — the reading order of ONE track, as a plain list
+  order/units/<group>.json        units (what to read) + cross-track checkpoints (`prerequisites`)
 
 A *unit* is the smallest thing worth tracking: an issue range, an annual, a TPB or a one-shot.
 A *track* is the ordered list of units of one character/event. Order lives in the list, not in edges,
 so inserting a comic is "put it after X". A unit may sit in several tracks (events, crossovers).
 
-Cross-track dependency = *checkpoint*: `precisa: [{trilha, ate, tipo, motivo}]` means "before this unit,
-read track `trilha` from its start up to and including unit `ate`" (recursively, deduplicated).
+Cross-track dependency = *checkpoint*: `prerequisites: [{track, until, type, reason}]` means "before this unit,
+read track `track` from its start up to and including unit `until`" (recursively, deduplicated).
 That is what links "Lanterna Verde #36" to everything of Superman that leads to "A Morte e o Retorno".
 """
 
@@ -23,14 +23,14 @@ import unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORDER_DIR = os.path.join(ROOT, "order")
 
-VALID_STATUSES = ("proposto", "aprovado")
-TARGET_TYPES = ("personagem", "evento")
+VALID_STATUSES = ("proposed", "approved")
+TARGET_TYPES = ("character", "event")
 RELATION_TYPES = {
-    "continuacao": "continuação direta",
-    "gatilho": "gatilho da história",
-    "contexto": "contexto necessário",
+    "continuation": "continuação direta",
+    "trigger": "gatilho da história",
+    "context": "contexto necessário",
     "tie-in": "tie-in",
-    "junto": "publicado junto",
+    "with": "publicado junto",
 }
 WEAK_SOURCE = "conhecimento geral"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -38,7 +38,7 @@ DATE_RE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2]))?$")
 DATE_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 NUM_RE = re.compile(r"^(\d+(?:\.\d+)?)(?:-(\d+))?$")
 MAX_SPAN = 500
-PRECISA_FIELDS = {"trilha", "ate", "tipo", "motivo", "opcional"}
+PREREQUISITE_FIELDS = {"track", "until", "type", "reason", "optional"}
 
 
 def norm(texto: str) -> str:
@@ -60,40 +60,40 @@ def _read_json(path: str, errors: list):
 
 
 def load(order_dir: str | None = None) -> dict:
-    """Return {'alvos', 'unidades', 'trilhas': {alvo: [ids]}, 'erros'} (nothing validated yet)."""
+    """Return {'targets', 'units', 'tracks': {target: [ids]}, 'errors'} (nothing validated yet)."""
     base = order_dir or ORDER_DIR
-    data = {"alvos": {}, "unidades": {}, "trilhas": {}, "erros": [], "era": None}
-    raw = _read_json(os.path.join(base, "alvos.json"), data["erros"]) or {}
-    data["era"] = raw.get("era_atual")
-    for alvo in raw.get("alvos", []):
-        target_id = alvo.get("id", "")
-        if target_id in data["alvos"]:
-            data["erros"].append(f"alvos.json: duplicate id '{target_id}'")
-        data["alvos"][target_id] = alvo
-    udir = os.path.join(base, "unidades")
+    data = {"targets": {}, "units": {}, "tracks": {}, "errors": [], "era": None}
+    raw = _read_json(os.path.join(base, "targets.json"), data["errors"]) or {}
+    data["era"] = raw.get("current_era")
+    for target in raw.get("targets", []):
+        target_id = target.get("id", "")
+        if target_id in data["targets"]:
+            data["errors"].append(f"targets.json: duplicate id '{target_id}'")
+        data["targets"][target_id] = target
+    udir = os.path.join(base, "units")
     if os.path.isdir(udir):
         for name in sorted(os.listdir(udir)):
             if not name.endswith(".json"):
                 continue
             group = name[:-5]
-            raw = _read_json(os.path.join(udir, name), data["erros"]) or {}
-            for unit in raw.get("unidades", []):
+            raw = _read_json(os.path.join(udir, name), data["errors"]) or {}
+            for unit in raw.get("units", []):
                 unit_id = unit.get("id", "")
-                if unit_id in data["unidades"]:
-                    data["erros"].append(
-                        f"unidades/{name}: id '{unit_id}' already exists in unidades/"
-                        f"{data['unidades'][unit_id]['_arquivo']}.json")
+                if unit_id in data["units"]:
+                    data["errors"].append(
+                        f"units/{name}: id '{unit_id}' already exists in units/"
+                        f"{data['units'][unit_id]['_file']}.json")
                     continue
-                unit["_arquivo"] = group
-                data["unidades"][unit_id] = unit
-    tdir = os.path.join(base, "trilhas")
+                unit["_file"] = group
+                data["units"][unit_id] = unit
+    tdir = os.path.join(base, "tracks")
     if os.path.isdir(tdir):
         for name in sorted(os.listdir(tdir)):
             if name.endswith(".json"):
-                raw = _read_json(os.path.join(tdir, name), data["erros"]) or {}
-                data["trilhas"][name[:-5]] = list(raw.get("sequencia", []))
-    for target_id in data["alvos"]:
-        data["trilhas"].setdefault(target_id, [])
+                raw = _read_json(os.path.join(tdir, name), data["errors"]) or {}
+                data["tracks"][name[:-5]] = list(raw.get("sequence", []))
+    for target_id in data["targets"]:
+        data["tracks"].setdefault(target_id, [])
     return data
 
 
@@ -108,23 +108,23 @@ def write_json(path: str, payload: dict) -> None:
 
 def file_units(data: dict, group: str) -> list:
     return [{k: v for k, v in unit.items() if not k.startswith("_")}
-            for unit in data["unidades"].values() if unit.get("_arquivo") == group]
+            for unit in data["units"].values() if unit.get("_file") == group]
 
 
 def write_all(data: dict, base: str | None = None, groups=None, tracks=None,
               targets: bool = False) -> None:
-    """Write the touched pieces only (unit groups, tracks, alvos.json)."""
+    """Write the touched pieces only (unit groups, tracks, targets.json)."""
     base = base or ORDER_DIR
     for group in sorted(groups or []):
-        write_json(os.path.join(base, "unidades", f"{group}.json"),
-                   {"unidades": file_units(data, group)})
+        write_json(os.path.join(base, "units", f"{group}.json"),
+                   {"units": file_units(data, group)})
     for tid in sorted(tracks or []):
-        write_json(os.path.join(base, "trilhas", f"{tid}.json"),
-                   {"sequencia": data["trilhas"][tid]})
+        write_json(os.path.join(base, "tracks", f"{tid}.json"),
+                   {"sequence": data["tracks"][tid]})
     if targets:
-        payload = {"era_atual": data["era"]} if data.get("era") else {}
-        write_json(os.path.join(base, "alvos.json"),
-                   {**payload, "alvos": list(data["alvos"].values())})
+        payload = {"current_era": data["era"]} if data.get("era") else {}
+        write_json(os.path.join(base, "targets.json"),
+                   {**payload, "targets": list(data["targets"].values())})
 
 
 def expand_numbers(spec: str) -> list:
@@ -151,27 +151,27 @@ def ref_items(refs: list) -> list:
     """Expand refs (in the given order = reading order) into trackable items."""
     items = []
     for ref in refs:
-        if "obra" in ref:
-            ano = ref.get("ano")
-            rotulo = f"{ref['obra']} ({ano})" if ano else ref["obra"]
-            items.append({"tipo": "obra", "obra": ref["obra"], "ano": ano, "rotulo": rotulo})
+        if "work" in ref:
+            year = ref.get("year")
+            label = f"{ref['work']} ({year})" if year else ref["work"]
+            items.append({"type": "work", "work": ref["work"], "year": year, "label": label})
             continue
-        serie, volume = ref.get("serie", ""), ref.get("volume")
-        campo = "anuais" if "anuais" in ref else "numeros"
-        anual = campo == "anuais"
+        series_name, volume = ref.get("series", ""), ref.get("volume")
+        campo = "annuals" if "annuals" in ref else "numbers"
+        annual = campo == "annuals"
         for n in expand_numbers(ref.get(campo, "")):
-            nome = f"{serie} Annual" if anual else serie
-            rotulo = f"{nome} ({volume}) #{n}" if volume else f"{nome} #{n}"
-            items.append({"tipo": "issue", "serie": serie, "volume": volume,
-                          "numero": n, "anual": anual, "rotulo": rotulo})
+            nome = f"{series_name} Annual" if annual else series_name
+            label = f"{nome} ({volume}) #{n}" if volume else f"{nome} #{n}"
+            items.append({"type": "issue", "series": series_name, "volume": volume,
+                          "number": n, "annual": annual, "label": label})
     return items
 
 
 def unit_editions(unit: dict) -> list:
-    """[(rotulo, refs)] — the main edition first, then `alternativas` (e.g. TPB vs loose issues)."""
-    eds = [("principal", unit.get("refs", []))]
-    for alt in unit.get("alternativas", []):
-        eds.append((alt.get("rotulo") or "alternativa", alt.get("refs", [])))
+    """[(label, refs)] — the main edition first, then `alternatives` (e.g. TPB vs loose issues)."""
+    eds = [("main", unit.get("refs", []))]
+    for alt in unit.get("alternatives", []):
+        eds.append((alt.get("label") or "alternative", alt.get("refs", [])))
     return eds
 
 
@@ -193,24 +193,24 @@ def _validate_ref(onde: str, i: int, ref, errors: list) -> None:
     if not isinstance(ref, dict):
         errors.append(f"{onde}: must be an object")
         return
-    if "obra" in ref:
-        if not str(ref["obra"]).strip():
-            errors.append(f"{onde}: 'obra' empty")
-        extra = set(ref) - {"obra", "ano"}
+    if "work" in ref:
+        if not str(ref["work"]).strip():
+            errors.append(f"{onde}: 'work' empty")
+        extra = set(ref) - {"work", "year"}
         if extra:
             errors.append(f"{onde}: unknown fields {sorted(extra)}")
         return
-    if not str(ref.get("serie", "")).strip():
-        errors.append(f"{onde}: needs 'serie' (or 'obra')")
-    campos = [c for c in ("numeros", "anuais") if c in ref]
+    if not str(ref.get("series", "")).strip():
+        errors.append(f"{onde}: needs 'series' (or 'work')")
+    campos = [c for c in ("numbers", "annuals") if c in ref]
     if len(campos) != 1:
-        errors.append(f"{onde}: exactly one of 'numeros' or 'anuais'")
+        errors.append(f"{onde}: exactly one of 'numbers' or 'annuals'")
     else:
         try:
             expand_numbers(ref[campos[0]])
         except ValueError as exc:
             errors.append(f"{onde}: {exc}")
-    extra = set(ref) - {"serie", "volume", "numeros", "anuais"}
+    extra = set(ref) - {"series", "volume", "numbers", "annuals"}
     if extra:
         errors.append(f"{onde}: unknown fields {sorted(extra)}")
 
@@ -218,14 +218,14 @@ def _validate_ref(onde: str, i: int, ref, errors: list) -> None:
 def _validate_unit(unit_id: str, u: dict, data: dict, errors: list) -> None:
     if not ID_RE.match(unit_id or ""):
         errors.append(f"unit '{unit_id}': invalid id (use a-z, 0-9, hyphen)")
-    if not str(u.get("titulo", "")).strip():
-        errors.append(f"unit '{unit_id}': 'titulo' required")
+    if not str(u.get("title", "")).strip():
+        errors.append(f"unit '{unit_id}': 'title' required")
     refs = u.get("refs", [])
     if not refs:
         errors.append(f"unit '{unit_id}': needs at least one ref")
     for i, ref in enumerate(refs):
         _validate_ref(f"unit '{unit_id}'", i, ref, errors)
-    for j, alt in enumerate(u.get("alternativas", [])):
+    for j, alt in enumerate(u.get("alternatives", [])):
         if not isinstance(alt, dict) or not alt.get("refs"):
             errors.append(f"unit '{unit_id}' alternative #{j + 1 }: needs object with 'refs'")
             continue
@@ -233,77 +233,77 @@ def _validate_unit(unit_id: str, u: dict, data: dict, errors: list) -> None:
             _validate_ref(f"unit '{unit_id}' alternative #{j + 1 }", i, ref, errors)
     if u.get("status") not in VALID_STATUSES:
         errors.append(f"unit '{unit_id}': status must be one of {VALID_STATUSES}")
-    if not u.get("fonte"):
-        errors.append(f"unit '{unit_id}': 'fonte' required (URL or '{WEAK_SOURCE} — verify')")
-    if u.get("data") and not DATE_RE.match(str(u["data"])):
-        errors.append(f"unit '{unit_id}': 'data' must be YYYY or YYYY-MM")
-    for k, pre in enumerate(u.get("precisa", [])):
+    if not u.get("source"):
+        errors.append(f"unit '{unit_id}': 'source' required (URL or '{WEAK_SOURCE} — verify')")
+    if u.get("date") and not DATE_RE.match(str(u["date"])):
+        errors.append(f"unit '{unit_id}': 'date' must be YYYY or YYYY-MM")
+    for k, pre in enumerate(u.get("prerequisites", [])):
         onde = f"unit '{unit_id}' checkpoint #{k + 1}"
         if not isinstance(pre, dict):
             errors.append(f"{onde}: must be an object")
             continue
-        extra = set(pre) - PRECISA_FIELDS
+        extra = set(pre) - PREREQUISITE_FIELDS
         if extra:
             errors.append(f"{onde}: unknown fields {sorted(extra)}")
-        if pre.get("trilha") not in data["alvos"]:
-            errors.append(f"{onde}: track '{pre.get('trilha')}' does not exist in alvos.json")
-        elif pre.get("ate") not in data["trilhas"].get(pre["trilha"], []):
-            errors.append(f"{onde}: unit '{pre.get('ate')}' not in track '{pre['trilha']}'")
-        if pre.get("tipo") not in RELATION_TYPES:
+        if pre.get("track") not in data["targets"]:
+            errors.append(f"{onde}: track '{pre.get('track')}' does not exist in targets.json")
+        elif pre.get("until") not in data["tracks"].get(pre["track"], []):
+            errors.append(f"{onde}: unit '{pre.get('until')}' not in track '{pre['track']}'")
+        if pre.get("type") not in RELATION_TYPES:
             errors.append(f"{onde}: type must be one of {sorted(RELATION_TYPES)}")
-        if not str(pre.get("motivo", "")).strip():
-            errors.append(f"{onde}: 'motivo' required (audit-only, not shown)")
+        if not str(pre.get("reason", "")).strip():
+            errors.append(f"{onde}: 'reason' required (audit-only, not shown)")
 
 
 def validate(data: dict) -> tuple:
     """Return (errors, warnings). Errors block writes/syncs; warnings are informative."""
-    errors, warnings = list(data.get("erros", [])), []
-    targets, units, tracks = data["alvos"], data["unidades"], data.get("trilhas", {})
+    errors, warnings = list(data.get("errors", [])), []
+    targets, units, tracks = data["targets"], data["units"], data.get("tracks", {})
 
-    for target_id, alvo in targets.items():
+    for target_id, target in targets.items():
         if not ID_RE.match(target_id or ""):
             errors.append(f"target '{target_id}': invalid id (use a-z, 0-9, hyphen)")
-        if alvo.get("tipo") not in TARGET_TYPES:
+        if target.get("type") not in TARGET_TYPES:
             errors.append(f"target '{target_id}': type must be one of {TARGET_TYPES}")
-        if not str(alvo.get("nome", "")).strip():
-            errors.append(f"target '{target_id}': 'nome' required")
-        if alvo.get("tipo") == "personagem" and not alvo.get("personagens"):
-            errors.append(f"target '{target_id}': character needs 'personagens' "
+        if not str(target.get("name", "")).strip():
+            errors.append(f"target '{target_id}': 'name' required")
+        if target.get("type") == "character" and not target.get("characters"):
+            errors.append(f"target '{target_id}': character needs 'characters' "
                           f"(civil names, as in ComicInfo)")
-        if alvo.get("tipo") == "evento" and alvo.get("escopo") != "grande":
-            errors.append(f"target '{target_id}': event needs \"escopo\": \"grande\" (small events stay StoryArc only — docs/reading-order.md)")
+        if target.get("type") == "event" and target.get("scope") != "grande":
+            errors.append(f"target '{target_id}': event needs \"scope\": \"grande\" (small events stay StoryArc only — docs/reading-order.md)")
 
     era = data.get("era")
     if era is not None:
         if not isinstance(era, dict) or not ID_RE.match(str(era.get("id", ""))):
-            errors.append("alvos.json: era_atual needs 'id' (a-z, 0-9, hyphen)")
+            errors.append("targets.json: current_era needs 'id' (a-z, 0-9, hyphen)")
         else:
-            if not str(era.get("nome", "")).strip():
-                errors.append("alvos.json: era_atual needs 'nome'")
-            if not DATE_MONTH_RE.match(str(era.get("inicio", ""))):
-                errors.append("alvos.json: era_atual.inicio must be YYYY-MM")
-            if not era.get("fonte"):
-                errors.append("alvos.json: era_atual needs 'fonte' (URL)")
-            if not isinstance(era.get("paralelas", []), list):
-                errors.append("alvos.json: era_atual.paralelas must be a list of series name fragments")
+            if not str(era.get("name", "")).strip():
+                errors.append("targets.json: current_era needs 'name'")
+            if not DATE_MONTH_RE.match(str(era.get("start", ""))):
+                errors.append("targets.json: current_era.start must be YYYY-MM")
+            if not era.get("source"):
+                errors.append("targets.json: current_era needs 'source' (URL)")
+            if not isinstance(era.get("parallels", []), list):
+                errors.append("targets.json: current_era.parallels must be a list of series name fragments")
 
     aliases = {}
-    for target_id, alvo in targets.items():
-        for chave in {norm(target_id), norm(alvo.get("nome", "")),
-                      *(norm(a) for a in alvo.get("aliases", []))}:
+    for target_id, target in targets.items():
+        for chave in {norm(target_id), norm(target.get("name", "")),
+                      *(norm(a) for a in target.get("aliases", []))}:
             if chave and aliases.setdefault(chave, target_id) != target_id:
                 errors.append(f"target '{target_id}': alias '{chave}' already belongs to '{aliases[chave]}'")
 
     for track_id, seq in tracks.items():
         if track_id not in targets:
-            errors.append(f"trilhas/{track_id}.json: target '{track_id}' does not exist in alvos.json")
-        vistos = set()
+            errors.append(f"tracks/{track_id}.json: target '{track_id}' does not exist in targets.json")
+        seen = set()
         for unit_id in seq:
             if unit_id not in units:
                 errors.append(f"track '{track_id}': unit '{unit_id}' does not exist")
-            if unit_id in vistos:
+            if unit_id in seen:
                 errors.append(f"track '{track_id}': unit '{unit_id}' repeated")
-            vistos.add(unit_id)
+            seen.add(unit_id)
 
     for unit_id, u in units.items():
         _validate_unit(unit_id, u, data, errors)
@@ -311,7 +311,7 @@ def validate(data: dict) -> tuple:
     if not errors:
         for target_id in targets:
             try:
-                expand(data, target_id, opcional=True)
+                expand(data, target_id, optional=True)
             except ValueError as exc:
                 errors.append(str(exc))
 
@@ -322,13 +322,13 @@ def validate(data: dict) -> tuple:
     for target_id in targets:
         if not tracks.get(target_id):
             warnings.append(f"target '{target_id}': empty track")
-    referenciadas = {pre.get("trilha") for u in units.values() for pre in u.get("precisa", [])}
-    for aid in sorted(r for r in referenciadas if r in targets and not targets[r].get("completa")):
+    referenciadas = {pre.get("track") for u in units.values() for pre in u.get("prerequisites", [])}
+    for aid in sorted(r for r in referenciadas if r in targets and not targets[r].get("complete")):
         warnings.append(f"track '{aid}' is a prerequisite of others but not marked complete "
                         f"({len(tracks.get(aid, []))} unit(s)) — trace back to origin and run "
                         f"'order.sh complete {aid}'")
     for unit_id, u in units.items():
-        if u.get("status") == "aprovado" and WEAK_SOURCE in json.dumps(u.get("fonte", ""),
+        if u.get("status") == "approved" and WEAK_SOURCE in json.dumps(u.get("source", ""),
                                                                         ensure_ascii=False):
             warnings.append(f"unit '{unit_id}': approved with weak source '{WEAK_SOURCE}' — verify")
     return errors, warnings
@@ -337,108 +337,108 @@ def validate(data: dict) -> tuple:
 def resolve_target(data: dict, consulta: str) -> str | None:
     """Accepts id, name or alias (accent/case-insensitive)."""
     chave = norm(consulta)
-    for target_id, alvo in data["alvos"].items():
-        if chave in {norm(target_id), norm(alvo.get("nome", "")),
-                     *(norm(a) for a in alvo.get("aliases", []))}:
+    for target_id, target in data["targets"].items():
+        if chave in {norm(target_id), norm(target.get("name", "")),
+                     *(norm(a) for a in target.get("aliases", []))}:
             return target_id
     return None
 
 
-def date_key(data: str, mes_padrao: int = 1) -> tuple:
-    """'2024-10' -> (2024, 10); '2024' -> (2024, mes_padrao). Empty/invalid -> (0, 0)."""
-    m = re.match(r"^(\d{4})(?:-(\d{2}))?$", str(data or ""))
+def date_key(date: str, default_month: int = 1) -> tuple:
+    """'2024-10' -> (2024, 10); '2024' -> (2024, default_month). Empty/invalid -> (0, 0)."""
+    m = re.match(r"^(\d{4})(?:-(\d{2}))?$", str(date or ""))
     if not m:
         return (0, 0)
-    return (int(m.group(1)), int(m.group(2)) if m.group(2) else mes_padrao)
+    return (int(m.group(1)), int(m.group(2)) if m.group(2) else default_month)
 
 
-def situacao_era(data: dict, alvo_id: str) -> dict | None:
+def situacao_era(data: dict, target_id: str) -> dict | None:
     """Does the character track reach the current era? None when no era is configured.
     A year-only unit date ('2024') counts as January, so era units must carry YYYY-MM to count."""
     era = data.get("era")
     if not era:
         return None
-    seq = data["trilhas"].get(alvo_id, [])
-    inicio = date_key(era["inicio"])
-    in_era = [uid for uid in seq if date_key(data["unidades"][uid].get("data", "")) >= inicio]
-    ultima = data["unidades"][seq[-1]] if seq else None
-    return {"alcanca": bool(in_era), "unidades_na_era": in_era,
-            "ultima_id": seq[-1] if seq else None,
-            "ultima_titulo": ultima["titulo"] if ultima else "",
-            "ultima_data": ultima.get("data", "") if ultima else ""}
+    seq = data["tracks"].get(target_id, [])
+    start = date_key(era["start"])
+    in_era = [uid for uid in seq if date_key(data["units"][uid].get("date", "")) >= start]
+    last = data["units"][seq[-1]] if seq else None
+    return {"reaches": bool(in_era), "units_in_era": in_era,
+            "last_id": seq[-1] if seq else None,
+            "last_title": last["title"] if last else "",
+            "last_date": last.get("date", "") if last else ""}
 
 
 def unit_tracks(data: dict, unit_id: str) -> list:
-    return [tid for tid, seq in data["trilhas"].items() if unit_id in seq]
+    return [tid for tid, seq in data["tracks"].items() if unit_id in seq]
 
 
-def expand(data: dict, alvo_id: str, completa: bool = True, opcional: bool = False,
-           ate: str | None = None) -> list:
+def expand(data: dict, target_id: str, complete: bool = True, optional: bool = False,
+           until: str | None = None) -> list:
     """Flat reading order of a track.
 
-    With `completa`, every checkpoint (`precisa`) is expanded in place: the prerequisite track from its
+    With `complete`, every checkpoint (`prerequisites`) is expanded in place: the prerequisite track from its
     start up to the checkpoint unit, recursively, each unit once (first time it is needed).
-    Returns [{'id', 'trilha', 'proprio', 'via', 'raiz'}]; `via` describes the checkpoint that pulled a
-    prerequisite in, `raiz` is the unit of the requested track that needed it. Raises ValueError on cycles.
+    Returns [{'id', 'track', 'own', 'via', 'root'}]; `via` describes the checkpoint that pulled a
+    prerequisite in, `root` is the unit of the requested track that needed it. Raises ValueError on cycles.
     """
-    units, tracks = data["unidades"], data["trilhas"]
-    propria = set(tracks.get(alvo_id, []))
-    out, vistos, em_curso = [], set(), []
+    units, tracks = data["units"], data["tracks"]
+    own = set(tracks.get(target_id, []))
+    out, seen, in_progress = [], set(), []
 
-    def visit(uid, tid, via, raiz):
-        if uid in vistos:
+    def visit(uid, tid, via, root):
+        if uid in seen:
             return
-        if uid in em_curso:
-            ciclo = " → ".join(em_curso[em_curso.index(uid):] + [uid])
-            raise ValueError(f"prerequisite cycle: {ciclo}")
-        em_curso.append(uid)
-        if completa:
-            for pre in units[uid].get("precisa", []):
-                if pre.get("opcional") and not opcional:
+        if uid in in_progress:
+            cycle = " → ".join(in_progress[in_progress.index(uid):] + [uid])
+            raise ValueError(f"prerequisite cycle: {cycle}")
+        in_progress.append(uid)
+        if complete:
+            for pre in units[uid].get("prerequisites", []):
+                if pre.get("optional") and not optional:
                     continue
-                seq = tracks.get(pre.get("trilha"), [])
-                if pre.get("ate") not in seq:
+                seq = tracks.get(pre.get("track"), [])
+                if pre.get("until") not in seq:
                     continue
-                novo_via = {"trilha": pre["trilha"], "ate": pre["ate"],
-                            "tipo": pre.get("tipo", ""), "para": uid,
-                            "opcional": bool(pre.get("opcional"))}
-                for outro in seq[:seq.index(pre["ate"]) + 1]:
-                    visit(outro, pre["trilha"], novo_via, raiz or uid)
-        em_curso.pop()
-        vistos.add(uid)
-        out.append({"id": uid, "trilha": tid, "proprio": uid in propria,
-                    "via": via, "raiz": raiz})
+                new_via = {"track": pre["track"], "until": pre["until"],
+                           "type": pre.get("type", ""), "para": uid,
+                           "optional": bool(pre.get("optional"))}
+                for outro in seq[:seq.index(pre["until"]) + 1]:
+                    visit(outro, pre["track"], new_via, root or uid)
+        in_progress.pop()
+        seen.add(uid)
+        out.append({"id": uid, "track": tid, "own": uid in own,
+                    "via": via, "root": root})
 
-    seq = tracks.get(alvo_id, [])
-    limite = seq.index(ate) + 1 if ate in seq else len(seq)
-    for uid in seq[:limite]:
-        visit(uid, alvo_id, None, None)
+    seq = tracks.get(target_id, [])
+    limit = seq.index(until) + 1 if until in seq else len(seq)
+    for uid in seq[:limit]:
+        visit(uid, target_id, None, None)
     return out
 
 
-def expand_unit(data: dict, unit_id: str, opcional: bool = False) -> list:
+def expand_unit(data: dict, unit_id: str, optional: bool = False) -> list:
     """Everything needed to read ONE unit: its checkpoints (expanded) followed by the unit itself."""
     home = (unit_tracks(data, unit_id) or [None])[0]
     if home is None:
-        return [{"id": unit_id, "trilha": None, "proprio": True, "via": None, "raiz": None}]
-    return expand(data, home, completa=True, opcional=opcional, ate=unit_id)
+        return [{"id": unit_id, "track": None, "own": True, "via": None, "root": None}]
+    return expand(data, home, complete=True, optional=optional, until=unit_id)
 
 
 def _track_name(data: dict, tid) -> str:
-    return data["alvos"].get(tid, {}).get("nome", tid or "")
+    return data["targets"].get(tid, {}).get("name", tid or "")
 
 
-def build_query(data: dict, alvo_id: str, resolver, completa: bool = True, opcional: bool = False,
-                desde: str | None = None, ate: str | None = None,
-                linhas_base: list | None =None) -> dict:
-    """Ordered rows for a target. `resolver(unit) -> {'estado','faltam','itens','edicao'}` supplies disk status."""
-    base = linhas_base if linhas_base is not None else expand(data, alvo_id, completa, opcional, ate)
+def build_query(data: dict, target_id: str, resolver, complete: bool = True, optional: bool = False,
+                desde: str | None = None, until: str | None = None,
+                lines_base: list | None =None) -> dict:
+    """Ordered rows for a target. `resolver(unit) -> {'state','missing','items','edition'}` supplies disk status."""
+    base = lines_base if lines_base is not None else expand(data, target_id, complete, optional, until)
     if desde:
         ids = [b["id"] for b in base]
         if desde not in ids:
             raise ValueError(f"unit '{desde}' is not in this order")
         base = base[ids.index(desde):]
-    units = data["unidades"]
+    units = data["units"]
     linhas = []
     for b in base:
         u = units[b["id"]]
@@ -446,28 +446,28 @@ def build_query(data: dict, alvo_id: str, resolver, completa: bool = True, opcio
         via = None
         if b["via"]:
             para = units[b["via"]["para"]]
-            via = {"trilha_id": b["via"]["trilha"], "trilha_nome": _track_name(data, b["via"]["trilha"]),
-                   "ate_id": b["via"]["ate"], "ate_titulo": units[b["via"]["ate"]]["titulo"],
-                   "tipo": b["via"]["tipo"],
-                   "rotulo": RELATION_TYPES.get(b["via"]["tipo"], b["via"]["tipo"]),
-                   "para_id": b["via"]["para"], "para_titulo": para["titulo"],
-                   "opcional": b["via"]["opcional"]}
+            via = {"track_id": b["via"]["track"], "track_name": _track_name(data, b["via"]["track"]),
+                   "until_id": b["via"]["until"], "until_title": units[b["via"]["until"]]["title"],
+                   "type": b["via"]["type"],
+                   "label": RELATION_TYPES.get(b["via"]["type"], b["via"]["type"]),
+                   "root_id": b["via"]["para"], "root_title": para["title"],
+                   "optional": b["via"]["optional"]}
         linhas.append({
-            "id": b["id"], "titulo": u["titulo"], "status": u.get("status", ""),
-            "data": u.get("data", ""),
-            "papel": "trilha" if b["proprio"] else "pre-requisito",
-            "trilha_id": b["trilha"], "trilha_nome": _track_name(data, b["trilha"]), "via": via,
-            "raiz": b["raiz"],
-            "raiz_titulo": units[b["raiz"]]["titulo"] if b["raiz"] else "",
-            "estado": res["estado"], "faltam": res["faltam"], "itens": res["itens"],
-            "edicao": res.get("edicao", "principal"), "motivo": u.get("motivo", ""),
+            "id": b["id"], "title": u["title"], "status": u.get("status", ""),
+            "date": u.get("date", ""),
+            "role": "track" if b["own"] else "prerequisite",
+            "track_id": b["track"], "track_name": _track_name(data, b["track"]), "via": via,
+            "root": b["root"],
+            "root_title": units[b["root"]]["title"] if b["root"] else "",
+            "state": res["state"], "missing": res["missing"], "items": res["items"],
+            "edition": res.get("edition", "main"), "reason": u.get("reason", ""),
         })
-    resumo = {"total": len(linhas)}
-    for estado in ("tem", "parcial", "falta"):
-        resumo[estado] = sum(1 for ln in linhas if ln["estado"] == estado)
-    resumo["externas"] = sum(1 for ln in linhas if ln["papel"] != "trilha")
-    return {"alvo_id": alvo_id, "alvo": data["alvos"][alvo_id], "linhas": linhas,
-            "resumo": resumo, "completa": completa}
+    summary = {"total": len(lines)}
+    for state in ("has", "partial", "missing"):
+        summary[state] = sum(1 for ln in lines if ln["state"] == state)
+    summary["external"] = sum(1 for ln in lines if ln["role"] != "track")
+    return {"target_id": target_id, "target": data["targets"][target_id], "lines": linhas,
+            "summary": summary, "complete": complete}
 
 
 def insert_into_track(seq: list, uid: str, depois_de: str | None = None, antes_de: str | None = None,
