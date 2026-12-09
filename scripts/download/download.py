@@ -58,13 +58,13 @@ def plan_page (text :str ,args )->tuple :
     index =[]if args .redo else F .library_index (_cfg ().LIBRARY_DIR )
     rows =[]
     for it in fonte .itens :
-        row ={"label":it .label ,"host":it .host ,"nome":it .nome ,"url":it .url ,"tamanho":0 ,
+        row ={"label":it .label ,"host":it .host ,"name":it .nome ,"url":it .url ,"size":0 ,
         "action":"download","reason":""}
         if not args .redo :
             if K .find_valid (indir ,it .nome ):
-                row .update (acao ="skip",reason ="already in input")
+                row .update (action ="skip",reason ="already in input")
             elif F .in_library (it ,fonte .series ,fonte .volume ,index ):
-                row .update (acao ="skip",reason ="already in library")
+                row .update (action ="skip",reason ="already in library")
         rows .append (row )
     key ="|".join ([fonte .series ,fonte .volume ]+sorted (r ["url"]for r in rows ))
     meta ={"type":"html","series":fonte .series ,"volume":fonte .volume ,"anomalies":len (fonte .duplicados )
@@ -77,23 +77,23 @@ def plan_terabox (url :str ,args )->tuple :
     indir =K .input_dir ()
     rows =[]
     for r in share .remotes :
-        row ={"label":r .name ,"host":"terabox","nome":r .stem ,"url":"","tamanho":r .size ,
+        row ={"label":r .name ,"host":"terabox","name":r .stem ,"url":"","size":r .size ,
         "action":"download","reason":"","remote":r }
         have =K .find_valid (indir ,r .stem )if not args .redo else None 
         if have and r .size and os .path .getsize (have )==r .size :
-            row .update (acao ="skip",reason ="already in input")
+            row .update (action ="skip",reason ="already in input")
         rows .append (row )
     for name ,why in share .skipped :
-        rows .append ({"label":name ,"host":"terabox","nome":K .sanitize (K .stem_of (name )),"url":"",
-        "tamanho":0 ,"acao":"skip","motivo":why })
+        rows .append ({"label":name ,"host":"terabox","name":K .sanitize (K .stem_of (name )),"url":"",
+        "size":0 ,"action":"skip","reason":why })
     return K .download_id ("terabox:"+share .surl ),{"tipo":"terabox","surl":share .surl },rows ,share 
 
 
 def print_table (rows :list )->None :
     log (f"[-->] plan: {len (rows )} item(s)")
     for n ,r in enumerate (rows ,1 ):
-        act ="download"if r ["acao"]=="baixar"else f"skip ({r ['motivo']})"
-        log (f"  {n :>3}  {r ['label'][:28 ]:<28} {r ['host']:<9} {r ['nome']}  → {act }")
+        act ="download"if r ["action"]=="download"else f"skip ({r ['reason']})"
+        log (f"  {n :>3}  {r ['label'][:28 ]:<28} {r ['host']:<9} {r ['name']}  → {act }")
 
 
 def _fetch_page (url :str )->str :
@@ -104,8 +104,8 @@ def _fetch_page (url :str )->str :
 
 
 def _download_one (row :dict ,share ,indir :str ,verbose :bool )->str :
-    part =os .path .join (indir ,row ["nome"]+".part")
-    host ,url ,label =row ["host"],row ["url"],row ["nome"]
+    part =os .path .join (indir ,row ["name"]+".part")
+    host ,url ,label =row ["host"],row ["url"],row ["name"]
 
     def attempt ():
         if host =="mediafire":
@@ -119,7 +119,7 @@ def _download_one (row :dict ,share ,indir :str ,verbose :bool )->str :
         else :
             raise K .DownloadError (f"host not supported: {host }",retry =False )
         try :
-            return K .finalize (part ,row ["nome"],indir )
+            return K .finalize (part ,row ["name"],indir )
         except K .DownloadError :
             for p in (part ,part +".aria2"):
                 if os .path .exists (p ):
@@ -140,13 +140,13 @@ def _drop_stale (indir :str ,nome :str ,keep :str )->None :
 
 def run (rows :list ,dl_id :str ,meta :dict ,share ,args )->int :
     indir =K .input_dir ()
-    todo =[r for r in rows if r ["acao"]=="baixar"]
+    todo =[r for r in rows if r ["action"]=="download"]
     state =K .load_state (dl_id )
     state .update (meta )
-    state ["fonte"]=args .source 
-    items =state .setdefault ("itens",{})
+    state ["source"]=args .source 
+    items =state .setdefault ("items",{})
     for r in rows :
-        e =items .setdefault (r ["nome"],{"tentativas":0 })
+        e =items .setdefault (r ["name"],{"attempts":0 })
         e .update (host =r ["host"],label =r ["label"])
         if r ["url"]:
             e ["url"]=r ["url"]
@@ -160,31 +160,31 @@ def run (rows :list ,dl_id :str ,meta :dict ,share ,args )->int :
             missing [host ]=hint 
             log (f"[ERROR] {hint }")
     try :
-        K .check_space (indir ,sum (r ["tamanho"]for r in todo ))
+        K .check_space (indir ,sum (r ["size"]for r in todo ))
     except K .DownloadError as exc :
         log (f"[ERROR] {exc .reason }")
         return 1 
     if "4shared"in {r ["host"]for r in todo }:
         log ("[WARN] 4shared is best-effort (not validated)")
     for r in rows :
-        if r ["acao"]=="pular":
+        if r ["action"]=="skip":
             skipped +=1 
-            items [r ["nome"]].update (status ="skipped",reason =r ["motivo"])
+            items [r ["name"]].update (status ="skipped",reason =r ["reason"])
     for i ,r in enumerate (todo ,1 ):
-        e =items [r ["nome"]]
+        e =items [r ["name"]]
         if r ["host"]in missing :
             failed +=1 
             e .update (status ="failed",reason =missing [r ["host"]])
-            log (f"[ERROR] {r ['nome']}: {missing [r ['host']]}")
+            log (f"[ERROR] {r ['name']}: {missing [r ['host']]}")
             continue 
         if args .verbose :
-            log (f"[-->] {i }/{len (todo )} {r ['nome']} ({r ['host']})")
-        e ["tentativas"]=e .get ("tentativas",0 )+1 
+            log (f"[-->] {i }/{len (todo )} {r ['name']} ({r ['host']})")
+        e ["attempts"]=e .get ("attempts",0 )+1 
         t0 =time .time ()
         try :
             final =_download_one (r ,share ,indir ,args .verbose )
             if args .redo :
-                _drop_stale (indir ,r ["nome"],final )
+                _drop_stale (indir ,r ["name"],final )
             ok +=1 
             e .update (status ="ok",reason ="",file =os .path .basename (final ))
             log (f"[ OK] {os .path .basename (final )} ({os .path .getsize (final )/1024 /1024 :.1f} MB, {time .time ()-t0 :.0f}s)")
@@ -192,7 +192,7 @@ def run (rows :list ,dl_id :str ,meta :dict ,share ,args )->int :
             failed +=1 
             why =K .redact (exc .reason ,K_secret ())
             e .update (status ="failed",reason =why )
-            log (f"[ERROR] {r ['nome']}: {why }")
+            log (f"[ERROR] {r ['name']}: {why }")
         K .save_state (dl_id ,state )
         if i <len (todo ):
             K .pause_between_items ()
@@ -254,8 +254,8 @@ def main (argv =None )->int :
     print_table (rows )
     if args .dry_run :
         log (f"DOWNLOAD_ID={dl_id }")
-        log (f"DRY-RUN: download {sum (r ['acao']=='baixar'for r in rows )} · "
-        f"skip {sum (r ['acao']=='pular'for r in rows )}")
+        log (f"DRY-RUN: download {sum (r ['action']=='download'for r in rows )} · "
+        f"skip {sum (r ['action']=='skip'for r in rows )}")
         return 0 
     return run (rows ,dl_id ,meta ,share ,args )
 
