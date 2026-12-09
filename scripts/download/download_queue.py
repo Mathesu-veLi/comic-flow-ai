@@ -251,7 +251,7 @@ def cmd_error (name :str ,reason :str )->int :
     return 0
 
 
-def record_timing (batch_id :str ,phase :str ,seconds :float ,extra :dict |None =None )->None :
+def record_timing (batch_id :str ,phase :str ,seconds :float ,**extra )->None :
     rec ={"ts":time .strftime ("%Y-%m-%dT%H:%M:%S"),"batch_id":batch_id ,"phase":normalize_phase (phase ),
     "s":round (float (seconds ),1 )}
     rec .update (extra or {})
