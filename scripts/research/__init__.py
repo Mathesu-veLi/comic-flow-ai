@@ -24,7 +24,7 @@ from scripts.research.validation import (
     _mojibake_errors, expected_metadata_language, free_text_language,
     _locale_for, _vocabulary_errors, _is_http_url, _story_arc_errors,
     _arc_index_with_overlay, _sources_tags_errors,
-    validate, run_validate,
+    validate, run_validate, _validate,
     _input_basenames, _cross_file_checks, report_cross_checks,
     _is_scan,
 )
@@ -46,7 +46,7 @@ __all__ = [
     "_mojibake_errors", "expected_metadata_language", "free_text_language",
     "_locale_for", "_vocabulary_errors", "_is_http_url", "_story_arc_errors",
     "_arc_index_with_overlay", "_sources_tags_errors",
-    "validate", "run_validate",
+    "validate", "run_validate", "_validate",
     "_input_basenames", "_cross_file_checks", "report_cross_checks",
     "_is_scan",
     # cli

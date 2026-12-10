@@ -750,6 +750,10 @@ def run_validate(data: dict, path: str = "", language: str | None = None) -> lis
         return [f"Validation failed unexpectedly ({type(e).__name__}: {e})."]
 
 
+# Backward-compatible alias: older code imported this name from validation.
+_validate = run_validate
+
+
 def _input_basenames() -> set | None:
     """Basenames of the raws sitting in INPUT_DIR now; None when it's empty."""
     import config as cfg
