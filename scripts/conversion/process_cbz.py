@@ -359,7 +359,7 @@ def process (raw_file ,json_path ):
     log .step ("Step 2 — Checking for prior processing")
     result =router .resolve (pesquisa )
     if result .get ("error")=="already_processed":
-        raise RuntimeError (f"Já processado: {result ['destination']}")
+        raise RuntimeError (f"Already processed: {result ['destination']}")
     if "error"in result :
         raise RuntimeError (result .get ("message",str (result )))
 

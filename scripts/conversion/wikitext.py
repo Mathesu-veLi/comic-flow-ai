@@ -217,7 +217,7 @@ def collection_sheet(prefix: str, numbers: list, overrides: dict, out_dir: str, 
         "page": f"{prefix}[{len(numbers)}]",
         "path": path,
         "ok": matched > 0,
-        "error": "" if matched else f"{len(numbers)} páginas buscadas, nenhuma com template",
+        "error": "" if matched else f"{len(numbers)} pages searched, none with template",
     }
 
 
