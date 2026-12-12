@@ -137,7 +137,7 @@ def download_stems (dl_id :str )->set :
             state =json .load (fh )
     except (OSError ,ValueError ):
         raise ValueError (f"unknown download: {dl_id }")from None 
-    return set (state .get ("itens",{}))
+    return set (state .get ("items",{}))
 
 
 def group_of (path :str )->str :

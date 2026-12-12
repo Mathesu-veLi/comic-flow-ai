@@ -44,31 +44,31 @@ def _cfg ():
 def plan_page (text :str ,args )->tuple :
     """-> (dl_id, state_meta, rows). Raises Question when the series cannot be determined."""
     source =F .parse_page (text ,args .series or "",args .volume or "")
-    if not source .itens and not source .ignorados :
+    if not source .items and not source .ignored :
         raise Question (QUESTION_PAGE )
     if not source .series :
         raise Question ("what is the series name (e.g. \"Batman\")? Re-run with --series \"Name\" [--volume YYYY]")
     if args .ids :
         F .apply_ids (source ,args .ids )
-    for lab in source .duplicados :
+    for lab in source .duplicates :
         log (f"[WARN] duplicate label on page: {lab } (only the first will be used)")
-    for lab ,url ,why in source .ignorados :
+    for lab ,url ,why in source .ignored :
         log (f"[WARN] {why } in edit block: {lab } → {K .sanitize (url .split ('/')[2 ]if '//'in url else url )}")
     indir =K .input_dir ()
     index =[]if args .redo else F .library_index (_cfg ().LIBRARY_DIR )
     rows =[]
-    for it in fonte .itens :
-        row ={"label":it .label ,"host":it .host ,"name":it .nome ,"url":it .url ,"size":0 ,
+    for it in source .items :
+        row ={"label":it .label ,"host":it .host ,"name":it .name ,"url":it .url ,"size":0 ,
         "action":"download","reason":""}
         if not args .redo :
-            if K .find_valid (indir ,it .nome ):
+            if K .find_valid (indir ,it .name ):
                 row .update (action ="skip",reason ="already in input")
-            elif F .in_library (it ,fonte .series ,fonte .volume ,index ):
+            elif F .in_library (it ,source .series ,source .volume ,index ):
                 row .update (action ="skip",reason ="already in library")
         rows .append (row )
-    key ="|".join ([fonte .series ,fonte .volume ]+sorted (r ["url"]for r in rows ))
-    meta ={"type":"html","series":fonte .series ,"volume":fonte .volume ,"anomalies":len (fonte .duplicados )
-    +len (fonte .ignorados )}
+    key ="|".join ([source .series ,source .volume ]+sorted (r ["url"]for r in rows ))
+    meta ={"type":"html","series":source .series ,"volume":source .volume ,"anomalies":len (source .duplicates )
+    +len (source .ignored )}
     return K .download_id (key ),meta ,rows 
 
 
@@ -86,7 +86,7 @@ def plan_terabox (url :str ,args )->tuple :
     for name ,why in share .skipped :
         rows .append ({"label":name ,"host":"terabox","name":K .sanitize (K .stem_of (name )),"url":"",
         "size":0 ,"action":"skip","reason":why })
-    return K .download_id ("terabox:"+share .surl ),{"tipo":"terabox","surl":share .surl },rows ,share 
+    return K .download_id ("terabox:"+share .surl ),{"type":"terabox","surl":share .surl },rows ,share 
 
 
 def print_table (rows :list )->None :
@@ -99,7 +99,7 @@ def print_table (rows :list )->None :
 def _fetch_page (url :str )->str :
     r =K .cf_get (url ,timeout =60 ,allow_redirects =True )
     if r .status_code !=200 :
-        raise Pergunta (PERGUNTA_PAGINA )
+        raise Question (QUESTION_PAGE )
     return r .text 
 
 
@@ -129,11 +129,11 @@ def _download_one (row :dict ,share ,indir :str ,verbose :bool )->str :
     return K .with_retries (attempt ,label ,verbose )
 
 
-def _drop_stale (indir :str ,nome :str ,keep :str )->None :
+def _drop_stale (indir :str ,name :str ,keep :str )->None :
     """--redo: remove other-extension leftovers with the same stem."""
     from scripts .download .download_queue import EXTS 
     for ext in EXTS :
-        p =os .path .join (indir ,nome +ext )
+        p =os .path .join (indir ,name +ext )
         if os .path .isfile (p )and os .path .abspath (p )!=os .path .abspath (keep ):
             os .remove (p )
 
@@ -239,7 +239,7 @@ def main (argv =None )->int :
         else :
             log (f"[ERROR] source not found: {args .source }")
             return 1 
-    except Pergunta as q :
+    except Question as q :
         log (f"QUESTION: {q }")
         return 3 
     except K .DownloadError as exc :

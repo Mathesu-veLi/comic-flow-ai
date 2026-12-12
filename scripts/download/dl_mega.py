@@ -37,7 +37,7 @@ def download (url :str ,part :str ,label :str ="",verbose :bool =False )->None :
         and not os .path .basename (f ).startswith (".megatmp")]
         if res .returncode !=0 or len (files )!=1 :
             tail =(res .stderr or res .stdout or "").strip ().splitlines ()[-1 :]or ["no output"]
-            raise DownloadError (f"megadl falhou: {tail [0 ][:160 ]}")
+            raise DownloadError (f"megadl failed: {tail [0 ][:160 ]}")
         shutil .move (files [0 ],part )
     finally :
         shutil .rmtree (tmp ,ignore_errors =True )

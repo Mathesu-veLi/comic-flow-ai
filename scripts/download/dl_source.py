@@ -35,16 +35,16 @@ class Item :
     number :float |None 
     url :str 
     host :str 
-    nome :str =""
+    name :str =""
 
 
 @dataclass 
-class Fonte :
+class Source :
     series :str =""
     volume :str =""
-    itens :list =field (default_factory =list )
-    ignorados :list =field (default_factory =list )
-    duplicados :list =field (default_factory =list )
+    items :list =field (default_factory =list )
+    ignored :list =field (default_factory =list )
+    duplicates :list =field (default_factory =list )
 
 
 def host_of (url :str )->str |None :
@@ -84,15 +84,15 @@ def _fmt_number (raw_num :float ,width :int )->str :
     return out +(f".{frac }"if frac and frac !="0"else "")
 
 
-def build_stem (serie :str ,volume :str ,label :str ,kind :str ,number )->str :
+def build_stem (series :str ,volume :str ,label :str ,kind :str ,number )->str :
     """`<Série> #NNN (<Ano>)`; text label -> `<Série> - <Rótulo> (<Ano>)`; annual -> `<Série> Anual #NN (<Ano>)`."""
-    serie =sanitize (serie )
+    series =sanitize (series )
     if kind =="issue":
-        core =f"{serie } #{_fmt_number (number ,3 )}"
+        core =f"{series } #{_fmt_number (number ,3 )}"
     elif kind =="annual":
-        core =f"{serie } Anual #{_fmt_number (number ,2 )}"
+        core =f"{series } Anual #{_fmt_number (number ,2 )}"
     else :
-        core =f"{serie } - {sanitize (label )}"
+        core =f"{series } - {sanitize (label )}"
     return f"{core } ({volume })"if volume else core 
 
 
@@ -133,12 +133,12 @@ def split_title (title :str )->tuple :
     return title .strip (),""
 
 
-def parse_page (text :str ,serie :str ="",volume :str ="")->Fonte :
-    """Plan from the page. `serie`/`volume` override the title. Series stays '' when unknown."""
+def parse_page (text :str ,series :str ="",volume :str ="")->Source :
+    """Plan from the page. `series`/`volume` override the title. Series stays '' when unknown."""
     text =prepare_html (text )
-    t_serie ,t_vol =split_title (parse_title (text ))
-    same =not serie or serie .casefold ()==t_serie .casefold ()
-    fonte =Fonte (series =serie or t_serie ,volume =volume or (t_vol if same else ""))
+    t_series ,t_vol =split_title (parse_title (text ))
+    same =not series or series .casefold ()==t_series .casefold ()
+    source =Source (series =series or t_series ,volume =volume or (t_vol if same else ""))
     seen =set ()
     for m in BLOCK_RE .finditer (text ):
         block =m .group (1 )
@@ -153,23 +153,23 @@ def parse_page (text :str ,serie :str ="",volume :str ="")->Fonte :
         url =htmllib .unescape (href .group (1 )).strip ()
         host =host_of (url )
         if host is None :
-            fonte .ignorados .append ((label ,url ,"host not supported"))
+            source .ignored .append ((label ,url ,"host not supported"))
             continue 
         kind ,number =parse_label (label )
-        stem =build_stem (fonte .series or "?",fonte .volume ,label ,kind ,number )
+        stem =build_stem (source .series or "?",source .volume ,label ,kind ,number )
         if stem in seen :
-            fonte .duplicados .append (label )
+            source .duplicates .append (label )
             continue 
         seen .add (stem )
-        fonte .itens .append (Item (label =label ,kind =kind ,number =number ,url =normalize_url (url ,host ),
-        host =host ,nome =stem ))
-    return fonte 
+        source .items .append (Item (label =label ,kind =kind ,number =number ,url =normalize_url (url ,host ),
+        host =host ,name =stem ))
+    return source 
 
 
-def apply_ids (fonte :Fonte ,spec :str )->None :
+def apply_ids (source :Source ,spec :str )->None :
     """--ids 1-12,15: keep only the numbered issues in the range (text labels and annuals are dropped)."""
     wanted =bib .parse_ranges (spec )
-    fonte .itens =[i for i in fonte .itens 
+    source .items =[i for i in source .items 
     if i .kind =="issue"and i .number is not None and i .number ==int (i .number )
     and int (i .number )in wanted ]
 
@@ -193,13 +193,13 @@ def library_index (library_dir :str )->list :
     return out 
 
 
-def in_library (item :Item ,serie :str ,volume :str ,index :list )->bool :
+def in_library (item :Item ,series :str ,volume :str ,index :list )->bool :
     """Same NUMBER inside a series folder named `<Série> (<Ano>…` — never by number alone.
 
     Without a volume year nothing is pre-skipped (the same title has several volumes)."""
     if not volume or item .number is None or item .number !=int (item .number ):
         return False 
-    prefix =f"{serie } ({volume }".casefold ()
+    prefix =f"{series } ({volume }".casefold ()
     for folder ,kind ,number in index :
         f =folder .casefold ()
         if f .startswith (prefix )and f [len (prefix ):len (prefix )+1 ]in ("-",")"):
