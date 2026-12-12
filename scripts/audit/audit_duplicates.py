@@ -221,7 +221,7 @@ def report (groups :list ,limit :int )->int :
     counts =defaultdict (int )
     for kind ,_ in groups :
         counts [kind ]+=1 
-    print (f"== DUPLICATAS: {counts ['EXATO']} exatas · {counts ['NOME']} por nome · {counts ['CAPA']} por capa ==")
+    print (f"== DUPLICATES: {counts ['EXACT']} exact · {counts ['NAME']} by name · {counts ['COVER']} by cover ==")
     shown =defaultdict (int )
     for kind ,members in groups :
         shown [kind ]+=1 
@@ -235,7 +235,7 @@ def report (groups :list ,limit :int )->int :
         print (f"  → suggestion (heuristic): manter «{best ['name']}» — {why }")
     for kind ,c in counts .items ():
         if c >limit :
-            print (f"\n… {c -limit } grupo(s) [{kind }] omitidos (--limit)")
+            print (f"\n… {c -limit } group(s) [{kind }] omitted (--limit)")
     return len (groups )
 
 
