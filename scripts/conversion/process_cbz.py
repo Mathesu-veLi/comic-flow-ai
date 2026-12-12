@@ -53,19 +53,19 @@ def _flatten_members (dest_dir ,members ):
     every member a unique flat name up front, so one page never overwrites
     another and the reading order stays the one the archive declares.
     """
-    plano ,usados =[],set ()
+    plan ,used =[],set ()
     for m in members :
         stem ,ext =os .path .splitext (os .path .basename (m ))
         flat =f"{stem }{ext }"
         n =2 
-        while flat in usados :
+        while flat in used :
             flat =f"{stem }__{n }{ext }"
             n +=1 
-        usados .add (flat )
-        plano .append ((os .path .join (dest_dir ,m ),os .path .join (dest_dir ,flat )))
+        used .add (flat )
+        plan .append ((os .path .join (dest_dir ,m ),os .path .join (dest_dir ,flat )))
 
     paths =[]
-    for orig ,flat in plano :
+    for orig ,flat in plan :
         if os .path .normpath (orig )!=os .path .normpath (flat ):
             shutil .move (orig ,flat )
         paths .append (flat )
