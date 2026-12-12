@@ -203,9 +203,9 @@ def search (query :str ,limit :int =10 ,log_fn =None )->list [dict ]:
             page =_raw_get (url ).decode ("utf-8","replace")
         except urllib .error .HTTPError as exc :
             if exc .code ==429 :
-                log (f"[WARN] {name } 429 (rate limit) — tentando o próximo motor")
+                log (f"[WARN] {name } 429 (rate limit) — trying next engine")
             else :
-                log (f"[WARN] {name } falhou: HTTP {exc .code }")
+                log (f"[WARN] {name } failed: HTTP {exc .code }")
             continue 
         except (urllib .error .URLError ,OSError )as exc :
             log (f"[WARN] {name } failed: {type (exc ).__name__ }: {exc }")
@@ -292,7 +292,7 @@ def main (argv :list [str ])->int :
         results =search (query ,limit ,log_fn =log .step )
         if not results :
             log .error (f"no results for {query !r }",console =False )
-            print ("[ERROR] nenhum motor retornou resultados",file =sys .stderr )
+            print ("[ERROR] no engine returned results",file =sys .stderr )
             return 2 
         print (format_search (results ))
         log .ok (f"search finished: {len (results )} result(s)",console =False )
