@@ -307,9 +307,9 @@ def cmd_validate_batch(args) -> int:
 def cmd_cache(args) -> int:
     """Manage the per-issue research cache.
 
-    research.py cache get <serie> <number>   — print cached data or "NOT_FOUND"
-    research.py cache set <serie> <number>   — read JSON from stdin and store it
-    research.py cache list                   — list all cached (serie, number) keys
+    research.py cache get <series> <number>   — print cached data or "NOT_FOUND"
+    research.py cache set <series> <number>   — read JSON from stdin and store it
+    research.py cache list                   — list all cached (series, number) keys
     """
     rlog = get_logger()
     subcmd = args.subcmd

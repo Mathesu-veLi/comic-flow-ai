@@ -815,8 +815,8 @@ def _suggest_name (raw_file :str ,series :str ,number :str )->str :
     m =re .search (r"\((\d{4})\)",stem )
     if m :
         year =m .group (1 )
-    series_part =series or "[nome da série na língua dela]"
-    number_part =number if number else "[número da issue]"
+    series_part =series or "[series name in its original language]"
+    number_part =number if number else "[issue number]"
     return f"{series_part } ({year }) #{number_part }"if year else f"{series_part } #{number_part }"
 
 
