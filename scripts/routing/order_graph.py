@@ -42,7 +42,7 @@ PREREQUISITE_FIELDS = {"track", "until", "type", "reason", "optional"}
 
 
 def norm(texto: str) -> str:
-    """Accent/case/punctuation-insensitive key: 'Batman - Ano Um' -> 'batman ano um'."""
+    """Accent/case/punctuation-insensitive key: 'Batman - Year One' -> 'batman year one'."""
     s = unicodedata.normalize("NFKD", str(texto))
     s = "".join(c for c in s if not unicodedata.combining(c)).lower()
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9.]+", " ", s)).strip()
@@ -160,8 +160,8 @@ def ref_items(refs: list) -> list:
         campo = "annuals" if "annuals" in ref else "numbers"
         annual = campo == "annuals"
         for n in expand_numbers(ref.get(campo, "")):
-            nome = f"{series_name} Annual" if annual else series_name
-            label = f"{nome} ({volume}) #{n}" if volume else f"{nome} #{n}"
+            name = f"{series_name} Annual" if annual else series_name
+            label = f"{name} ({volume}) #{n}" if volume else f"{name} #{n}"
             items.append({"type": "issue", "series": series_name, "volume": volume,
                           "number": n, "annual": annual, "label": label})
     return items
@@ -289,10 +289,10 @@ def validate(data: dict) -> tuple:
 
     aliases = {}
     for target_id, target in targets.items():
-        for chave in {norm(target_id), norm(target.get("name", "")),
+        for key in {norm(target_id), norm(target.get("name", "")),
                       *(norm(a) for a in target.get("aliases", []))}:
-            if chave and aliases.setdefault(chave, target_id) != target_id:
-                errors.append(f"target '{target_id}': alias '{chave}' already belongs to '{aliases[chave]}'")
+            if key and aliases.setdefault(key, target_id) != target_id:
+                errors.append(f"target '{target_id}': alias '{key}' already belongs to '{aliases[key]}'")
 
     for track_id, seq in tracks.items():
         if track_id not in targets:
@@ -315,15 +315,15 @@ def validate(data: dict) -> tuple:
             except ValueError as exc:
                 errors.append(str(exc))
 
-    nas_trilhas = {uid for seq in tracks.values() for uid in seq}
+    in_tracks = {uid for seq in tracks.values() for uid in seq}
     for unit_id in units:
-        if unit_id not in nas_trilhas:
+        if unit_id not in in_tracks:
             warnings.append(f"unit '{unit_id}': not in any track (unreachable)")
     for target_id in targets:
         if not tracks.get(target_id):
             warnings.append(f"target '{target_id}': empty track")
-    referenciadas = {pre.get("track") for u in units.values() for pre in u.get("prerequisites", [])}
-    for aid in sorted(r for r in referenciadas if r in targets and not targets[r].get("complete")):
+    referenced = {pre.get("track") for u in units.values() for pre in u.get("prerequisites", [])}
+    for aid in sorted(r for r in referenced if r in targets and not targets[r].get("complete")):
         warnings.append(f"track '{aid}' is a prerequisite of others but not marked complete "
                         f"({len(tracks.get(aid, []))} unit(s)) — trace back to origin and run "
                         f"'order.sh complete {aid}'")
@@ -336,9 +336,9 @@ def validate(data: dict) -> tuple:
 
 def resolve_target(data: dict, consulta: str) -> str | None:
     """Accepts id, name or alias (accent/case-insensitive)."""
-    chave = norm(consulta)
+    key = norm(consulta)
     for target_id, target in data["targets"].items():
-        if chave in {norm(target_id), norm(target.get("name", "")),
+        if key in {norm(target_id), norm(target.get("name", "")),
                      *(norm(a) for a in target.get("aliases", []))}:
             return target_id
     return None
@@ -429,30 +429,30 @@ def _track_name(data: dict, tid) -> str:
 
 
 def build_query(data: dict, target_id: str, resolver, complete: bool = True, optional: bool = False,
-                desde: str | None = None, until: str | None = None,
+                since: str | None = None, until: str | None = None,
                 lines_base: list | None =None) -> dict:
     """Ordered rows for a target. `resolver(unit) -> {'state','missing','items','edition'}` supplies disk status."""
     base = lines_base if lines_base is not None else expand(data, target_id, complete, optional, until)
-    if desde:
+    if since:
         ids = [b["id"] for b in base]
-        if desde not in ids:
-            raise ValueError(f"unit '{desde}' is not in this order")
-        base = base[ids.index(desde):]
+        if since not in ids:
+            raise ValueError(f"unit '{since}' is not in this order")
+        base = base[ids.index(since):]
     units = data["units"]
-    linhas = []
+    lines = []
     for b in base:
         u = units[b["id"]]
         res = resolver(u)
         via = None
         if b["via"]:
-            para = units[b["via"]["para"]]
+            target = units[b["via"]["para"]]
             via = {"track_id": b["via"]["track"], "track_name": _track_name(data, b["via"]["track"]),
                    "until_id": b["via"]["until"], "until_title": units[b["via"]["until"]]["title"],
                    "type": b["via"]["type"],
                    "label": RELATION_TYPES.get(b["via"]["type"], b["via"]["type"]),
-                   "root_id": b["via"]["para"], "root_title": para["title"],
+                   "root_id": b["via"]["para"], "root_title": target["title"],
                    "optional": b["via"]["optional"]}
-        linhas.append({
+        lines.append({
             "id": b["id"], "title": u["title"], "status": u.get("status", ""),
             "date": u.get("date", ""),
             "role": "track" if b["own"] else "prerequisite",
@@ -466,26 +466,26 @@ def build_query(data: dict, target_id: str, resolver, complete: bool = True, opt
     for state in ("has", "partial", "missing"):
         summary[state] = sum(1 for ln in lines if ln["state"] == state)
     summary["external"] = sum(1 for ln in lines if ln["role"] != "track")
-    return {"target_id": target_id, "target": data["targets"][target_id], "lines": linhas,
+    return {"target_id": target_id, "target": data["targets"][target_id], "lines": lines,
             "summary": summary, "complete": complete}
 
 
-def insert_into_track(seq: list, uid: str, depois_de: str | None = None, antes_de: str | None = None,
-                      inicio: bool = False) -> list:
+def insert_into_track(seq: list, uid: str, after: str | None = None, before: str | None = None,
+                      start: bool = False) -> list:
     """Return a new sequence with `uid` placed after/before a unit (or at the start). Raises ValueError."""
     if uid in seq:
         raise ValueError(f"'{uid}' is already in the track")
-    nova = list(seq)
-    if inicio:
-        nova.insert(0, uid)
-    elif depois_de is not None:
-        if depois_de not in nova:
-            raise ValueError(f"'after' '{depois_de}' is not in the track")
-        nova.insert(nova.index(depois_de) + 1, uid)
-    elif antes_de is not None:
-        if antes_de not in nova:
-            raise ValueError(f"'before' '{antes_de}' is not in the track")
-        nova.insert(nova.index(antes_de), uid)
+    new_seq = list(seq)
+    if start:
+        new_seq.insert(0, uid)
+    elif after is not None:
+        if after not in new_seq:
+            raise ValueError(f"'after' '{after}' is not in the track")
+        new_seq.insert(new_seq.index(after) + 1, uid)
+    elif before is not None:
+        if before not in new_seq:
+            raise ValueError(f"'before' '{before}' is not in the track")
+        new_seq.insert(new_seq.index(before), uid)
     else:
-        nova.append(uid)
-    return nova
+        new_seq.append(uid)
+    return new_seq

@@ -39,7 +39,7 @@ from scripts .order import order_komga as komga
 from scripts .order import order_outputs as saidas 
 from scripts .util .logger import get_logger 
 
-GRUPO_RE =re .compile (r"^[a-z0-9][a-z0-9-]*$")
+TRACK_RE =re .compile (r"^[a-z0-9][a-z0-9-]*$")
 PROPOSAL_NAMES =("proposal.json","proposta.json","PROPOSTA.json")
 
 
@@ -76,14 +76,14 @@ def _resolver (indice ):
     return lambda unit :disco .resolve_unit (unit ,indice )
 
 
-def _requested_targets (data :dict ,nomes :list )->list |None :
-    if not nomes :
+def _requested_targets (data :dict ,names :list )->list |None :
+    if not names :
         return list (data ["targets"])
     ids =[]
-    for nome in nomes :
-        aid =grafo .resolve_target (data ,nome )
+    for name in names :
+        aid =grafo .resolve_target (data ,name )
         if aid is None :
-            print (f"ERROR: target '{nome }' does not exist. Run 'reading_order.py targets'.",file =sys .stderr )
+            print (f"ERROR: target '{name }' does not exist. Run 'reading_order.py targets'.",file =sys .stderr )
             return None 
         ids .append (aid )
     return ids 
@@ -128,8 +128,8 @@ def cmd_targets (args )->int :
         if sit is not None :
             mark +=" · "+("in era"if sit ["reaches"]else f"stopped at {sit ['last_date']or '?'}")
         print (f"{aid :<28} {target ['type']:<10} {target ['name']}  [{mark }]  "
-        f"({r ['total']} units: HAVE {r ['tem']} · PARTIAL {r ['parcial']} · MISSING {r ['falta']}"
-        f"; +{rc ['externas']} from other tracks)")
+        f"({r ['total']} units: HAVE {r ['has']} · PARTIAL {r ['partial']} · MISSING {r ['missing']}"
+        f"; +{rc ['external']} from other tracks)")
     return 0 
 
 
@@ -210,9 +210,9 @@ def cmd_generate (args )->int :
     pairs =_pairs (data ,all_targets ,res )
     written =saidas .generate_all (pairs ,dest )
     rlog .ok (f"generated {len (written )} file(s)",console =False )
-    for nome in written :
-        if nome =="index.html"or os .path .splitext (nome )[0 ]in ids :
-            print (f"OK {os .path .join (dest ,nome )}")
+    for name in written :
+        if name =="index.html"or os .path .splitext (name )[0 ]in ids :
+            print (f"OK {os .path .join (dest ,name )}")
     return 0 
 
 
@@ -456,13 +456,13 @@ def cmd_apply (args )->int :
     except (OSError ,ValueError )as exc :
         print (f"ERROR: proposal unreadable ({exc })",file =sys .stderr )
         return 1 
-    group =prop .get ("group","")
-    if not GRUPO_RE .match (group ):
-        print ("ERROR: proposal needs \"group\" (slug of file in order/unidades/)",file =sys .stderr )
+    track =prop .get ("track","")
+    if not TRACK_RE .match (track ):
+        print ("ERROR: proposal needs \"track\" (slug of file in order/units/)",file =sys .stderr )
         return 1 
     rlog =get_logger ()
     rlog .step (f"reading_order apply proposal={proposal } dry_run={args .dry_run }",console =False )
-    new_data ,report =_apply_proposal (data ,prop ,group )
+    new_data ,report =_apply_proposal (data ,prop ,track )
     errors ,warnings =grafo .validate (new_data )
     for a in warnings :
         print (f"[WARN] {a }",file =sys .stderr )
@@ -544,7 +544,7 @@ def cmd_gaps (args )->int :
         if not target .get ("complete"):
             n +=1 
             print (f"[INCOMPLETE] {aid }: {len (data ['tracks'][aid ])} unit(s), never marked as tracked to origin")
-        no_source =[ln ["id"]for ln in q ["linhas"]if ln ["role"]=="track"and ln ["status"]=="proposed"]
+        no_source =[ln ["id"]for ln in q ["lines"]if ln ["role"]=="track"and ln ["status"]=="proposed"]
         if no_source :
             n +=1 
             print (f"[PROPOSALS] {aid }: {len (no_source )} unit(s) not yet approved")
@@ -594,8 +594,8 @@ def cmd_coverage (args )->int :
     total =sum (len (v )for v in by_folder .values ())
     for folder in sorted (by_folder ):
         print (f"{folder }  ({len (by_folder [folder ])})")
-        for nome in sorted (by_folder [folder ])[:5 ]:
-            print (f"   {nome }")
+        for name in sorted (by_folder [folder ])[:5 ]:
+            print (f"   {name }")
         if len (by_folder [folder ])>5 :
             print (f"   … (+{len (by_folder [folder ])-5 })")
     print (f"{total } book(s) with {', '.join (data ['targets'][aid ]['characters'])} outside any unit")
@@ -625,14 +625,14 @@ def cmd_era (args )->int :
         return 0 
     print (f"Current era: {era ['name']} (since {era ['start']})")
     for a in res :
-        estado ="REACHES the era"if a ["reaches"]else "DOES NOT reach the era"
-        print (f"\n{a ['target']}  {a ['name']}: {estado } — last unit «{a ['last_title']or '—'}» ({a ['last_date']or 'no date'})")
+        state ="REACHES the era"if a ["reaches"]else "DOES NOT reach the era"
+        print (f"\n{a ['target']}  {a ['name']}: {state } — last unit «{a ['last_title']or '—'}» ({a ['last_date']or 'no date'})")
         print (f"   {a ['books_in_era']} book(s) of the era in the library · {len (a ['without_unit'])} outside any unit"
         f" · {len (a ['without_unit_parallel'])} of parallel universe (outside main track)")
         for folder ,names in sorted (era_mod .group_by_folder (a ["without_unit"]).items ()):
             print (f"   {folder }  ({len (names )})")
-            for nome in sorted (names )[:3 ]:
-                print (f"      {nome }")
+            for name in sorted (names )[:3 ]:
+                print (f"      {name }")
             if len (names )>3 :
                 print (f"      … (+{len (names )-3 })")
     return 0 
@@ -653,8 +653,8 @@ def build_parser ()->argparse .ArgumentParser :
     sub =p .add_subparsers (dest ="cmd",required =True )
     sub .add_parser ("validate").set_defaults (fn =cmd_validate )
     sub .add_parser ("targets").set_defaults (fn =cmd_targets )
-    for nome ,fn in (("start",cmd_start ),("download",cmd_download )):
-        s =sub .add_parser (nome )
+    for name ,fn in (("start",cmd_start ),("download",cmd_download )):
+        s =sub .add_parser (name )
         s .add_argument ("target")
         _query_flags (s )
         s .set_defaults (fn =fn )

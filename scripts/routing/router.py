@@ -78,7 +78,7 @@ def _safe_fs_name (name :str )->str :
 
 
 def _series_folder_name (
-serie :str ,
+series :str ,
 year_start :str |None ,
 status :str |None =None ,
 year_end :str |None =None ,
@@ -95,18 +95,18 @@ year_end :str |None =None ,
     to a `_oneshots/` folder, which is why a bare '(YYYY)' can only ever be a
     completed single-year series.
     """
-    if not serie :
-        return serie 
-    serie =_safe_fs_name (serie )
+    if not series :
+        return series 
+    series =_safe_fs_name (series )
     if not year_start :
-        return serie 
+        return series 
     from scripts .taxonomy .constants import Status 
     if status ==Status .ENDED .value :
         end =(year_end or "").strip ()
         if end and end !=str (year_start ).strip ():
-            return f"{serie } ({year_start }-{end })"
-        return f"{serie } ({year_start })"
-    return f"{serie } ({year_start }-)"
+            return f"{series } ({year_start }-{end })"
+        return f"{series } ({year_start })"
+    return f"{series } ({year_start }-)"
 
 
 NUCLEI_WITHOUT_CHARACTER =frozenset (
@@ -210,7 +210,7 @@ def _resolve_path (meta :dict )->dict :
 
     if not series :
         return {
-        "error":"missing_serie",
+        "error":"missing_series",
         "message":"Field 'series' is required for non-oneshot, non-crossover files.",
         }
 
