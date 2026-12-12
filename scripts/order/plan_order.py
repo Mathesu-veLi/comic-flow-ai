@@ -8,7 +8,7 @@ there is no tool-calling loop.
 
 Usage:
     python3 scripts/plan_order.py --cbz <a.cbz> [--cbz <b.cbz>] [--targets t1,t2] \
-        --proposal /tmp/order/grupo.json
+        --proposal /tmp/order/track.json
     python3 scripts/plan_order.py --mode backfill --track <id> --until <unit> \
         --proposal /tmp/order/x.json
     python3 scripts/plan_order.py --mode extend --track <id> --from <unit> \

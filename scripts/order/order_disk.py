@@ -35,10 +35,10 @@ def read_comicinfo (path :str )->dict :
     """Lower-cased ComicInfo fields (Series, Number, Volume, Format, Title, Year, Characters, StoryArc)."""
     try :
         with zipfile .ZipFile (path )as zf :
-            nome =next ((n for n in zf .namelist ()if n .lower ()=="comicinfo.xml"),None )
-            if not nome :
+            name =next ((n for n in zf .namelist ()if n .lower ()=="comicinfo.xml"),None )
+            if not name :
                 return {}
-            root =ET .fromstring (zf .read (nome ))
+            root =ET .fromstring (zf .read (name ))
     except (OSError ,zipfile .BadZipFile ,ET .ParseError ,KeyError ):
         return {}
     return {child .tag .lower ():(child .text or "").strip ()for child in root }
@@ -52,21 +52,21 @@ def _input (abspath :str ,rel :str ,folder_rel :str )->dict :
     info =read_comicinfo (abspath )
     fname =os .path .basename (abspath )
     stem =os .path .splitext (fname )[0 ]
-    pasta =os .path .basename (folder_rel )
+    folder =os .path .basename (folder_rel )
     annual =info .get ("format","").lower ()=="annual"or bool (bib .ANNUAL_RE .search (stem ))
     p =bib .parse_name (fname )
     key =number_key (info .get ("number",""),annual )
     if not key and p ["raw"]:
         key =number_key (p ["raw"],annual )
     ym =YEAR_SUFFIX .search (stem )
-    pasta_serie =""if pasta =="_oneshots"else YEAR_SUFFIX .sub ("",pasta )
-    do_arquivo =bib .NUM_RE .sub ("",YEAR_SUFFIX .sub ("",stem )).strip ()if p ["raw"]else ""
-    series ={norm (x )for x in (info .get ("series",""),pasta_serie ,do_arquivo )if x }
-    folder_year =YEAR_SUFFIX .search (pasta )
-    ano_info =info .get ("year","")
-    mes_info =info .get ("month","").zfill (2 )
-    if re .fullmatch (r"\d{4}",ano_info ):
-        date =f"{ano_info }-{mes_info }"if re .fullmatch (r"(0[1-9]|1[0-2])",mes_info )else ano_info 
+    folder_series =""if folder =="_oneshots"else YEAR_SUFFIX .sub ("",folder )
+    from_file =bib .NUM_RE .sub ("",YEAR_SUFFIX .sub ("",stem )).strip ()if p ["raw"]else ""
+    series ={norm (x )for x in (info .get ("series",""),folder_series ,from_file )if x }
+    folder_year =YEAR_SUFFIX .search (folder )
+    year_info =info .get ("year","")
+    month_info =info .get ("month","").zfill (2 )
+    if re .fullmatch (r"\d{4}",year_info ):
+        date =f"{year_info }-{month_info }"if re .fullmatch (r"(0[1-9]|1[0-2])",month_info )else year_info 
     else :
         date =(ym .group (1 )if ym else "")or (folder_year .group (1 )if folder_year else "")
     return {
@@ -89,9 +89,9 @@ class Indice :
             for s in e ["series"]:
                 if e ["number_key"]:
                     self .by_number .setdefault ((s ,e ["number_key"]),[]).append (e )
-            for chave in {e ["stem"],e ["title"],*e ["series"]}:
-                if chave :
-                    self .by_work .setdefault (chave ,[]).append (e )
+            for key in {e ["stem"],e ["title"],*e ["series"]}:
+                if key :
+                    self .by_work .setdefault (key ,[]).append (e )
 
     def match (self ,item :dict ):
         """First matching entry for an item (issue or work), or None."""

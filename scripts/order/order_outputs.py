@@ -141,7 +141,7 @@ def render_cbl (query :dict )->str :
             if it ["type"]=="issue":
                 num =f"Annual {it ['number']}"if it ["annual"]else it ["number"]
                 key =(it ["series"],num ,it .get ("volume"))
-                attrs =f"Series={quoteattr (it ['serie'])} Number={quoteattr (num )}"
+                attrs =f"Series={quoteattr (it ['series'])} Number={quoteattr (num )}"
                 if it .get ("volume"):
                     attrs +=f" Volume={quoteattr (str (it ['volume']))}"
             else :
@@ -257,9 +257,9 @@ def generate_all (pairs :list ,output :str )->list :
     written =[]
     for comp ,_solo in pairs :
         aid =comp ["target_id"]
-        for nome ,texto in ((f"{aid }.md",render_checklist_md (comp )),(f"{aid }.cbl",render_cbl (comp ))):
-            _write (os .path .join (output ,nome ),texto )
-            written .append (nome )
+        for fname ,texto in ((f"{aid }.md",render_checklist_md (comp )),(f"{aid }.cbl",render_cbl (comp ))):
+            _write (os .path .join (output ,fname ),texto )
+            written .append (fname )
     _write (os .path .join (output ,"index.html"),render_html (pairs ))
     written .append ("index.html")
     return written 
